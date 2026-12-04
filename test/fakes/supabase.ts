@@ -1,0 +1,56 @@
+/** Minimal in-memory stand-in for the supabase-js query builder (only what the data layer uses). */
+type Row = Record<string, unknown>;
+type Filter = (r: Row) => boolean;
+
+export function fakeSupabase(tables: Record<string, Row[]> = {}, log: string[] = []) {
+  const db: Record<string, Row[]> = tables;
+  let seq = 0;
+
+  function from(table: string) {
+    db[table] ??= [];
+    let op: "select" | "insert" | "update" | "delete" = "select";
+    let payload: Row | Row[] | undefined;
+    const filters: Filter[] = [];
+    let orderBy: string | undefined;
+    let limitN: number | undefined;
+    let mode: "many" | "single" | "maybe" = "many";
+
+    const run = () => {
+      const rows = db[table];
+      let result: Row[];
+      if (op === "insert") {
+        const list = (Array.isArray(payload) ? payload : [payload!]).map((r) => ({ id: `id${++seq}`, ...r }));
+        rows.push(...list);
+        result = list;
+      } else {
+        result = rows.filter((r) => filters.every((f) => f(r)));
+        if (op === "update") result.forEach((r) => Object.assign(r, payload));
+        if (op === "delete") db[table] = rows.filter((r) => !result.includes(r));
+      }
+      log.push(`${op}:${table}`);
+      if (orderBy) result = [...result].sort((a, b) => String(a[orderBy!]).localeCompare(String(b[orderBy!])));
+      if (limitN !== undefined) result = result.slice(0, limitN);
+      if (mode === "single") return result.length === 1 ? { data: result[0], error: null } : { data: null, error: { message: "not single" } };
+      if (mode === "maybe") return { data: result[0] ?? null, error: null };
+      return { data: result, error: null };
+    };
+
+    const b = {
+      select: () => b,
+      insert: (r: Row | Row[]) => ((op = "insert"), (payload = r), b),
+      update: (r: Row) => ((op = "update"), (payload = r), b),
+      delete: () => ((op = "delete"), b),
+      eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), b),
+      is: (c: string, v: unknown) => (filters.push((r) => (r[c] ?? null) === v), b),
+      in: (c: string, vs: unknown[]) => (filters.push((r) => vs.includes(r[c])), b),
+      order: (c: string) => ((orderBy = c), b),
+      limit: (n: number) => ((limitN = n), b),
+      single: () => ((mode = "single"), b),
+      maybeSingle: () => ((mode = "maybe"), b),
+      then: (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => Promise.resolve().then(run).then(res, rej),
+    };
+    return b;
+  }
+
+  return { from, db: () => db, log };
+}

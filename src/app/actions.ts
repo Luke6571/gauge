@@ -1,0 +1,46 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireOwner } from "@/lib/auth";
+import * as nodes from "@/lib/nodes";
+import * as notes from "@/lib/notes";
+
+/** Server actions: every one checks the owner first. Errors surface as { error } for the UI. */
+type Result<T = void> = { ok: true; data: T } | { ok: false; error: string };
+
+async function run<T>(fn: () => Promise<T>, path?: string): Promise<Result<T>> {
+  try {
+    const data = await fn();
+    if (path) revalidatePath(path);
+    return { ok: true, data };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Something went wrong" };
+  }
+}
+
+export async function createNodeAction(title: string, parentId: string | null) {
+  return run(async () => {
+    const { supabase } = await requireOwner();
+    return nodes.createNode(supabase, { title, parentId });
+  }, parentId ? `/node/${parentId}` : "/");
+}
+
+export async function renameNodeAction(id: string, title: string) {
+  return run(async () => nodes.renameNode((await requireOwner()).supabase, id, title), `/node/${id}`);
+}
+
+export async function deleteNodeAction(id: string) {
+  return run(async () => nodes.deleteNode((await requireOwner()).supabase, id), "/");
+}
+
+export async function createNoteAction(nodeId: string) {
+  return run(async () => notes.createNote((await requireOwner()).supabase, nodeId), `/node/${nodeId}`);
+}
+
+export async function saveNoteAction(id: string, content: unknown[], plainText: string) {
+  return run(async () => notes.saveNote((await requireOwner()).supabase, id, content, plainText));
+}
+
+export async function deleteNoteAction(id: string, nodeId: string) {
+  return run(async () => notes.deleteNote((await requireOwner()).supabase, id), `/node/${nodeId}`);
+}

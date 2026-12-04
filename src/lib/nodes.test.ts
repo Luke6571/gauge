@@ -1,0 +1,77 @@
+import { describe, expect, it, vi } from "vitest";
+import { fakeSupabase } from "../../test/fakes/supabase";
+
+const h = vi.hoisted(() => ({ deleted: [] as string[] }));
+vi.mock("@/lib/storage", () => ({
+  deleteObject: async (bucket: string, key: string) => void h.deleted.push(`${bucket}:${key}`),
+}));
+
+import { childLevel, createNode, deleteNode, getNodeWithAncestors, listChildren } from "./nodes";
+
+const sb = (t?: Parameters<typeof fakeSupabase>[0]) => fakeSupabase(t) as never;
+
+describe("childLevel", () => {
+  it("goes one level down", () => expect(childLevel("topic")).toBe("concept"));
+  it("has nothing below detail", () => expect(childLevel("detail")).toBeNull());
+});
+
+describe("createNode", () => {
+  it("creates a field when there is no parent", async () => {
+    expect((await createNode(sb(), { title: "Physics" })).level).toBe("field");
+  });
+  it("creates a detail under a concept", async () => {
+    const s = sb({ nodes: [{ id: "c", level: "concept", title: "Tunneling", parent_id: "t" }] });
+    expect((await createNode(s, { title: "WKB derivation", parentId: "c" })).level).toBe("detail");
+  });
+  it("refuses children under a detail", async () => {
+    const s = sb({ nodes: [{ id: "d", level: "detail", title: "WKB", parent_id: "c" }] });
+    await expect(createNode(s, { title: "x", parentId: "d" })).rejects.toThrow("Details cannot have children");
+  });
+  it("trims and rejects blank titles", async () => {
+    await expect(createNode(sb(), { title: "   " })).rejects.toThrow(/title/i);
+  });
+});
+
+describe("listChildren / ancestors", () => {
+  const tree = () =>
+    sb({
+      nodes: [
+        { id: "f", level: "field", title: "Physics", parent_id: null },
+        { id: "t2", level: "topic", title: "Thermo", parent_id: "f" },
+        { id: "t1", level: "topic", title: "Quantum", parent_id: "f" },
+        { id: "c", level: "concept", title: "Tunneling", parent_id: "t1" },
+      ],
+    });
+  it("lists fields at the root, ordered by title", async () => {
+    expect((await listChildren(tree(), null)).map((n) => n.id)).toEqual(["f"]);
+    expect((await listChildren(tree(), "f")).map((n) => n.title)).toEqual(["Quantum", "Thermo"]);
+  });
+  it("returns ancestors root-first", async () => {
+    const { node, ancestors } = await getNodeWithAncestors(tree(), "c");
+    expect(node.title).toBe("Tunneling");
+    expect(ancestors.map((a) => a.id)).toEqual(["f", "t1"]);
+  });
+});
+
+describe("deleteNode", () => {
+  it("refuses while children exist", async () => {
+    const s = sb({ nodes: [{ id: "f", level: "field", parent_id: null }, { id: "t", level: "topic", parent_id: "f" }] });
+    await expect(deleteNode(s, "f")).rejects.toThrow("Move or delete its children first");
+  });
+  it("deletes stored objects of the node and its notes before the rows", async () => {
+    h.deleted.length = 0;
+    const fake = fakeSupabase({
+      nodes: [{ id: "c", level: "concept", parent_id: "t" }],
+      notes: [{ id: "n1", node_id: "c" }],
+      files: [
+        { id: "a", node_id: "c", note_id: null, bucket: "r2", key: "o/a.pdf" },
+        { id: "b", node_id: null, note_id: "n1", bucket: "supabase", key: "o/b.png" },
+        { id: "z", node_id: "other", note_id: null, bucket: "r2", key: "o/z.pdf" },
+      ],
+    });
+    await deleteNode(fake as never, "c");
+    expect(h.deleted.sort()).toEqual(["r2:o/a.pdf", "supabase:o/b.png"]);
+    expect(fake.db().files.map((f) => f.id)).toEqual(["z"]);
+    expect(fake.db().nodes).toHaveLength(0);
+  });
+});
