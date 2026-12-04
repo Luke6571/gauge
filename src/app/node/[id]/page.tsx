@@ -9,6 +9,7 @@ import { listPending } from "@/lib/ai/suggest";
 import { requireOwner } from "@/lib/auth";
 import { existingTargetIds } from "@/lib/links";
 import { getNodeWithAncestors } from "@/lib/nodes";
+import { KIND_LABEL, kindOf } from "@/lib/particles";
 import { getPage, listBacklinks } from "@/lib/notes";
 
 async function NodeView({ params }: { params: Promise<{ id: string }> }) {
@@ -35,7 +36,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
         ))}
       </nav>
       <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-neutral-400">
-        <span>{node.level}</span>
+        <span>{KIND_LABEL[kindOf(node.level, ancestors.at(-1)?.level ?? null)]}</span>
         <DeleteNodeButton id={node.id} parentId={node.parent_id} />
       </div>
       <NodeTitle id={node.id} title={node.title} />

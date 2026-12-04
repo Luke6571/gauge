@@ -41,7 +41,7 @@ test("selecting a phrase links it to a section of another page; backlinks follow
     await page.keyboard.type("Protons fuse via quantum tunneling");
     // Select the words "quantum tunneling" and link them from the toolbar
     for (let i = 0; i < "quantum tunneling".length; i++) await page.keyboard.press("Shift+ArrowLeft");
-    await page.getByRole("button", { name: "Link to page" }).click();
+    await page.getByRole("button", { name: "Link to particle" }).click();
     const box = page.getByRole("searchbox");
     await expect(box).toHaveValue("quantum tunneling");
     await box.fill(`stellar cores ${stamp}`);

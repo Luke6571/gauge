@@ -189,7 +189,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
       <canvas
         ref={canvas}
         data-animating="false"
-        aria-label="Map of your pages as a field"
+        aria-label="Map of your particles as a field"
         role="img"
         className="block h-full w-full touch-none"
         onPointerDown={(e) => {

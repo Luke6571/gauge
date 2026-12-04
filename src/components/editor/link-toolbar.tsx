@@ -11,9 +11,9 @@ function LinkToPageButton({ onLink }: { onLink: (sel: SelectionForLink) => void 
   return (
     <Components.FormattingToolbar.Button
       className="bn-button"
-      label="Link to page"
-      mainTooltip="Link to page"
-      icon={<span className="px-1 text-xs font-semibold text-blue-700">↗ Page</span>}
+      label="Link to particle"
+      mainTooltip="Link to particle"
+      icon={<span className="px-1 text-xs font-semibold text-blue-700">↗ Link</span>}
       onClick={() => {
         const { from, to } = editor.prosemirrorState.selection;
         const text = editor.getSelectedText();

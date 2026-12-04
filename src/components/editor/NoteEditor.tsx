@@ -53,7 +53,7 @@ function mathItems(editor: GaugeEditor) {
   return [
     {
       title: "PDF",
-      subtext: "Show a PDF inside the page",
+      subtext: "Show a PDF right here",
       aliases: ["pdf", "slides", "lecture"],
       group: "Media",
       onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type: "pdf" }),

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { createNodeAction, listAllNodesAction } from "@/app/actions";
 import { childLevel } from "@/lib/levels";
+import { kindOf, kindOfLevel, kindsUnder, kindWord } from "@/lib/particles";
 import type { GraphNode, NodeLevel } from "@/lib/types";
 import { ancestorIds, buildTree, type TreeItem } from "./sidebar-tree";
 
@@ -62,7 +63,7 @@ export function Sidebar() {
     });
 
   async function add(parent: GraphNode | null, level?: NodeLevel) {
-    const label = level ?? (parent ? childLevel(parent.level) : "field");
+    const label = kindWord(level ? kindOf(level, parent?.level ?? null) : parent ? kindsUnder(kindOfLevel(parent.level))[0] : "field");
     const title = window.prompt(`New ${label} name`);
     if (!title?.trim()) return;
     const res = await createNodeAction(title, parent?.id ?? null, level);
@@ -95,7 +96,7 @@ export function Sidebar() {
           </Link>
           {canHaveChildren && (
             <button
-              aria-label={`Add ${childLevel(item.level)} to ${item.title}`}
+              aria-label={`Add ${kindWord(kindsUnder(kindOfLevel(item.level))[0])} to ${item.title}`}
               onClick={() => add(item)}
               className="invisible px-1 text-neutral-400 hover:text-black group-hover:visible"
             >
@@ -104,12 +105,12 @@ export function Sidebar() {
           )}
           {item.level === "field" && (
             <button
-              aria-label={`Add concept to ${item.title}`}
-              title="Add a concept straight under this field (no topic)"
+              aria-label={`Add lepton to ${item.title}`}
+              title="Add a lepton straight under this field"
               onClick={() => add(item, "concept")}
               className="invisible whitespace-nowrap px-1 text-xs text-neutral-400 hover:text-black group-hover:visible"
             >
-              + concept
+              + lepton
             </button>
           )}
         </div>
@@ -119,7 +120,7 @@ export function Sidebar() {
   };
 
   return (
-    <aside className="w-64 shrink-0 overflow-y-auto border-r bg-neutral-50 p-2" aria-label="Pages">
+    <aside className="w-64 shrink-0 overflow-y-auto border-r bg-neutral-50 p-2" aria-label="Particles">
       <ul>{buildTree(nodes).map((t) => renderItem(t, 0))}</ul>
       <button onClick={() => add(null)} className="mt-2 w-full rounded px-2 py-1 text-left text-sm text-neutral-500 hover:bg-neutral-100">
         + Add field

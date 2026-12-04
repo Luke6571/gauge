@@ -19,7 +19,7 @@ test("a concept is one page: type, add an equation and an inline PDF", async ({
 
     // Sidebar shows the tree and opens to the page
     await page.goto(`/node/${concept}`);
-    const sidebar = page.getByRole("complementary", { name: "Pages" });
+    const sidebar = page.getByRole("complementary", { name: "Particles" });
     await expect(
       sidebar.getByRole("link", { name: `Quantum Tunneling ${stamp}` }),
     ).toBeVisible();

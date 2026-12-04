@@ -37,6 +37,6 @@ describe("LinkPicker", () => {
 
   it("says so when nothing matches", async () => {
     render(<LinkPicker initialQuery="zzz" search={async () => []} onPick={vi.fn()} onClose={vi.fn()} />);
-    expect(await screen.findByText("No matching pages")).toBeTruthy();
+    expect(await screen.findByText("No matching particles")).toBeTruthy();
   });
 });

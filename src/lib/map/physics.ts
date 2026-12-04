@@ -1,3 +1,4 @@
+import { kindOf } from "@/lib/particles";
 import { collapseGraph, fieldOf, type Depth, type MapLink, type MapNode } from "./collapse";
 
 /** What a page is on the field map: fields; topics are hadrons; concepts are quarks inside a topic or free leptons under a field; details are neutrinos. */
@@ -21,10 +22,7 @@ export type SceneInteraction = { key: string; source: string; target: string; ki
 export type Scene = { depth: Depth; regions: SceneNode[]; nodes: SceneNode[]; interactions: SceneInteraction[]; visibleCount: number };
 
 export function particleOf(n: MapNode, byId: Map<string, MapNode>): Particle {
-  if (n.level === "field") return "field";
-  if (n.level === "topic") return "hadron";
-  if (n.level === "detail") return "neutrino";
-  return byId.get(n.parent_id ?? "")?.level === "topic" ? "quark" : "lepton";
+  return kindOf(n.level, byId.get(n.parent_id ?? "")?.level ?? null);
 }
 
 /** The interaction between two pages as they appear at the current scale. */

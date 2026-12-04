@@ -4,6 +4,7 @@ import { AppShell } from "@/components/AppShell";
 import { AcceptAll, ReviewBusyProvider, ReviewButtons } from "@/components/ReviewButtons";
 import { listPending, type PendingLink } from "@/lib/ai/suggest";
 import { requireOwner } from "@/lib/auth";
+import { kindOfLevel, kindWord } from "@/lib/particles";
 
 async function ReviewList() {
   const { supabase } = await requireOwner();
@@ -14,7 +15,7 @@ async function ReviewList() {
   if (!links.length && !pages.length) {
     return (
       <p className="text-neutral-500">
-        Nothing waiting. Ask Claude to “go through my new notes in Gauge” and its suggestions will show up here and in your pages.
+        Nothing waiting. Ask Claude to “go through my new notes in Gauge” and its suggestions will show up here and in your particles.
       </p>
     );
   }
@@ -24,14 +25,14 @@ async function ReviewList() {
       <AcceptAll links={links.filter((l) => l.stillThere).map((l) => l.id)} pages={pages.map((p) => p.id)} />
       {pages.length > 0 && (
         <section className="space-y-2">
-          <h2 className="font-semibold">New pages</h2>
+          <h2 className="font-semibold">New particles</h2>
           <ul className="divide-y rounded border">
             {pages.map((p) => (
               <li key={p.id} className="flex items-start justify-between gap-4 p-3 text-sm" data-testid="page-suggestion">
                 <span>
                   <span className="font-medium">{p.title}</span>{" "}
                   <span className="text-neutral-500">
-                    ({p.level}
+                    ({kindWord(kindOfLevel(p.level))}
                     {p.parentTitle ? ` in ${p.parentTitle}` : ""})
                   </span>
                   {p.rationale && <span className="block text-neutral-500">{p.rationale}</span>}
@@ -45,7 +46,7 @@ async function ReviewList() {
       {[...bySource.entries()].map(([sourceId, list]) => (
         <section key={sourceId} className="space-y-2">
           <h2 className="font-semibold">
-            Links in <Link href={`/node/${sourceId}`} className="underline">{list[0].sourceTitle}</Link>
+            Interactions in <Link href={`/node/${sourceId}`} className="underline">{list[0].sourceTitle}</Link>
           </h2>
           <ul className="divide-y rounded border">
             {list.map((l) => (
@@ -53,7 +54,7 @@ async function ReviewList() {
                 <span>
                   “{l.phrase}” → <span className="font-medium">{l.targetTitle}</span>
                   {l.rationale && <span className="block text-neutral-500">{l.rationale}</span>}
-                  {!l.stillThere && <span className="block text-amber-700">These words are no longer in the page.</span>}
+                  {!l.stillThere && <span className="block text-amber-700">These words are no longer in the particle.</span>}
                 </span>
                 <ReviewButtons kind="link" id={l.id} canAccept={l.stillThere} />
               </li>

@@ -80,7 +80,7 @@ export function DeleteNodeButton({ id, parentId }: { id: string; parentId: strin
         disabled={pending}
         className="text-sm text-red-600 underline"
         onClick={() =>
-          confirm("Delete this node, its notes and attached files?") &&
+          confirm("Delete this particle, its notes and attached files?") &&
           run(() => deleteNodeAction(id), () => router.push(parentId ? `/node/${parentId}` : "/"))
         }
       >

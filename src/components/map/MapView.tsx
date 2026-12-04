@@ -28,10 +28,10 @@ const KINDS: { kind: InteractionKind; label: string }[] = [
 ];
 const KIND_OF: Record<Particle, string> = {
   field: "Field",
-  hadron: "Hadron · topic",
-  quark: "Quark · concept",
-  lepton: "Lepton · concept",
-  neutrino: "Neutrino · detail",
+  hadron: "Hadron",
+  quark: "Quark",
+  lepton: "Lepton",
+  neutrino: "Neutrino",
 };
 const panel = "rounded-[10px] border border-[var(--border)] bg-[var(--panel)] p-3.5 text-[var(--ink)] backdrop-blur-md";
 const heading = "mb-2 font-mono text-[11px] font-semibold uppercase tracking-[.12em] text-[var(--muted)]";
@@ -206,7 +206,7 @@ export function MapView({ nodes, links }: Props) {
           <input
             type="search"
             aria-label="Search the map"
-            placeholder="Find a page"
+            placeholder="Find a particle"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && results[0] && focusOn(results[0].id)}
@@ -255,7 +255,7 @@ export function MapView({ nodes, links }: Props) {
             </label>
           ))}
         </fieldset>
-        <p className={`${heading} mt-3`}>Pages</p>
+        <p className={`${heading} mt-3`}>Particles</p>
         <ul className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[12.5px]">
           {(["hadron", "quark", "lepton", "neutrino"] as const).map((p) => (
             <li key={p} className="flex h-6 items-center gap-2">
@@ -342,7 +342,7 @@ export function MapView({ nodes, links }: Props) {
               className="h-9 rounded-md bg-[var(--ink)] px-3.5 text-[13px] font-medium text-[var(--bg)] active:translate-y-px"
               onClick={() => router.push(`/node/${sel.id}`)}
             >
-              Open page
+              Open {KIND_OF[particleOf(sel, byId)].toLowerCase()}
             </button>
             {selChildren.length > 0 && (
               <button type="button" className="h-9 rounded-md border border-[var(--border)] px-3 text-[13px]" onClick={() => toggle(setExpanded, sel.id)}>
@@ -350,7 +350,7 @@ export function MapView({ nodes, links }: Props) {
               </button>
             )}
           </div>
-          <p className="text-[11px] text-[var(--muted)]">Drag to move it (it stays put). Double-click a page to open it.</p>
+          <p className="text-[11px] text-[var(--muted)]">Drag to move it (it stays put). Double-click a particle to open it.</p>
         </div>
       )}
     </div>

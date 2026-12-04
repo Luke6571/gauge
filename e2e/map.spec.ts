@@ -57,7 +57,7 @@ test("the map zooms from fields to concepts, merges links, filters, searches and
     await page.keyboard.press("Enter");
     const panel = page.getByRole("region", { name: "Selected" });
     await expect(panel).toContainText(`Map Tunneling ${stamp}`);
-    await panel.getByRole("button", { name: "Open page" }).click();
+    await panel.getByRole("button", { name: /^Open / }).click();
     await expect(page).toHaveURL(new RegExp(`/node/${tun}$`));
   } finally {
     await cleanup(page, stamp);
@@ -96,7 +96,7 @@ test("with reduced motion the map holds still but still works", async ({ page })
   try {
     const phys = await makeNode(`Map Still ${stamp}`, "field");
     await page.goto("/map");
-    await expect(page.getByRole("img", { name: "Map of your pages as a field" })).toHaveAttribute("data-animating", "false");
+    await expect(page.getByRole("img", { name: "Map of your particles as a field" })).toHaveAttribute("data-animating", "false");
     await page.getByRole("searchbox", { name: "Search the map" }).fill(`Still ${stamp}`);
     await page.keyboard.press("Enter");
     await expect(page.getByRole("region", { name: "Selected" })).toContainText(`Map Still ${stamp}`);

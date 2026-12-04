@@ -20,6 +20,6 @@ describe("NodeLinkView", () => {
   it("shows a deleted target as a struck-through span, not a link", () => {
     render(<NodeLinkView targetId="gone" targetBlockId="" text="old idea" missing />);
     expect(screen.queryByRole("link")).toBeNull();
-    expect(screen.getByTitle("Page was deleted").textContent).toBe("old idea");
+    expect(screen.getByTitle("Particle was deleted").textContent).toBe("old idea");
   });
 });

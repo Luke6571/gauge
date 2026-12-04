@@ -37,7 +37,7 @@ export function LinkPicker({
   return (
     <div
       role="dialog"
-      aria-label="Link to page"
+      aria-label="Link to particle"
       className="z-50 w-80 rounded-lg border bg-white p-2 text-sm shadow-lg"
       style={style}
       onMouseDown={(e) => e.stopPropagation()}
@@ -54,7 +54,7 @@ export function LinkPicker({
             onPick(results[0]);
           }
         }}
-        placeholder="Link to page…"
+        placeholder="Link to particle…"
         className="mb-1 w-full rounded border px-2 py-1 outline-none focus:border-blue-500"
       />
       <ul role="listbox" className="max-h-64 overflow-y-auto">
@@ -74,7 +74,7 @@ export function LinkPicker({
             <span className="ml-2 text-xs text-neutral-400">{t.heading ? "section" : t.level}</span>
           </li>
         ))}
-        {results && !results.length && <li className="px-2 py-1 text-neutral-400">No matching pages</li>}
+        {results && !results.length && <li className="px-2 py-1 text-neutral-400">No matching particles</li>}
       </ul>
     </div>
   );
