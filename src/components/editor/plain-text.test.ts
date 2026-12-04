@@ -34,3 +34,13 @@ describe("toPlainText", () => {
   });
   it("puts each block on its own line", () => expect(text.split("\n")[0]).toBe("Tunneling"));
 });
+
+describe("toPlainText with links and files", () => {
+  it("uses a link's visible text and a pdf's name", () => {
+    const t = toPlainText([
+      { type: "paragraph", content: [{ type: "text", text: "via " }, { type: "nodeLink", props: { targetId: "T" }, content: [{ type: "text", text: "tunneling" }] }] },
+      { type: "pdf", props: { url: "/api/files/x", name: "lecture7.pdf" } },
+    ] as never);
+    expect(t).toBe("via tunneling\nlecture7.pdf");
+  });
+});

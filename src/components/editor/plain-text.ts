@@ -14,6 +14,7 @@ function inlineText(items: Inline[]): string {
       if (i.type === "text") return String(i.text ?? "");
       if (i.type === "link") return inlineText((i.content as Inline[]) ?? []);
       if (i.type === "math") return `$${String((i.props as { tex?: string })?.tex ?? "")}$`;
+      if (i.type === "nodeLink") return inlineText((i.content as Inline[]) ?? []);
       return "";
     })
     .join("");
@@ -22,7 +23,7 @@ function inlineText(items: Inline[]): string {
 function blockText(b: BlockLike): string {
   const props = b.props ?? {};
   if (b.type === "equation") return `$$${String(props.tex ?? "")}$$`;
-  if (b.type === "image" || b.type === "file") return String(props.caption || props.name || "");
+  if (b.type === "image" || b.type === "file" || b.type === "pdf") return String(props.caption || props.name || "");
   return Array.isArray(b.content) ? inlineText(b.content as Inline[]) : "";
 }
 

@@ -14,6 +14,7 @@ import {
 import { formatBytes } from "@/components/storage-rows";
 import { requireOwner } from "@/lib/auth";
 import { childLevel, getNodeWithAncestors, listChildren } from "@/lib/nodes";
+import { existingTargetIds } from "@/lib/links";
 import { getNotes } from "@/lib/notes";
 import type { StoredFile } from "@/lib/types";
 
@@ -30,6 +31,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
     supabase.from("files").select("*").eq("node_id", id).is("note_id", null).order("created_at"),
   ]);
   const files = (filesRes.data ?? []) as StoredFile[];
+  const existingIds = await existingTargetIds(supabase, notes.flatMap((n) => n.content));
 
   return (
     <main className="mx-auto max-w-4xl space-y-8 p-6">
@@ -72,7 +74,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
         </div>
         {notes.map((n) => (
           <article key={n.id} className="rounded border p-4 pt-8">
-            <NoteEditor noteId={n.id} nodeId={node.id} initialContent={n.content} />
+            <NoteEditor noteId={n.id} nodeId={node.id} initialContent={n.content} existingIds={existingIds} />
             <div className="mt-2 text-right">
               <DeleteNoteButton id={n.id} nodeId={node.id} />
             </div>

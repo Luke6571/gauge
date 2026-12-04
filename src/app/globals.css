@@ -18,3 +18,21 @@ body {
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
+
+/* In-text links to other pages */
+.gauge-link {
+  background: rgb(37 99 235 / 0.1);
+  color: rgb(29 78 216);
+  border-radius: 3px;
+  padding: 0 2px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.gauge-link:hover {
+  background: rgb(37 99 235 / 0.2);
+}
+/* Section reached from a link */
+.gauge-flash {
+  transition: background-color 0.6s;
+  background-color: rgb(250 204 21 / 0.35);
+}

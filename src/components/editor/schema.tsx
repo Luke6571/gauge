@@ -3,7 +3,9 @@
 import { BlockNoteSchema, defaultBlockSpecs, defaultInlineContentSpecs } from "@blocknote/core";
 import { createReactBlockSpec, createReactInlineContentSpec } from "@blocknote/react";
 import { useState } from "react";
+import { PdfBlock } from "./file-blocks";
 import { MathView } from "./math";
+import { NodeLink } from "./node-link";
 
 /** Inline math: $…$ inside a paragraph. Click to edit its LaTeX. */
 const InlineMath = createReactInlineContentSpec(
@@ -59,9 +61,11 @@ const Equation = createReactBlockSpec(
   },
 );
 
+// `pdf` must come before the default `file` block: on drop/paste BlockNote uses the first block whose
+// fileBlockAccept matches the file.
 export const schema = BlockNoteSchema.create({
-  blockSpecs: { ...defaultBlockSpecs, equation: Equation() },
-  inlineContentSpecs: { ...defaultInlineContentSpecs, math: InlineMath },
+  blockSpecs: { pdf: PdfBlock(), ...defaultBlockSpecs, equation: Equation() },
+  inlineContentSpecs: { ...defaultInlineContentSpecs, math: InlineMath, nodeLink: NodeLink },
 });
 
 export type GaugeEditor = typeof schema.BlockNoteEditor;

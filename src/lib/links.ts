@@ -81,3 +81,12 @@ export async function syncMentionLinks(sb: SupabaseClient, sourceId: string, lin
     if (writeErr) throw writeErr;
   }
 }
+
+/** Which of this document's link targets still exist (others render as "Page was deleted"). */
+export async function existingTargetIds(sb: SupabaseClient, content: unknown[]): Promise<string[]> {
+  const ids = [...new Set(extractLinks(content).map((l) => l.targetId))];
+  if (!ids.length) return [];
+  const { data, error } = await sb.from("nodes").select("id").in("id", ids);
+  if (error) throw error;
+  return ((data ?? []) as { id: string }[]).map((n) => n.id);
+}

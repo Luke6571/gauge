@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fakeSupabase } from "../../test/fakes/supabase";
-import { extractLinks, syncMentionLinks } from "./links";
+import { existingTargetIds, extractLinks, syncMentionLinks } from "./links";
 
 const link = (targetId: string, text: string, targetBlockId = "") => ({
   type: "nodeLink",
@@ -67,5 +67,12 @@ describe("syncMentionLinks", () => {
     const s = db([]);
     await syncMentionLinks(s as never, "S", [ex("S")]);
     expect(s.db().links).toHaveLength(0);
+  });
+});
+
+describe("existingTargetIds", () => {
+  it("returns only targets that still exist", async () => {
+    const s = fakeSupabase({ nodes: [{ id: "T1" }, { id: "T3" }] });
+    expect((await existingTargetIds(s as never, doc)).sort()).toEqual(["T1", "T3"]);
   });
 });
