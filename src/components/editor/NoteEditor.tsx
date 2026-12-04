@@ -12,6 +12,7 @@ import { saveNoteAction, searchLinkTargetsAction } from "@/app/actions";
 import type { LinkTarget } from "@/lib/notes";
 import { uploadFile } from "@/lib/upload-client";
 import { linkMenuItems } from "./link-menu";
+import { groupItems } from "./menu-groups";
 import { ExistingPagesContext } from "./node-link";
 import { toPlainText } from "./plain-text";
 import { schema, type GaugeEditor } from "./schema";
@@ -84,7 +85,9 @@ export function NoteEditor({
   initialContent: unknown[];
   existingIds: string[];
 }) {
-  const existing = useMemo(() => new Set(existingIds), [existingIds]);
+  // Pages known to exist: those linked when the page loaded, plus any linked since via [[.
+  const [linked, setLinked] = useState<string[]>([]);
+  const existing = useMemo(() => new Set([...existingIds, ...linked]), [existingIds, linked]);
   useScrollToHash();
   const [doc, setDoc] = useState<unknown[]>(initialContent);
   const [state, setState] = useState<SaveState>("saved");
@@ -122,16 +125,19 @@ export function NoteEditor({
         <SuggestionMenuController
           triggerCharacter="/"
           getItems={async (query) =>
-            filterSuggestionItems([...getDefaultReactSlashMenuItems(editor), ...mathItems(editor)], query)
+            filterSuggestionItems(groupItems([...getDefaultReactSlashMenuItems(editor), ...mathItems(editor)]), query)
           }
         />
         <SuggestionMenuController
-          triggerCharacter="["
+          triggerCharacter="[["
           getItems={async (query) => {
-            // Only "[[": the first "[" opens this menu, so the query must start with the second one.
-            if (!query.startsWith("[")) return [];
-            const res = await searchLinkTargetsAction(query.slice(1), nodeId);
-            return res.ok ? linkMenuItems(res.data, (t) => insertLink(editor, t)) : [];
+            const res = await searchLinkTargetsAction(query, nodeId);
+            return res.ok
+              ? linkMenuItems(res.data, (t) => {
+                  setLinked((prev) => [...prev, t.nodeId]);
+                  insertLink(editor, t);
+                })
+              : [];
           }}
         />
       </BlockNoteView>
