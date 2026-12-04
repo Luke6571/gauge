@@ -6,6 +6,7 @@ import * as nodes from "@/lib/nodes";
 import type { NodeLevel } from "@/lib/types";
 import * as fields from "@/lib/fields";
 import * as notes from "@/lib/notes";
+import * as samples from "@/lib/samples";
 import * as ai from "@/lib/ai/suggest";
 
 /** Server actions: every one checks the owner first. Errors surface as { error } for the UI. */
@@ -98,4 +99,16 @@ export async function deleteLegacyFieldNoteAction(fieldId: string) {
     const legacy = await fields.legacyFieldNote(supabase, fieldId);
     if (legacy) await notes.deleteNote(supabase, legacy.noteId);
   }, `/node/${fieldId}`);
+}
+
+export async function hasSamplesAction() {
+  return run(async () => samples.hasSamples((await requireOwner()).supabase));
+}
+
+export async function loadSamplesAction() {
+  return run(async () => samples.loadSamples((await requireOwner()).supabase), "/");
+}
+
+export async function removeSamplesAction() {
+  return run(async () => samples.removeSamples((await requireOwner()).supabase), "/");
 }
