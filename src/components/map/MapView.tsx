@@ -7,7 +7,7 @@ import Sigma from "sigma";
 import { savePositionsAction } from "@/app/actions";
 import { collapseGraph, depthForRatio, fieldOf, type Depth, type MapLink, type MapNode } from "@/lib/map/collapse";
 import { colourForField, layoutGraph } from "@/lib/map/layout";
-import { ancestorsOf, descendantCounts, LEVEL_LABEL, nodeSize, searchNodes } from "@/lib/map/view";
+import { ancestorsOf, descendantCounts, dragGroup, LEVEL_LABEL, nodeSize, searchNodes } from "@/lib/map/view";
 
 type Props = { nodes: MapNode[]; links: MapLink[]; types: { name: string; colour: string }[] };
 
@@ -76,13 +76,13 @@ export function MapView({ nodes, links, types }: Props) {
     }
     graphRef.current = g;
 
-    // Remember where newly placed nodes ended up, so the layout is the same next visit.
-    const unsaved = nodes.filter((n) => n.x === null || n.y === null).map((n) => ({ id: n.id, ...positions.get(n.id)!, pinned: false }));
-    for (let i = 0; i < unsaved.length; i += 500) void savePositionsAction(unsaved.slice(i, i + 500));
+    // Only dragged (pinned) nodes are saved; the rest are laid out fresh on each visit.
+    const pinned = new Set(nodes.filter((n) => n.pinned).map((n) => n.id));
 
     const sigma = new Sigma(g, container.current, {
       settings: {
         enableNodeDrag: true,
+        getDraggedNodes: (id) => dragGroup(nodes, id),
         renderEdgeLabels: false,
         labelRenderedSizeThreshold: 6,
         // Sizes are in screen pixels and grow a little as you zoom in (Sigma 4 defaults to map units).
@@ -112,9 +112,14 @@ export function MapView({ nodes, links, types }: Props) {
     sigma.on("nodeDragStart", () => {
       dragged = true;
     });
-    sigma.on("nodeDragEnd", ({ node }) => {
-      const a = g.getNodeAttributes(node);
-      void savePositionsAction([{ id: node, x: a.x, y: a.y, pinned: true }]);
+    sigma.on("nodeDragEnd", ({ node, allDraggedNodes }) => {
+      pinned.add(node);
+      const rows = allDraggedNodes
+        .filter((id) => pinned.has(id))
+        .map((id) => ({ id, x: g.getNodeAttribute(id, "x") as number, y: g.getNodeAttribute(id, "y") as number, pinned: true }));
+      void savePositionsAction(rows).then((res) => {
+        if (!res.ok) window.alert("Couldn’t save where you moved that. It will go back next time you open the map.");
+      });
       setTimeout(() => (dragged = false), 0);
     });
     sigma.on("clickNode", ({ node }) => {

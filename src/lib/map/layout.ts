@@ -16,7 +16,8 @@ function angleOf(id: string): number {
 /**
  * Nested layout: fields around the middle, each field's topics on a circle around it, each topic's concepts
  * around that, and so on. Circles grow when a parent has many children, so siblings never pile up.
- * Saved positions stay where they are; their new children are placed around them.
+ * Only nodes the user pinned (by dragging) keep their spot; everything else is placed fresh each time, so a new
+ * page never lands on an old one. Children of a pinned node are placed around it.
  */
 export function seedPositions(nodes: MapNode[]): Map<string, { x: number; y: number }> {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -49,7 +50,7 @@ export function seedPositions(nodes: MapNode[]): Map<string, { x: number; y: num
     const offset = angleOf(parentKey);
     children.forEach((c, i) => {
       const p =
-        c.x !== null && c.y !== null
+        c.pinned && c.x !== null && c.y !== null
           ? { x: c.x, y: c.y }
           : {
               x: centre.x + r * Math.cos(offset + (2 * Math.PI * i) / children.length),
@@ -63,7 +64,7 @@ export function seedPositions(nodes: MapNode[]): Map<string, { x: number; y: num
   return out;
 }
 
-/** Where every node goes: saved/pinned positions are kept, the rest follow the nested layout. */
+/** Where every node goes: pinned positions are kept, the rest follow the nested layout. */
 export function layoutGraph(nodes: MapNode[]): Map<string, { x: number; y: number }> {
   return seedPositions(nodes);
 }

@@ -34,3 +34,16 @@ export function descendantCounts(nodes: MapNode[]): Map<string, number> {
   for (const n of nodes) for (const a of ancestorsOf(nodes, n.id)) counts.set(a, (counts.get(a) ?? 0) + 1);
   return counts;
 }
+
+/** Everything underneath a node (children, grandchildren, …). */
+export function descendantsOf(nodes: MapNode[], id: string): string[] {
+  const kids = new Map<string, string[]>();
+  for (const n of nodes) if (n.parent_id) (kids.get(n.parent_id) ?? kids.set(n.parent_id, []).get(n.parent_id)!).push(n.id);
+  const out: string[] = [];
+  const walk = (x: string) => (kids.get(x) ?? []).forEach((k) => (out.push(k), walk(k)));
+  walk(id);
+  return out;
+}
+
+/** Dragging a node carries its whole branch, so zooming in still finds its contents around it. */
+export const dragGroup = (nodes: MapNode[], id: string) => [id, ...descendantsOf(nodes, id)];

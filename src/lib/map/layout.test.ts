@@ -13,9 +13,9 @@ const n = (id: string, level: MapNode["level"], parent_id: string | null, x: num
 });
 
 describe("seedPositions", () => {
-  const nodes = [n("f", "field", null, 100, 50), n("t", "topic", "f"), n("c", "concept", "t"), n("g", "field", null)];
+  const nodes = [n("f", "field", null, 100, 50, true), n("t", "topic", "f"), n("c", "concept", "t"), n("g", "field", null)];
 
-  it("keeps saved positions", () => {
+  it("keeps positions the user pinned by dragging", () => {
     expect(seedPositions(nodes).get("f")).toEqual({ x: 100, y: 50 });
   });
   it("places a new child on a circle around its parent", () => {
@@ -34,11 +34,11 @@ describe("seedPositions", () => {
 });
 
 describe("layoutGraph", () => {
-  it("never moves saved nodes", () => {
+  it("never moves pinned nodes, but re-places unpinned ones", () => {
     const nodes = [n("f", "field", null, 0, 0, true), n("g", "field", null, 500, 0), n("t", "topic", "f"), n("u", "topic", "f")];
     const p = layoutGraph(nodes);
     expect(p.get("f")).toEqual({ x: 0, y: 0 });
-    expect(p.get("g")).toEqual({ x: 500, y: 0 });
+    expect(p.get("g")).not.toEqual({ x: 500, y: 0 });
     expect(Number.isFinite(p.get("t")!.x)).toBe(true);
   });
 });
@@ -72,6 +72,20 @@ describe("nesting", () => {
     const many = [n("F", "field", null), ...Array.from({ length: 40 }, (_, i) => n(`t${i}`, "topic", "F"))];
     const q = layoutGraph(many);
     expect(Math.hypot(q.get("t0")!.x - q.get("F")!.x, q.get("t0")!.y - q.get("F")!.y)).toBeGreaterThan(RADIUS[1] * 2);
+  });
+});
+
+describe("adding a page later", () => {
+  it("never lands on top of an existing sibling", () => {
+    const before = [n("F", "field", null), n("b", "topic", "F"), n("c", "topic", "F")];
+    const placed = layoutGraph(before);
+    // Previously placed siblings come back with their old (unpinned) positions saved; a new one sorts first.
+    const after = [
+      ...before.map((x) => ({ ...x, x: placed.get(x.id)!.x, y: placed.get(x.id)!.y })),
+      { ...n("a", "topic", "F"), title: "a" },
+    ];
+    const q = layoutGraph(after);
+    for (const s of ["b", "c"]) expect(Math.hypot(q.get("a")!.x - q.get(s)!.x, q.get("a")!.y - q.get(s)!.y)).toBeGreaterThan(RADIUS[1] / 2);
   });
 });
 
