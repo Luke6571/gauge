@@ -68,7 +68,7 @@ describe("deleteNode", () => {
         { id: "b", node_id: null, note_id: "n1", bucket: "supabase", key: "o/b.png" },
         { id: "z", node_id: "other", note_id: null, bucket: "r2", key: "o/z.pdf" },
       ],
-    });
+    }, [], { note_referencing_file: () => null });
     await deleteNode(fake as never, "c");
     expect(h.deleted.sort()).toEqual(["r2:o/a.pdf", "supabase:o/b.png"]);
     expect(fake.db().files.map((f) => f.id)).toEqual(["z"]);

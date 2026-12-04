@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { purgeFiles } from "@/lib/files";
+import { releaseFiles } from "@/lib/files";
 import type { GraphNode, NodeLevel, StoredFile } from "@/lib/types";
 
 import { childLevel, LEVELS } from "@/lib/levels";
@@ -69,7 +69,8 @@ export async function deleteNode(sb: SupabaseClient, id: string): Promise<void> 
   const { data: noteFiles } = noteIds.length
     ? await sb.from("files").select("id, bucket, key").in("note_id", noteIds)
     : { data: [] };
-  await purgeFiles(sb, [...(nodeFiles ?? []), ...(noteFiles ?? [])] as StoredFile[]);
+  // Files other pages still show (copied blocks) are handed over instead of deleted.
+  await releaseFiles(sb, [...(nodeFiles ?? []), ...(noteFiles ?? [])] as StoredFile[], noteIds[0] ?? null);
 
   const { error } = await sb.from("nodes").delete().eq("id", id);
   if (error) throw error;

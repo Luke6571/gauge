@@ -28,6 +28,7 @@ describe("notes", () => {
         ],
       },
       h.order,
+      { note_referencing_file: () => null },
     );
     await deleteNote(s as never, "n1");
     const objectDeletes = h.order.filter((x) => x.startsWith("object:"));
@@ -53,6 +54,7 @@ describe("notes", () => {
         ],
       },
       h.order,
+      { note_referencing_file: () => null },
     );
     const content = [{ type: "image", props: { url: `/api/files/${A}` } }];
     await saveNote(s as never, "n1", content, "");
@@ -71,7 +73,7 @@ describe("pages", () => {
   });
 
   it("saveNote syncs the page's in-text links", async () => {
-    const s = fakeSupabase({ notes: [{ id: "n1", node_id: "S" }], files: [], link_types: [{ id: "M", name: "mentions" }], links: [] });
+    const s = fakeSupabase({ notes: [{ id: "n1", node_id: "S" }], files: [], link_types: [{ id: "M", name: "mentions" }], links: [], nodes: [{ id: "S" }, { id: "T" }] });
     const content = [{ id: "b1", type: "paragraph", content: [{ type: "nodeLink", props: { targetId: "T", targetBlockId: "" }, content: [{ type: "text", text: "tunneling" }] }] }];
     await saveNote(s as never, "n1", content, "tunneling");
     expect(s.db().links).toEqual([expect.objectContaining({ source_id: "S", target_id: "T", status: "approved" })]);
@@ -89,18 +91,51 @@ describe("pages", () => {
   });
 
   it("searchLinkTargets returns matching pages and headings, excluding the current page", async () => {
-    const s = fakeSupabase({
-      nodes: [
-        { id: "T", title: "Quantum Tunneling", level: "concept" },
-        { id: "S", title: "Stellar tunneling notes", level: "concept" },
-        { id: "H", title: "Hydrogen atom", level: "concept" },
-      ],
-      notes: [
-        { id: "nT", node_id: "T", content: [{ id: "h1", type: "heading", content: [{ type: "text", text: "Tunneling in stellar cores" }] }] },
-        { id: "nH", node_id: "H", content: [{ id: "h2", type: "heading", content: [{ type: "text", text: "Spectrum" }] }] },
-      ],
-    });
+    const s = fakeSupabase(
+      {
+        nodes: [
+          { id: "T", title: "Quantum Tunneling", level: "concept" },
+          { id: "S", title: "Stellar tunneling notes", level: "concept" },
+          { id: "H", title: "Hydrogen atom", level: "concept" },
+        ],
+      },
+      [],
+      { search_headings: ({ q }) => (q === "tunnel" ? [{ node_id: "T", block_id: "h1", heading: "Tunneling in stellar cores" }] : []) },
+    );
     const r = await searchLinkTargets(s as never, "tunnel", "S");
     expect(r.map((t) => `${t.nodeTitle}|${t.heading}`)).toEqual(["Quantum Tunneling|", "Quantum Tunneling|Tunneling in stellar cores"]);
+  });
+});
+
+describe("files shared between pages", () => {
+  it("keeps a removed image another page still shows, and re-attaches it to that page", async () => {
+    h.order.length = 0;
+    const A = "0b6c7a1e-1111-4222-8333-44445555aaaa";
+    const old = new Date(Date.now() - 10 * 60_000).toISOString();
+    const s = fakeSupabase(
+      {
+        link_types: [{ id: "M", name: "mentions" }],
+        notes: [{ id: "n1", node_id: "c" }, { id: "n2", node_id: "d" }],
+        files: [{ id: A, note_id: "n1", bucket: "r2", key: "o/a.png", created_at: old }],
+        nodes: [],
+      },
+      h.order,
+      { note_referencing_file: ({ file_id, exclude_note }) => (file_id === A && exclude_note === "n1" ? "n2" : null) },
+    );
+    await saveNote(s as never, "n1", [], "");
+    expect(h.order.filter((x) => x.startsWith("object:"))).toEqual([]);
+    expect(s.db().files[0].note_id).toBe("n2");
+  });
+
+  it("deleting a page keeps files that another page shows", async () => {
+    h.order.length = 0;
+    const s = fakeSupabase(
+      { notes: [{ id: "n1", node_id: "c" }], files: [{ id: "f1", note_id: "n1", bucket: "r2", key: "o/a.pdf" }] },
+      h.order,
+      { note_referencing_file: () => "n9" },
+    );
+    await deleteNote(s as never, "n1");
+    expect(h.order.filter((x) => x.startsWith("object:"))).toEqual([]);
+    expect(s.db().files).toEqual([expect.objectContaining({ id: "f1", note_id: "n9" })]);
   });
 });

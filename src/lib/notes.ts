@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { purgeFiles } from "@/lib/files";
+import { releaseFiles } from "@/lib/files";
 import { extractLinks, syncMentionLinks } from "@/lib/links";
 import type { GraphNode, NodeLevel, Note, StoredFile } from "@/lib/types";
 
@@ -27,41 +27,35 @@ export async function listBacklinks(sb: SupabaseClient, nodeId: string): Promise
     .map((r) => ({ id: r.source_id, title: titles.get(r.source_id)!, text: r.evidence?.text ?? "" }));
 }
 
-type HeadingBlock = { id: string; type: string; content?: { type: string; text?: string }[]; children?: HeadingBlock[] };
-
-function headings(blocks: HeadingBlock[]): { id: string; text: string }[] {
-  return blocks.flatMap((b) => [
-    ...(b.type === "heading" ? [{ id: b.id, text: (b.content ?? []).map((c) => c.text ?? "").join("") }] : []),
-    ...headings(b.children ?? []),
-  ]);
-}
-
-/** For the [[ menu: pages whose title matches, then headings (sections) whose text matches. */
+/** For "Link to page": pages whose title matches, then headings (sections) whose text matches. */
 export async function searchLinkTargets(sb: SupabaseClient, query: string, excludeId?: string, limit = 12): Promise<LinkTarget[]> {
-  const q = query.trim().toLowerCase();
-  const { data: nodeRows, error } = await sb.from("nodes").select("id, title, level").order("title");
+  const q = query.trim().replace(/[%_]/g, "");
+  let pageQuery = sb.from("nodes").select("id, title, level").order("title").limit(limit);
+  if (q) pageQuery = pageQuery.ilike("title", `%${q}%`);
+  if (excludeId) pageQuery = pageQuery.neq("id", excludeId);
+  const { data: pageRows, error } = await pageQuery;
   if (error) throw error;
-  const nodes = ((nodeRows ?? []) as GraphNode[]).filter((n) => n.id !== excludeId);
-  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const pages: LinkTarget[] = ((pageRows ?? []) as GraphNode[]).map((n) => ({
+    nodeId: n.id,
+    nodeTitle: n.title,
+    level: n.level,
+    blockId: "",
+    heading: "",
+  }));
+  if (!q) return pages;
 
-  const pages: LinkTarget[] = nodes
-    .filter((n) => !q || n.title.toLowerCase().includes(q))
-    .map((n) => ({ nodeId: n.id, nodeTitle: n.title, level: n.level, blockId: "", heading: "" }));
-
-  const sections: LinkTarget[] = [];
-  if (q) {
-    const { data: notes, error: notesErr } = await sb.from("notes").select("node_id, content");
-    if (notesErr) throw notesErr;
-    for (const n of (notes ?? []) as { node_id: string; content: HeadingBlock[] }[]) {
-      const node = byId.get(n.node_id);
-      if (!node) continue;
-      for (const h of headings(n.content ?? [])) {
-        if (h.text.toLowerCase().includes(q)) {
-          sections.push({ nodeId: node.id, nodeTitle: node.title, level: node.level, blockId: h.id, heading: h.text });
-        }
-      }
-    }
-  }
+  const { data: hits, error: hErr } = await sb.rpc("search_headings", { q, exclude_node: excludeId ?? null, lim: limit });
+  if (hErr) throw hErr;
+  const headingRows = (hits ?? []) as { node_id: string; block_id: string; heading: string }[];
+  const ids = [...new Set(headingRows.map((r) => r.node_id))];
+  const { data: owners, error: oErr } = ids.length
+    ? await sb.from("nodes").select("id, title, level").in("id", ids)
+    : { data: [], error: null };
+  if (oErr) throw oErr;
+  const byId = new Map(((owners ?? []) as GraphNode[]).map((n) => [n.id, n]));
+  const sections: LinkTarget[] = headingRows
+    .filter((r) => byId.has(r.node_id))
+    .map((r) => ({ nodeId: r.node_id, nodeTitle: byId.get(r.node_id)!.title, level: byId.get(r.node_id)!.level, blockId: r.block_id, heading: r.heading }));
   return [...pages, ...sections].slice(0, limit);
 }
 
@@ -99,12 +93,12 @@ async function purgeUnreferenced(sb: SupabaseClient, noteId: string, content: un
   const { data, error } = await sb.from("files").select("id, bucket, key").eq("note_id", noteId).lt("created_at", cutoff);
   if (error) throw error;
   const stale = ((data ?? []) as StoredFile[]).filter((f) => !referenced.has(f.id));
-  await purgeFiles(sb, stale);
+  await releaseFiles(sb, stale, noteId);
 }
 
 export async function deleteNote(sb: SupabaseClient, id: string): Promise<void> {
   const { data: files } = await sb.from("files").select("id, bucket, key").eq("note_id", id);
-  await purgeFiles(sb, (files ?? []) as StoredFile[]);
+  await releaseFiles(sb, (files ?? []) as StoredFile[], id);
   const { error } = await sb.from("notes").delete().eq("id", id);
   if (error) throw error;
 }

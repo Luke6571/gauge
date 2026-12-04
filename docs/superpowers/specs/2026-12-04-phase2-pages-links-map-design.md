@@ -12,7 +12,7 @@ Using Phase 1, the user wants each node to feel like **one Notion page**: no "No
 
 ## Proposals (mine; the user may correct)
 - Links can target a **section** (a heading block) of the target page; clicking scrolls there (`/node/<id>#<blockId>`).
-- Manual linking: type `[[` → search pages and their headings → insert link.
+- Manual linking (user decision, replaces the earlier `[[` idea): **select words → "↗ Page" in the formatting toolbar → search box prefilled with the selection → pick a page or section**; the selected words become the link.
 - Child topics are shown in a **Notion-style left sidebar tree** (expand/collapse, "+" to add a child), not on the page.
 
 ## Approaches considered (links)
@@ -29,7 +29,7 @@ Using Phase 1, the user wants each node to feel like **one Notion page**: no "No
 
 **Inline links**
 - New BlockNote inline content `nodeLink`: props `{ targetId, targetBlockId?, label }`, with the visible text = the phrase. It renders as a highlighted span and navigates on click; a broken target (deleted node) renders struck-through grey.
-- `[[` opens a suggestion menu: fuzzy search over node titles and `heading` blocks of other pages (server action `searchLinkTargets(query)`), and inserts `nodeLink`.
+- Selecting text and clicking "↗ Page" opens a search over node titles and `heading` blocks (SQL: `search_headings`), and wraps the selection in `nodeLink`.
 - On save (`saveNote`): `extractLinks(content)` → `{targetId, targetBlockId, text, blockId}[]`; replace this page's `links` rows of type `mentions` with status `approved` (insert new, delete removed; **never touch `suggested` rows**). New link type `mentions` (directed).
 - Backlinks: each page shows a small "Linked from" list under the title (derived from `links`). This is not a section; it's a collapsed one-line affordance.
 

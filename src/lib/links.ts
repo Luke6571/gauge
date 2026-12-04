@@ -64,7 +64,14 @@ export async function syncMentionLinks(sb: SupabaseClient, sourceId: string, lin
   if (error) throw error;
   const existing = (existingRows ?? []) as { id: string; target_id: string; status: string }[];
 
-  const wanted = new Map(links.filter((l) => l.targetId !== sourceId).map((l) => [l.targetId, l]));
+  // Links to pages that were deleted stay visible in the text (struck through) but get no row.
+  const candidates = links.filter((l) => l.targetId !== sourceId);
+  const { data: alive, error: aliveErr } = candidates.length
+    ? await sb.from("nodes").select("id").in("id", candidates.map((l) => l.targetId))
+    : { data: [], error: null };
+  if (aliveErr) throw aliveErr;
+  const aliveIds = new Set(((alive ?? []) as { id: string }[]).map((n) => n.id));
+  const wanted = new Map(candidates.filter((l) => aliveIds.has(l.targetId)).map((l) => [l.targetId, l]));
 
   const stale = existing.filter((r) => r.status === "approved" && !wanted.has(r.target_id)).map((r) => r.id);
   if (stale.length) {

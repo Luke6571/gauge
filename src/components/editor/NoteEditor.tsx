@@ -6,12 +6,14 @@ import "katex/dist/katex.min.css";
 
 import { filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from "@blocknote/core";
 import { BlockNoteView } from "@blocknote/mantine";
-import { getDefaultReactSlashMenuItems, SuggestionMenuController, useCreateBlockNote } from "@blocknote/react";
+import { FormattingToolbarController, getDefaultReactSlashMenuItems, SuggestionMenuController, useCreateBlockNote } from "@blocknote/react";
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { saveNoteAction, searchLinkTargetsAction } from "@/app/actions";
 import type { LinkTarget } from "@/lib/notes";
 import { uploadFile } from "@/lib/upload-client";
-import { linkMenuItems } from "./link-menu";
+import { LinkPicker } from "./link-picker";
+import { GaugeFormattingToolbar, type SelectionForLink } from "./link-toolbar";
 import { groupItems } from "./menu-groups";
 import { ExistingPagesContext } from "./node-link";
 import { toPlainText } from "./plain-text";
@@ -21,11 +23,11 @@ import { useUnsavedGuard } from "./use-unsaved-guard";
 
 type SaveState = "saved" | "unsaved" | "saving" | "error";
 
-function insertLink(editor: GaugeEditor, t: LinkTarget) {
-  const text = t.heading || t.nodeTitle;
+/** Turn the selected words into a link to `t`, keeping the user's own wording. */
+function linkSelection(editor: GaugeEditor, sel: SelectionForLink, t: LinkTarget) {
+  editor._tiptapEditor.chain().focus().setTextSelection({ from: sel.from, to: sel.to }).run();
   editor.insertInlineContent([
-    { type: "nodeLink", props: { targetId: t.nodeId, targetBlockId: t.blockId, label: text }, content: text },
-    " ",
+    { type: "nodeLink", props: { targetId: t.nodeId, targetBlockId: t.blockId, label: t.heading || t.nodeTitle }, content: sel.text },
   ]);
 }
 
@@ -85,9 +87,23 @@ export function NoteEditor({
   initialContent: unknown[];
   existingIds: string[];
 }) {
-  // Pages known to exist: those linked when the page loaded, plus any linked since via [[.
+  // Pages known to exist: those linked when the page loaded, plus any linked since ("Link to page").
   const [linked, setLinked] = useState<string[]>([]);
   const existing = useMemo(() => new Set([...existingIds, ...linked]), [existingIds, linked]);
+  const [linking, setLinking] = useState<SelectionForLink | null>(null);
+  useEffect(() => {
+    if (!linking) return;
+    const close = () => setLinking(null);
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [linking]);
+  const search = useCallback(
+    async (q: string) => {
+      const res = await searchLinkTargetsAction(q, nodeId);
+      return res.ok ? res.data : [];
+    },
+    [nodeId],
+  );
   useScrollToHash();
   const [doc, setDoc] = useState<unknown[]>(initialContent);
   const [state, setState] = useState<SaveState>("saved");
@@ -118,7 +134,7 @@ export function NoteEditor({
         {state === "saving" ? "Saving…" : state === "unsaved" ? "Unsaved changes" : state === "error" ? "Not saved — retrying on next edit" : "Saved"}
       </span>
       <ExistingPagesContext.Provider value={existing}>
-      <BlockNoteView editor={editor} slashMenu={false} theme="light" onChange={() => {
+      <BlockNoteView editor={editor} slashMenu={false} formattingToolbar={false} theme="light" onChange={() => {
           setState("unsaved");
           setDoc(editor.document as unknown[]);
         }}>
@@ -128,20 +144,24 @@ export function NoteEditor({
             filterSuggestionItems(groupItems([...getDefaultReactSlashMenuItems(editor), ...mathItems(editor)]), query)
           }
         />
-        <SuggestionMenuController
-          triggerCharacter="[["
-          getItems={async (query) => {
-            const res = await searchLinkTargetsAction(query, nodeId);
-            return res.ok
-              ? linkMenuItems(res.data, (t) => {
-                  setLinked((prev) => [...prev, t.nodeId]);
-                  insertLink(editor, t);
-                })
-              : [];
-          }}
-        />
+        <FormattingToolbarController formattingToolbar={() => <GaugeFormattingToolbar onLink={setLinking} />} />
       </BlockNoteView>
       </ExistingPagesContext.Provider>
+      {linking &&
+        createPortal(
+          <LinkPicker
+            initialQuery={linking.text}
+            search={search}
+            style={{ position: "fixed", top: linking.top, left: linking.left }}
+            onClose={() => setLinking(null)}
+            onPick={(t) => {
+              setLinked((prev) => [...prev, t.nodeId]);
+              linkSelection(editor, linking, t);
+              setLinking(null);
+            }}
+          />,
+          document.body,
+        )}
     </div>
   );
 }

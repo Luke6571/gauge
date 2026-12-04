@@ -40,8 +40,8 @@ describe("extractLinks", () => {
   });
 });
 
-function db(links: Record<string, unknown>[]) {
-  return fakeSupabase({ link_types: [{ id: "M", name: "mentions" }], links });
+function db(links: Record<string, unknown>[], nodes = ["S", "T1", "T2", "T3", "T4", "T5"]) {
+  return fakeSupabase({ link_types: [{ id: "M", name: "mentions" }], links, nodes: nodes.map((id) => ({ id })) });
 }
 const L = (targetId: string, status: string) => ({ id: `l-${targetId}`, source_id: "S", target_id: targetId, type_id: "M", status });
 const ex = (targetId: string) => ({ targetId, targetBlockId: "", text: targetId.toLowerCase(), blockId: "b" });
@@ -62,6 +62,11 @@ describe("syncMentionLinks", () => {
     const s = db([]);
     await syncMentionLinks(s as never, "S", [{ targetId: "T1", targetBlockId: "h1", text: "tunneling", blockId: "b7" }]);
     expect(s.db().links[0]).toMatchObject({ source_id: "S", target_id: "T1", type_id: "M", status: "approved", evidence: { text: "tunneling", blockId: "b7", targetBlockId: "h1" } });
+  });
+  it("skips links whose target page was deleted instead of failing the save", async () => {
+    const s = db([], ["S", "T1"]);
+    await syncMentionLinks(s as never, "S", [ex("T1"), ex("GONE")]);
+    expect(s.db().links.map((r) => r.target_id)).toEqual(["T1"]);
   });
   it("skips self-links", async () => {
     const s = db([]);

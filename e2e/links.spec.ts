@@ -3,7 +3,7 @@ import { admin, cleanup, makeNode, signIn, waitSaved } from "./helpers";
 
 const stamp = Date.now();
 
-test("[[ links a phrase to a section of another page; backlinks follow the text", async ({
+test("selecting a phrase links it to a section of another page; backlinks follow the text", async ({
   page,
 }) => {
   await signIn(page);
@@ -38,19 +38,22 @@ test("[[ links a phrase to a section of another page; backlinks follow the text"
     await page.goto(`/node/${sf}`);
     const editor = page.locator(".bn-editor").first();
     await editor.click();
-    await page.keyboard.type("Protons fuse via ");
-    await page.keyboard.type(`[[${stamp}`);
+    await page.keyboard.type("Protons fuse via quantum tunneling");
+    // Select the words "quantum tunneling" and link them from the toolbar
+    for (let i = 0; i < "quantum tunneling".length; i++) await page.keyboard.press("Shift+ArrowLeft");
+    await page.getByRole("button", { name: "Link to page" }).click();
+    const box = page.getByRole("searchbox");
+    await expect(box).toHaveValue("quantum tunneling");
+    await box.fill(`stellar cores ${stamp}`);
     const option = page.getByRole("option", {
-      name: new RegExp(
-        `Quantum Tunneling ${stamp} › In stellar cores ${stamp}`,
-      ),
+      name: `Quantum Tunneling ${stamp} › In stellar cores ${stamp}`,
     });
     await expect(option).toBeVisible({ timeout: 10_000 });
     await option.click();
 
     const link = page.locator(".bn-editor .gauge-link");
-    await expect(link).toHaveText(`In stellar cores ${stamp}`);
-    await expect(page.locator(".bn-editor")).not.toContainText("[[");
+    await expect(link).toHaveText("quantum tunneling");
+    await expect(page.locator(".bn-editor")).toContainText("Protons fuse via quantum tunneling");
     await waitSaved(page);
 
     await expect

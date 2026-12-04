@@ -2,7 +2,11 @@
 type Row = Record<string, unknown>;
 type Filter = (r: Row) => boolean;
 
-export function fakeSupabase(tables: Record<string, Row[]> = {}, log: string[] = []) {
+export function fakeSupabase(
+  tables: Record<string, Row[]> = {},
+  log: string[] = [],
+  rpcs: Record<string, (args: Record<string, unknown>) => unknown> = {},
+) {
   const db: Record<string, Row[]> = tables;
   let seq = 0;
 
@@ -58,5 +62,11 @@ export function fakeSupabase(tables: Record<string, Row[]> = {}, log: string[] =
     return b;
   }
 
-  return { from, db: () => db, log };
+  async function rpc(name: string, args: Record<string, unknown>) {
+    log.push(`rpc:${name}`);
+    if (!rpcs[name]) return { data: null, error: { message: `no fake rpc ${name}` } };
+    return { data: rpcs[name](args), error: null };
+  }
+
+  return { from, rpc, db: () => db, log };
 }
