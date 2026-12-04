@@ -7,7 +7,7 @@ vi.mock("@/lib/storage", () => ({
 }));
 
 import { allowedChildLevels } from "./levels";
-import { childLevel, createNode, deleteNode, getNodeWithAncestors, listChildren } from "./nodes";
+import { childLevel, createNode, createParticle, updateNode, deleteNode, getNodeWithAncestors, listChildren } from "./nodes";
 
 const sb = (t?: Parameters<typeof fakeSupabase>[0]) => fakeSupabase(t) as never;
 
@@ -95,5 +95,40 @@ describe("deleteNode", () => {
     expect(h.deleted.sort()).toEqual(["r2:o/a.pdf", "supabase:o/b.png"]);
     expect(fake.db().files.map((f) => f.id)).toEqual(["z"]);
     expect(fake.db().nodes).toHaveLength(0);
+  });
+});
+
+describe("createParticle", () => {
+  const tree = () => sb({ nodes: [{ id: "f", level: "field", title: "Physics", parent_id: null }, { id: "t", level: "topic", title: "QM", parent_id: "f" }] });
+  it("keeps a field's description and colour", async () => {
+    const n = await createParticle(tree(), { title: "Maths", parentId: null, kind: "field", description: " Numbers ", colour: "#0B7895" });
+    expect(n).toMatchObject({ level: "field", description: "Numbers", colour: "#0B7895" });
+  });
+  it("ignores a colour on anything but a field", async () => {
+    expect((await createParticle(tree(), { title: "Spin", parentId: "f", kind: "hadron", colour: "#0B7895" })).colour).toBeNull();
+  });
+  it("makes a lepton straight under a field", async () => {
+    expect((await createParticle(tree(), { title: "ħ", parentId: "f", kind: "lepton" })).level).toBe("concept");
+  });
+  it("pins a particle placed at a spot", async () => {
+    expect(await createParticle(tree(), { title: "Spin", parentId: "f", kind: "hadron", x: 3, y: 4 })).toMatchObject({ x: 3, y: 4, pinned: true });
+  });
+  it("refuses a kind that can't go there", async () => {
+    await expect(createParticle(tree(), { title: "x", parentId: "t", kind: "lepton" })).rejects.toThrow("A lepton can't go there");
+  });
+  it("says so when the parent is gone", async () => {
+    await expect(createParticle(tree(), { title: "x", parentId: "gone", kind: "quark" })).rejects.toThrow("That particle no longer exists");
+  });
+});
+
+describe("updateNode", () => {
+  it("trims a description and clears an empty one", async () => {
+    const s = sb({ nodes: [{ id: "f", level: "field", title: "Physics", parent_id: null, description: "old" }] });
+    await updateNode(s, "f", { description: "  new  " });
+    await updateNode(s, "f", { hidden: true });
+    const row = async () => ((await (s as never as { from(t: string): { select(): { eq(c: string, v: string): { single(): Promise<{ data: Record<string, unknown> }> } } } }).from("nodes").select().eq("id", "f").single()).data);
+    expect(await row()).toMatchObject({ description: "new", hidden: true });
+    await updateNode(s, "f", { description: "   " });
+    expect((await row()).description).toBeNull();
   });
 });

@@ -3,6 +3,7 @@ import { releaseFiles } from "@/lib/files";
 import type { GraphNode, NodeLevel, StoredFile } from "@/lib/types";
 
 import { allowedChildLevels, childLevel, LEVELS } from "@/lib/levels";
+import { kindOfLevel, kindsUnder, levelOf, type ParticleKind } from "@/lib/particles";
 
 export type { NodeLevel };
 export { childLevel };
@@ -10,7 +11,7 @@ export { childLevel };
 async function getNode(sb: SupabaseClient, id: string): Promise<GraphNode> {
   const { data, error } = await sb.from("nodes").select("*").eq("id", id).maybeSingle();
   if (error) throw error;
-  if (!data) throw new Error("Node not found");
+  if (!data) throw new Error("That particle no longer exists");
   return data as GraphNode;
 }
 
@@ -35,6 +36,53 @@ export async function createNode(
     .single();
   if (error) throw error;
   return data as GraphNode;
+}
+
+export type NewParticle = {
+  title: string;
+  parentId: string | null;
+  kind: ParticleKind;
+  description?: string | null;
+  colour?: string | null;
+  x?: number;
+  y?: number;
+};
+
+const clean = (t: string | null | undefined) => (t?.trim() ? t.trim() : null);
+
+/** Create a particle of `kind` under `parentId`; a field may carry a colour; a spot on the map pins it there. */
+export async function createParticle(sb: SupabaseClient, input: NewParticle): Promise<GraphNode> {
+  const title = input.title.trim();
+  if (!title) throw new Error("A name is required");
+  const parent = input.parentId ? await getNode(sb, input.parentId) : null;
+  if (!kindsUnder(parent ? kindOfLevel(parent.level) : null).includes(input.kind)) throw new Error(`A ${input.kind} can't go there`);
+  const placed = input.x !== undefined && input.y !== undefined;
+  const { data, error } = await sb
+    .from("nodes")
+    .insert({
+      title,
+      level: levelOf(input.kind),
+      parent_id: parent?.id ?? null,
+      description: clean(input.description),
+      colour: input.kind === "field" ? (input.colour ?? null) : null,
+      ...(placed ? { x: input.x, y: input.y, pinned: true } : {}),
+    })
+    .select()
+    .single();
+  if (error) throw error;
+  return data as GraphNode;
+}
+
+/** Change a particle's description, colour (fields) or whether it is hidden from the map (fields). */
+export async function updateNode(
+  sb: SupabaseClient,
+  id: string,
+  patch: { description?: string | null; colour?: string | null; hidden?: boolean },
+): Promise<void> {
+  const row: Record<string, unknown> = { ...patch };
+  if ("description" in patch) row.description = clean(patch.description);
+  const { error } = await sb.from("nodes").update(row).eq("id", id);
+  if (error) throw error;
 }
 
 export async function listChildren(sb: SupabaseClient, parentId: string | null): Promise<GraphNode[]> {

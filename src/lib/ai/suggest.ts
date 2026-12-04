@@ -199,7 +199,7 @@ export async function acceptPage(sb: SupabaseClient, suggestionId: string): Prom
   try {
     node = await createNode(sb, { title, parentId });
   } catch (e) {
-    if (e instanceof Error && e.message === "Node not found") throw new Error("Its parent page was deleted; reject this suggestion");
+    if (e instanceof Error && e.message === "That particle no longer exists") throw new Error("Its parent particle was deleted; reject this suggestion");
     throw e;
   }
   const { error: upErr } = await sb.from("suggestions").update({ status: "approved" }).eq("id", suggestionId);

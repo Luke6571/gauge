@@ -120,7 +120,7 @@ describe("reviewing", () => {
     const node = await acceptPage(s as never, "G");
     expect(node).toMatchObject({ title: "Gamow peak", parent_id: "S", level: "detail" });
     expect(s.db().suggestions[0].status).toBe("approved");
-    await expect(acceptPage(s as never, "H")).rejects.toThrow(/parent page was deleted/);
+    await expect(acceptPage(s as never, "H")).rejects.toThrow(/parent particle was deleted/);
   });
 });
 
