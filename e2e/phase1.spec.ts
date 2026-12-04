@@ -62,7 +62,8 @@ test("build a hierarchy, write LaTeX, upload and view a PDF", async ({ page }) =
   await page.locator("textarea").fill("E = mc^2");
   await page.locator("textarea").blur();
   await expect(page.locator(".katex").first()).toBeVisible();
-  await expect(page.getByText("Saved")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("Unsaved changes")).toBeHidden({ timeout: 10_000 });
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 10_000 });
 
   await page.reload();
   await expect(page.locator(".katex").first()).toBeVisible();

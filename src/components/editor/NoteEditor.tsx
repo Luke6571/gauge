@@ -13,8 +13,9 @@ import { uploadFile } from "@/lib/upload-client";
 import { toPlainText } from "./plain-text";
 import { schema, type GaugeEditor } from "./schema";
 import { useAutosave } from "./use-autosave";
+import { useUnsavedGuard } from "./use-unsaved-guard";
 
-type SaveState = "saved" | "saving" | "error";
+type SaveState = "saved" | "unsaved" | "saving" | "error";
 
 function mathItems(editor: GaugeEditor) {
   return [
@@ -60,13 +61,17 @@ export function NoteEditor({ noteId, nodeId, initialContent }: { noteId: string;
     [noteId],
   );
   useAutosave(doc, save, 1000);
+  useUnsavedGuard(state !== "saved");
 
   return (
     <div className="relative">
       <span className="absolute -top-6 right-0 text-xs text-neutral-400" aria-live="polite">
-        {state === "saving" ? "Saving…" : state === "error" ? "Not saved — retrying on next edit" : "Saved"}
+        {state === "saving" ? "Saving…" : state === "unsaved" ? "Unsaved changes" : state === "error" ? "Not saved — retrying on next edit" : "Saved"}
       </span>
-      <BlockNoteView editor={editor} slashMenu={false} theme="light" onChange={() => setDoc(editor.document as unknown[])}>
+      <BlockNoteView editor={editor} slashMenu={false} theme="light" onChange={() => {
+          setState("unsaved");
+          setDoc(editor.document as unknown[]);
+        }}>
         <SuggestionMenuController
           triggerCharacter="/"
           getItems={async (query) =>
