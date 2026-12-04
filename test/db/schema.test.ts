@@ -61,9 +61,9 @@ describe("row level security", () => {
 });
 
 describe("seed data and views", () => {
-  it("seeds 5 link types", async () => {
+  it("seeds the built-in link types", async () => {
     const r = await db.query<{ name: string }>(`select name from link_types order by name`);
-    expect(r.rows.map((x) => x.name)).toEqual(["derived_from", "example_of", "prerequisite_of", "related", "uses"]);
+    expect(r.rows.map((x) => x.name)).toEqual(["derived_from", "example_of", "mentions", "prerequisite_of", "related", "uses"]);
   });
   it("storage_usage sums file sizes by bucket", async () => {
     await db.query(
