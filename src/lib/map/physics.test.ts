@@ -53,6 +53,7 @@ describe("buildScene", () => {
     expect(s.regions.map((r) => r.id).sort()).toEqual(["a", "b"]);
     expect(s.regions.every((r) => r.radius >= 300)).toBe(true);
     expect(s.nodes.map((n) => n.particle).sort()).toEqual(["hadron", "hadron"]);
+    expect(s.nodes.find((n) => n.id === "T1")!.children).toBe(2);
     expect(kinds(s)).toEqual({ "T1-T2": "em×3" });
   });
   it("at Particles scale binds quarks strongly and the rest electromagnetically", () => {

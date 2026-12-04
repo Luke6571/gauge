@@ -12,6 +12,8 @@ export type SceneNode = MapNode & {
   fieldIndex: number;
   /** 0..1, how much the page holds (pages inside it). */
   energy: number;
+  /** Pages directly inside (a hadron's quarks). */
+  children: number;
   /** World units: a hadron's circle or a field's region; 0 for the rest. */
   radius: number;
 };
@@ -67,6 +69,8 @@ export function buildScene(input: {
     }
   }
   const most = Math.max(1, ...inside.values());
+  const kids = new Map<string, number>();
+  for (const n of nodes) if (n.parent_id) kids.set(n.parent_id, (kids.get(n.parent_id) ?? 0) + 1);
 
   const view = collapseGraph(nodes, input.links, { depth, expanded: input.expanded, fields: input.fields, types: null });
   const at = (id: string) => positions.get(id) ?? { x: 0, y: 0 };
@@ -79,6 +83,7 @@ export function buildScene(input: {
       field: field.get(n.id)!,
       fieldIndex: fieldIndex.get(field.get(n.id)!) ?? 0,
       energy: Math.log2(1 + (inside.get(n.id) ?? 0)) / Math.log2(1 + most),
+      children: kids.get(n.id) ?? 0,
       radius: particle === "hadron" ? (input.radii.get(n.id) ?? HADRON_MIN) : 0,
     };
   };

@@ -39,7 +39,7 @@ describe("camera", () => {
 
 describe("hitTest", () => {
   const sn = (id: string, particle: SceneNode["particle"], x: number, y: number, radius = 0): SceneNode => ({
-    id, title: id, level: "concept", parent_id: null, pinned: false, x, y, particle, field: "f", fieldIndex: 0, energy: 0.5, radius,
+    id, title: id, level: "concept", parent_id: null, pinned: false, x, y, particle, field: "f", fieldIndex: 0, energy: 0.5, children: 0, radius,
   });
   const scene: Scene = {
     depth: 2, regions: [], interactions: [], visibleCount: 2,
