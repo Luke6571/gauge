@@ -4,6 +4,7 @@ import { IBM_Plex_Mono, IBM_Plex_Sans, STIX_Two_Text } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ReviewCount } from "@/components/ReviewCount";
+import { CommandPalette, PaletteButton } from "@/components/CommandPalette";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { THEME_COOKIE } from "@/lib/theme";
 import "./globals.css";
@@ -61,11 +62,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </Suspense>
             <Link href="/settings" className="rounded-md px-3 py-2 text-[var(--muted)] hover:text-[var(--ink)]">Storage</Link>
           </nav>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-3">
+            <PaletteButton />
             <ThemeToggle />
           </div>
         </header>
         <div className="flex-1">{children}</div>
+        <CommandPalette />
       </body>
     </html>
   );

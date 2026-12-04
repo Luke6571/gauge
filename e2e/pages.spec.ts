@@ -89,3 +89,44 @@ test("a field is a folder: a description and its particles, no editor", async ({
     await cleanup(page, s);
   }
 });
+
+test("palette: ⌘K finds and creates particles from anywhere", async ({ page }) => {
+  const s = stamp + 2;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Palette ${s}`, "field");
+    const hadron = await makeNode(`Optics ${s}`, "topic", field);
+    const quark = await makeNode(`Refraction ${s}`, "concept", hadron);
+    await page.goto(`/node/${quark}`);
+    const editor = page.locator(".bn-editor").first();
+    await editor.click();
+    await page.keyboard.type("Snell");
+    await page.keyboard.press("ControlOrMeta+k");
+    const palette = page.getByRole("dialog", { name: "Search and create" });
+    await expect(palette).toBeVisible();
+    await expect(editor).not.toContainText("Snellk");
+
+    // Escape closes it
+    await page.keyboard.press("Escape");
+    await expect(palette).toHaveCount(0);
+
+    // Find an existing particle
+    await page.keyboard.press("ControlOrMeta+k");
+    await palette.getByRole("combobox").fill(`Optics ${s}`);
+    await expect(palette.getByRole("option", { name: new RegExp(`Optics ${s}`) })).toBeVisible();
+
+    // Create a new one inside it
+    await palette.getByRole("combobox").fill(`Total internal reflection ${s}`);
+    await palette.getByRole("option", { name: /New particle/ }).click();
+    await palette.getByRole("combobox").fill(`Optics ${s}`);
+    await palette.getByRole("option", { name: new RegExp(`Optics ${s}`) }).click();
+    const box = page.getByRole("dialog", { name: `New quark in Optics ${s}` });
+    await expect(box.getByLabel("Name")).toHaveValue(`Total internal reflection ${s}`);
+    await box.getByRole("button", { name: "Add quark" }).click();
+    await expect(page).not.toHaveURL(new RegExp(quark));
+    await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(`Total internal reflection ${s}`);
+    await expect(page.getByRole("main").getByText("Quark", { exact: true })).toBeVisible();
+  } finally {
+    await cleanup(page, s);
+  }
+});
