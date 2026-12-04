@@ -2,13 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
-import {
-  createNodeAction,
-  createNoteAction,
-  deleteNodeAction,
-  deleteNoteAction,
-  renameNodeAction,
-} from "@/app/actions";
+import { createNodeAction, deleteNodeAction, renameNodeAction } from "@/app/actions";
+import { TREE_CHANGED } from "./Sidebar";
 
 function useAction() {
   const router = useRouter();
@@ -21,6 +16,7 @@ function useAction() {
       if (!res.ok) setError(res.error ?? "Something went wrong");
       else {
         after?.(res.data);
+        window.dispatchEvent(new Event(TREE_CHANGED));
         router.refresh();
       }
     });
@@ -28,11 +24,18 @@ function useAction() {
 }
 
 export function AddNodeForm({ parentId, levelLabel }: { parentId: string | null; levelLabel: string }) {
+  const router = useRouter();
   const [title, setTitle] = useState("");
   const { pending, error, run } = useAction();
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    run(() => createNodeAction(title, parentId), () => setTitle(""));
+    run(
+      () => createNodeAction(title, parentId),
+      (node) => {
+        setTitle("");
+        router.push(`/node/${(node as { id: string }).id}`);
+      },
+    );
   };
   return (
     <form onSubmit={submit} className="flex gap-2">
@@ -85,50 +88,5 @@ export function DeleteNodeButton({ id, parentId }: { id: string; parentId: strin
       </button>
       {error && <span role="alert" className="ml-2 text-sm text-red-600">{error}</span>}
     </span>
-  );
-}
-
-export function AddNoteButton({ nodeId }: { nodeId: string }) {
-  const { pending, error, run } = useAction();
-  return (
-    <span>
-      <button disabled={pending} onClick={() => run(() => createNoteAction(nodeId))} className="rounded border px-3 py-1 text-sm">
-        + New note
-      </button>
-      {error && <span role="alert" className="ml-2 text-sm text-red-600">{error}</span>}
-    </span>
-  );
-}
-
-export function DeleteNoteButton({ id, nodeId }: { id: string; nodeId: string }) {
-  const { pending, run } = useAction();
-  return (
-    <button
-      disabled={pending}
-      className="text-xs text-neutral-400 hover:text-red-600"
-      onClick={() => confirm("Delete this note?") && run(() => deleteNoteAction(id, nodeId))}
-    >
-      Delete note
-    </button>
-  );
-}
-
-export function DeleteFileButton({ id }: { id: string }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  return (
-    <button
-      disabled={pending}
-      className="text-xs text-neutral-400 hover:text-red-600"
-      onClick={() =>
-        confirm("Delete this file from cloud storage?") &&
-        start(async () => {
-          await fetch(`/api/files/${id}`, { method: "DELETE" });
-          router.refresh();
-        })
-      }
-    >
-      Delete file
-    </button>
   );
 }

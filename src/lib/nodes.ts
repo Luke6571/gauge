@@ -2,12 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { purgeFiles } from "@/lib/files";
 import type { GraphNode, NodeLevel, StoredFile } from "@/lib/types";
 
-export type { NodeLevel };
-const LEVELS: NodeLevel[] = ["field", "topic", "concept", "detail"];
+import { childLevel, LEVELS } from "@/lib/levels";
 
-export function childLevel(level: NodeLevel): NodeLevel | null {
-  return LEVELS[LEVELS.indexOf(level) + 1] ?? null;
-}
+export type { NodeLevel };
+export { childLevel };
 
 async function getNode(sb: SupabaseClient, id: string): Promise<GraphNode> {
   const { data, error } = await sb.from("nodes").select("*").eq("id", id).maybeSingle();
