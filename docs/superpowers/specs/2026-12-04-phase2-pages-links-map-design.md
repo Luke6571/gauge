@@ -1,6 +1,6 @@
 # Gauge — Phase 2 Design: Notion-style pages, inline links, the map
 
-Extends `2026-12-04-web-of-knowledge-design.md`. Decisions below were made with the user on 2026-12-04 after using Phase 1.
+Extends `2026-12-04-gauge-design.md`. Decisions below were made with the user on 2026-12-04 after using Phase 1.
 
 ## Why this changes
 Using Phase 1, the user wants each node to feel like **one Notion page**: no "Notes"/"Files" sections, uploads shown inline where they were dropped. Connections must come **from the text itself**: a mention of "quantum tunneling" in *Stellar nuclear fusion* is a highlighted phrase that leads to the *Quantum Tunneling* page, not a tag.

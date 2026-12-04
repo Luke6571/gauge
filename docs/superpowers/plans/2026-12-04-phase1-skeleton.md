@@ -8,7 +8,7 @@
 
 **Tech Stack:** Next.js (latest stable, App Router) · TypeScript strict · Tailwind · Supabase (`@supabase/supabase-js`, `@supabase/ssr`) · `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` · BlockNote + KaTeX · `react-pdf` · zod · Vitest + `@electric-sql/pglite` (schema tests) · Playwright (E2E).
 
-**Spec:** `docs/superpowers/specs/2026-12-04-web-of-knowledge-design.md`
+**Spec:** `docs/superpowers/specs/2026-12-04-gauge-design.md`
 
 ## Global Constraints
 - App name only in `src/config/app.ts` → `export const APP_NAME = "Gauge"`; nothing else hardcodes it.

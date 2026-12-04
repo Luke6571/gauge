@@ -8,7 +8,7 @@
 
 **Tech Stack:** as Phase 1 (Next 16.5 + cacheComponents, Supabase, BlockNote 0.57, KaTeX, react-pdf, Vitest + PGlite, Playwright).
 
-**Spec:** `docs/superpowers/specs/2026-12-04-phase2-pages-links-map-design.md` (extends `2026-12-04-web-of-knowledge-design.md`)
+**Spec:** `docs/superpowers/specs/2026-12-04-phase2-pages-links-map-design.md` (extends `2026-12-04-gauge-design.md`)
 
 ## Global Constraints
 - One `notes` row per node (unique `node_id`); the page never shows "Notes"/"Files" sections or "+ New note".

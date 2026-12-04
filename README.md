@@ -2,7 +2,7 @@
 
 A personal, cloud-only map of what you know. Notes live in Supabase; PDFs and slides live in Cloudflare R2 and Backblaze B2. Nothing is stored on your Mac.
 
-- Design: `docs/superpowers/specs/2026-12-04-web-of-knowledge-design.md`
+- Design: `docs/superpowers/specs/2026-12-04-gauge-design.md`
 - Phase 1 plan: `docs/superpowers/plans/2026-12-04-phase1-skeleton.md`
 
 ## One-time cloud setup (all free tiers)

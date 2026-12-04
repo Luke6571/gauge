@@ -1,4 +1,4 @@
-# SDD ledger — plan: /Users/mac/claude/Web of Knowledge/docs/superpowers/plans/2026-12-04-phase2b-map.md
+# SDD ledger — plan: /Users/mac/claude/Gauge/docs/superpowers/plans/2026-12-04-phase2b-map.md
 Pre-flight: T1 MapNode/collapseGraph → T2 layout + T3 view OK; T2 layoutGraph/savePositionsAction → T3 OK.
 Task 1: Ruling: task-done first run failed on a flaky 0003 DB test (two files with equal created_at → random order) — test now gives explicit timestamps; real uploads differ in time — cost if wrong: none.
 Task 1: complete (commits 88259b9..7a4fd3c, tests: npm test →              at least ~1.74s faster with isolate: false — reuses workers across files instead of one per file)

@@ -1,4 +1,4 @@
-# SDD ledger — plan: /Users/mac/claude/Web of Knowledge/docs/superpowers/plans/2026-12-04-phase1-skeleton.md
+# SDD ledger — plan: /Users/mac/claude/Gauge/docs/superpowers/plans/2026-12-04-phase1-skeleton.md
 Pre-flight: T3 requireOwner → consumed by T4/T5/T7 (same signature) OK; T4 deleteObject(bucket,key) → T5 OK; T4 presign/complete endpoints → T6 image upload, T7 FileUpload OK; T5 saveNote(sb,id,content,plainText) → T6 via server action OK.
 Ruling: scaffold create-next-app in job tmp dir and copy in — folder name "Web of Knowledge" is not a valid npm name and dir is non-empty — cost if wrong: none.
 Task 1: complete (commits 333e6f2..43baa4a, tests: npm test →    Duration  212ms (import 78%, transform 9%, tests 9%, worker 5%))

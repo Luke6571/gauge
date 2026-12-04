@@ -1,4 +1,4 @@
-# SDD ledger — plan: /Users/mac/claude/Web of Knowledge/docs/superpowers/plans/2026-12-04-phase2a-pages-links.md
+# SDD ledger — plan: /Users/mac/claude/Gauge/docs/superpowers/plans/2026-12-04-phase2a-pages-links.md
 Pre-flight: T2 searchLinkTargets/LinkTarget → T3 link menu OK; T2 saveNoteAction(noteId,nodeId,…) → T3 NoteEditor must pass nodeId (already a prop) OK; T2 getPage/listBacklinks → T4 OK.
 Task 1: complete (commits eb0df71..fc7b341, tests: npm test →              at least ~765ms faster with isolate: false — reuses workers across files instead of one per file)
 Task 2: Ruling: saveNote keeps its signature and looks up node_id itself (instead of trusting a client-sent nodeId) — cost if wrong: one extra query per save.
