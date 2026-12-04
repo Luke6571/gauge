@@ -34,10 +34,14 @@ A personal, cloud-only map of what you know. Notes live in Supabase; PDFs and sl
 ### 3. Backblaze B2 (next 10 GB)
 1. Create a **private** bucket (e.g. `gauge-b2`). Note its S3 endpoint, e.g. `https://s3.us-west-004.backblazeb2.com`.
 2. App Keys → add a key limited to that bucket. Copy keyID and applicationKey.
-3. Set CORS (B2 bucket settings → CORS rules → custom) with the same origins, allowing `s3_put`, `s3_get` and `s3_head`, all headers, and exposing `Accept-Ranges`, `Content-Range`, `Content-Length` and `ETag`.
+3. CORS: Backblaze's web UI can only create download-only rules, so in the bucket's **CORS Rules** choose "Do not share any files with any origin", then (after filling `.env.local`) run:
+   ```bash
+   node scripts/set-b2-cors.mjs http://localhost:3000 https://<your-app>.vercel.app
+   ```
 
 ### 4. Environment
 Copy `.env.example` to `.env.local` and fill every value. `.env*` files are git-ignored. Never commit them.
+To enter secrets without opening the file: `./scripts/set-env.sh R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY` (asks for each value, hidden).
 
 ## Develop
 
