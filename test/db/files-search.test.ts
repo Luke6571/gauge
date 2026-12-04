@@ -8,8 +8,8 @@ describe("0003: node-level Phase 1 files move into the page", () => {
     const db = await freshDb({ upTo: "0002" });
     const node = (await db.query<{ id: string }>(`insert into nodes (title, level) values ('Physics','field') returning id`)).rows[0].id;
     await db.query(`insert into notes (node_id, content) values ($1, '[{"id":"p","type":"paragraph"}]')`, [node]);
-    const pdf = (await db.query<{ id: string }>(`insert into files (node_id, bucket, key, size, mime, original_name) values ($1,'r2','a/1.pdf',1,'application/pdf','lec.pdf') returning id`, [node])).rows[0].id;
-    const img = (await db.query<{ id: string }>(`insert into files (node_id, bucket, key, size, mime, original_name) values ($1,'supabase','a/2.png',1,'image/png','fig.png') returning id`, [node])).rows[0].id;
+    const pdf = (await db.query<{ id: string }>(`insert into files (node_id, bucket, key, size, mime, original_name, created_at) values ($1,'r2','a/1.pdf',1,'application/pdf','lec.pdf', now() - interval '2 min') returning id`, [node])).rows[0].id;
+    const img = (await db.query<{ id: string }>(`insert into files (node_id, bucket, key, size, mime, original_name, created_at) values ($1,'supabase','a/2.png',1,'image/png','fig.png', now() - interval '1 min') returning id`, [node])).rows[0].id;
     const node2 = (await db.query<{ id: string }>(`insert into nodes (title, level) values ('Chem','field') returning id`)).rows[0].id;
     await db.query(`insert into files (node_id, bucket, key, size, mime, original_name) values ($1,'r2','a/3.zip',1,'application/zip','data.zip')`, [node2]);
     await applyMigration(db, "0003");

@@ -57,3 +57,8 @@ export async function listAllNodesAction() {
     return (data ?? []) as import("@/lib/types").GraphNode[];
   });
 }
+
+export async function savePositionsAction(rows: import("@/lib/map/positions").PositionRow[]) {
+  const { savePositions } = await import("@/lib/map/positions");
+  return run(async () => savePositions((await requireOwner()).supabase, rows));
+}
