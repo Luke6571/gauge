@@ -1,313 +1,344 @@
 "use client";
 
-import Graph from "graphology";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
-import Sigma from "sigma";
+import { useMemo, useRef, useState } from "react";
 import { savePositionsAction } from "@/app/actions";
-import { collapseGraph, depthForRatio, fieldOf, type Depth, type MapLink, type MapNode } from "@/lib/map/collapse";
-import { layoutGraph } from "@/lib/map/layout";
+import { depthForRatio, type Depth, type MapLink, type MapNode } from "@/lib/map/collapse";
+import { feynPoints, SHAPE_OF } from "@/lib/map/feynman";
+import { hadronRadii, layoutGraph } from "@/lib/map/layout";
+import { buildScene, particleOf, type InteractionKind, type Particle } from "@/lib/map/physics";
+import { ancestorsOf, descendantCounts, dragGroup, searchNodes } from "@/lib/map/view";
 import { colourForField } from "@/lib/theme";
-import { ancestorsOf, descendantCounts, dragGroup, LEVEL_LABEL, nodeSize, searchNodes } from "@/lib/map/view";
+import { useTheme } from "../use-theme";
+import { FieldCanvas, type FieldCanvasHandle } from "./FieldCanvas";
 
 type Props = { nodes: MapNode[]; links: MapLink[]; types: { name: string; colour: string }[] };
 
-const HIERARCHY = "#e5e5e5";
-const MIXED = "#9ca3af";
+const SCALES: { label: string; ratio: number }[] = [
+  { label: "Fields", ratio: 1 },
+  { label: "Hadrons", ratio: 0.45 },
+  { label: "Particles", ratio: 0.2 },
+  { label: "Neutrinos", ratio: 0.08 },
+];
+const KINDS: { kind: InteractionKind; label: string }[] = [
+  { kind: "strong", label: "Strong" },
+  { kind: "em", label: "Electromagnetic" },
+  { kind: "weak", label: "Weak" },
+  { kind: "higgs", label: "Higgs" },
+];
+const KIND_OF: Record<Particle, string> = {
+  field: "Field",
+  hadron: "Hadron · topic",
+  quark: "Quark · concept",
+  lepton: "Lepton · concept",
+  neutrino: "Neutrino · detail",
+};
+const panel = "rounded-[10px] border border-[var(--border)] bg-[var(--panel)] p-3.5 text-[var(--ink)] backdrop-blur-md";
+const heading = "mb-2 font-mono text-[11px] font-semibold uppercase tracking-[.12em] text-[var(--muted)]";
 
-export function MapView({ nodes, links, types }: Props) {
+/** Small inline drawing of an interaction's line, for the key. */
+function LineSample({ kind, colour }: { kind: InteractionKind; colour: string }) {
+  const d = feynPoints(SHAPE_OF[kind], 4, 10, 52, 10, 0).map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  return (
+    <svg width="56" height="20" viewBox="0 0 56 20" aria-hidden="true">
+      <path d={d} fill="none" stroke={colour} strokeWidth="1.4" strokeDasharray={kind === "higgs" ? "6 5" : undefined} />
+    </svg>
+  );
+}
+
+export function MapView({ nodes, links }: Props) {
   const router = useRouter();
-  const container = useRef<HTMLDivElement>(null);
-  const sigmaRef = useRef<Sigma | null>(null);
-  // What the display rules read on every redraw (Sigma 4 takes its reducers once, at startup).
-  const look = useRef<{ visible: Set<string>; neighbours: Set<string> | null; focus: string | null }>({
-    visible: new Set(),
-    neighbours: null,
-    focus: null,
-  });
-  const graphRef = useRef<Graph | null>(null);
+  const theme = useTheme();
+  const canvas = useRef<FieldCanvasHandle>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const ratio = useRef(1);
+  const pinned = useRef(new Set(nodes.filter((n) => n.pinned).map((n) => n.id)));
 
+  const [positions, setPositions] = useState(() => layoutGraph(nodes));
   const [depth, setDepth] = useState<Depth>(0);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const fields = useMemo(() => nodes.filter((n) => n.level === "field"), [nodes]);
+  const fields = useMemo(() => nodes.filter((n) => n.level === "field").sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id)), [nodes]);
   const [shownFields, setShownFields] = useState<Set<string>>(() => new Set(fields.map((f) => f.id)));
-  const [shownTypes, setShownTypes] = useState<Set<string>>(() => new Set(types.map((t) => t.name)));
+  const [shownKinds, setShownKinds] = useState<Set<InteractionKind>>(() => new Set(KINDS.map((k) => k.kind)));
   const [hovered, setHovered] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  // Sigma 4 draws with WebGL 2; checked once (this component only runs in the browser).
-  const [noWebgl] = useState(() => !document.createElement("canvas").getContext("webgl2"));
 
-  const view = useMemo(
-    () => collapseGraph(nodes, links, { depth, expanded, fields: shownFields, types: shownTypes }),
-    [nodes, links, depth, expanded, shownFields, shownTypes],
+  const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
+  const counts = useMemo(() => descendantCounts(nodes), [nodes]);
+  const radii = useMemo(() => hadronRadii(nodes, positions), [nodes, positions]);
+  const bounds = useMemo(() => [...positions.values()], [positions]);
+  const scene = useMemo(
+    () => buildScene({ nodes, links, positions, radii, depth, expanded, fields: shownFields, kinds: shownKinds }),
+    [nodes, links, positions, radii, depth, expanded, shownFields, shownKinds],
   );
-  const visibleIds = useMemo(() => new Set(view.visible.map((n) => n.id)), [view]);
+  const focus = hovered ?? selected;
   const neighbours = useMemo(() => {
-    if (!hovered) return null;
-    const s = new Set([hovered]);
-    for (const e of view.edges) {
-      if (e.source === hovered) s.add(e.target);
-      if (e.target === hovered) s.add(e.source);
+    if (!focus) return null;
+    const s = new Set([focus]);
+    for (const i of scene.interactions) {
+      if (i.source === focus) s.add(i.target);
+      if (i.target === focus) s.add(i.source);
     }
-    for (const h of view.hierarchy) {
-      if (h.source === hovered) s.add(h.target);
-      if (h.target === hovered) s.add(h.source);
+    for (const n of scene.nodes) {
+      if (n.parent_id === focus) s.add(n.id);
+      if (n.id === focus && n.parent_id) s.add(n.parent_id);
     }
     return s;
-  }, [hovered, view]);
+  }, [focus, scene]);
 
-  // Build the graph and Sigma once: every node is always in it (hidden ones are only hidden),
-  // so the zoom scale never jumps as levels appear.
-  useEffect(() => {
-    if (!container.current || !nodes.length || noWebgl) return;
-    const positions = layoutGraph(nodes);
-    const fieldIds = fieldOf(nodes);
-    const fieldIndex = new Map(nodes.filter((n) => n.level === "field").map((f, i) => [f.id, i]));
-    const counts = descendantCounts(nodes);
-    const g = new Graph({ multi: true, type: "directed" });
-    for (const n of nodes) {
-      g.addNode(n.id, {
-        ...positions.get(n.id)!,
-        label: n.title,
-        size: nodeSize(n.level, counts.get(n.id) ?? 0),
-        color: colourForField(fieldIndex.get(fieldIds.get(n.id)!) ?? 0, "light"),
-        level: n.level,
+  const toggle = <T,>(set: (f: (s: Set<T>) => Set<T>) => void, v: T) =>
+    set((prev) => {
+      const s = new Set(prev);
+      if (s.has(v)) s.delete(v);
+      else s.add(v);
+      return s;
+    });
+
+  const onDrag = (id: string, dx: number, dy: number, done: boolean) => {
+    const group = dragGroup(nodes, id);
+    if (!done) {
+      setPositions((prev) => {
+        const next = new Map(prev);
+        for (const g of group) {
+          const p = prev.get(g);
+          if (p) next.set(g, { x: p.x + dx, y: p.y + dy });
+        }
+        return next;
       });
+      return;
     }
-    graphRef.current = g;
-
-    // Only dragged (pinned) nodes are saved; the rest are laid out fresh on each visit.
-    const pinned = new Set(nodes.filter((n) => n.pinned).map((n) => n.id));
-
-    const sigma = new Sigma(g, container.current, {
-      settings: {
-        enableNodeDrag: true,
-        getDraggedNodes: (id) => dragGroup(nodes, id),
-        renderEdgeLabels: false,
-        labelRenderedSizeThreshold: 6,
-        // Sizes are in screen pixels and grow a little as you zoom in (Sigma 4 defaults to map units).
-        itemSizesReference: "screen",
-        zoomToSizeRatioFunction: (ratio) => Math.sqrt(ratio),
-      },
-      nodeReducer: (id) => {
-        const { visible, neighbours, focus } = look.current;
-        if (!visible.has(id)) return { visibility: "hidden" };
-        if (neighbours && !neighbours.has(id)) return { color: "#e5e7eb", label: "" };
-        if (id === focus) return { highlighted: true, zIndex: 2 };
-        return {};
-      },
-      edgeReducer: (id) => {
-        const { neighbours } = look.current;
-        if (neighbours && !(neighbours.has(g.source(id)) && neighbours.has(g.target(id)))) return { visibility: "hidden" };
-        return {};
-      },
-    });
-    sigmaRef.current = sigma;
-
-    const camera = sigma.getCamera();
-    const onCamera = () => setDepth(depthForRatio(camera.ratio));
-    camera.on("updated", onCamera);
-
-    let dragged = false;
-    sigma.on("nodeDragStart", () => {
-      dragged = true;
-    });
-    sigma.on("nodeDragEnd", ({ node, allDraggedNodes }) => {
-      pinned.add(node);
-      const rows = allDraggedNodes
-        .filter((id) => pinned.has(id))
-        .map((id) => ({ id, x: g.getNodeAttribute(id, "x") as number, y: g.getNodeAttribute(id, "y") as number, pinned: true }));
-      void savePositionsAction(rows).then((res) => {
-        if (!res.ok) window.alert("Couldn’t save where you moved that. It will go back next time you open the map.");
-      });
-      setTimeout(() => (dragged = false), 0);
-    });
-    sigma.on("clickNode", ({ node }) => {
-      if (!dragged) setSelected(node);
-    });
-    sigma.on("doubleClickNode", (e) => {
-      e.preventSigmaDefault();
-      router.push(`/node/${e.node}`);
-    });
-    sigma.on("clickStage", () => setSelected(null));
-    sigma.on("enterNode", ({ node }) => setHovered(node));
-    sigma.on("leaveNode", () => setHovered(null));
-
-    return () => {
-      camera.off("updated", onCamera);
-      sigma.kill();
-      sigmaRef.current = null;
-      graphRef.current = null;
-    };
-  }, [nodes, links, router, noWebgl]);
-
-  // Re-draw what's visible: swap the edges, hide nodes, fade non-neighbours on hover.
-  useEffect(() => {
-    const g = graphRef.current;
-    const sigma = sigmaRef.current;
-    if (!g || !sigma) return;
-    g.clearEdges();
-    const colourOf = new Map(types.map((t) => [t.name, t.colour]));
-    for (const h of view.hierarchy) g.addEdgeWithKey(`h:${h.source}>${h.target}`, h.source, h.target, { color: HIERARCHY, size: 0.5 });
-    for (const e of view.edges) {
-      g.addEdgeWithKey(e.key, e.source, e.target, {
-        color: e.types.length === 1 ? (colourOf.get(e.types[0]) ?? MIXED) : MIXED,
-        size: 1 + Math.log2(e.weight),
-        zIndex: 1,
-      });
-    }
-    look.current = { visible: visibleIds, neighbours, focus: hovered ?? selected };
-    sigma.refresh();
-  }, [view, visibleIds, neighbours, selected, hovered, types]);
-
-  const focus = (id: string) => {
-    const sigma = sigmaRef.current;
-    setExpanded((prev) => new Set([...prev, ...ancestorsOf(nodes, id)]));
-    setSelected(id);
-    setQuery("");
-    requestAnimationFrame(() => {
-      const d = sigma?.getNodeDisplayData(id);
-      if (sigma && d) void sigma.getCamera().animate({ x: d.x, y: d.y, ratio: Math.min(sigma.getCamera().ratio, 0.5) }, { duration: 400 });
+    // Only dragged (pinned) pages are saved; the rest are laid out fresh on each visit.
+    pinned.current.add(id);
+    const rows = group
+      .filter((g) => pinned.current.has(g) && positions.has(g))
+      .map((g) => ({ id: g, x: positions.get(g)!.x, y: positions.get(g)!.y, pinned: true }));
+    void savePositionsAction(rows).then((res) => {
+      if (!res.ok) window.alert("Couldn’t save where you moved that. It will go back next time you open the map.");
     });
   };
 
-  const results = searchNodes(nodes, query);
-  const sel = nodes.find((n) => n.id === selected);
-  const selChildren = sel ? nodes.filter((n) => n.parent_id === sel.id) : [];
+  const focusOn = (id: string) => {
+    setExpanded((prev) => new Set([...prev, ...ancestorsOf(nodes, id)]));
+    setSelected(id);
+    setQuery("");
+    const p = positions.get(id);
+    if (p) canvas.current?.animateTo(p.x, p.y, Math.min(ratio.current, SCALES[2].ratio));
+  };
 
-  if (noWebgl) {
-    return (
-      <div role="alert" className="mx-auto max-w-xl space-y-3 p-12 text-neutral-600">
-        <p className="font-semibold text-neutral-900">The map can’t draw in this browser right now.</p>
-        <p>
-          It needs WebGL 2 (graphics acceleration). Your browser supports it, but it seems to be switched off. Turn on
-          “Use graphics acceleration when available” in the browser’s settings (in Dia or Chrome: Settings → System), then
-          restart the browser.
-        </p>
-        <p>Your pages are unaffected; open them from the sidebar on the home page.</p>
-      </div>
-    );
-  }
+  const results = searchNodes(nodes, query);
+  const sel = selected ? byId.get(selected) : undefined;
+  const selChildren = sel ? nodes.filter((n) => n.parent_id === sel.id) : [];
+  const selLinks = sel
+    ? links
+        .filter((l) => l.source === sel.id || l.target === sel.id)
+        .slice(0, 6)
+        .map((l) => ({ type: l.type.replaceAll("_", " "), out: l.source === sel.id, other: byId.get(l.source === sel.id ? l.target : l.source)?.title ?? "" }))
+    : [];
+  const hov = hovered ? byId.get(hovered) : undefined;
+  const pathOf = (n: MapNode) => {
+    const chain = [...ancestorsOf(nodes, n.id)].reverse().map((a) => byId.get(a)?.title);
+    return chain.length ? `in ${chain.join(" › ")}` : "a field";
+  };
+  const fieldColour = (n: MapNode) => {
+    const top = [n.id, ...ancestorsOf(nodes, n.id)].at(-1)!;
+    return colourForField(Math.max(0, fields.findIndex((f) => f.id === top)), theme);
+  };
+  const present = (xs: string[]) => [...new Set(xs)].sort().join(",");
+
   if (!nodes.length) {
-    return <p className="p-12 text-neutral-500">Your map is empty. Add a field (a broad subject like “Physics”) to start your map.</p>;
+    return <p className="p-12 text-[var(--muted)]">Your map is empty. Add a field (a broad subject like “Physics”) to start your map.</p>;
   }
 
   return (
-    <div className="relative h-[calc(100vh-49px)]">
+    <div
+      className="relative h-[calc(100vh-56px)] overflow-hidden bg-[var(--bg)]"
+      onPointerMove={(e) => {
+        const el = card.current;
+        if (!el) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        const x = e.clientX - r.left;
+        el.style.left = `${x > r.width - 300 ? x - 270 : x + 24}px`;
+        el.style.top = `${Math.max(12, e.clientY - r.top - 30)}px`;
+      }}
+    >
       <div
-        ref={container}
         data-testid="map"
         data-depth={depth}
-        data-visible={view.visible.length}
-        data-edges={view.edges.length}
+        data-visible={scene.visibleCount}
+        data-edges={scene.interactions.length}
+        data-particles={present([...scene.nodes.map((n) => n.particle), ...scene.regions.map(() => "field")])}
+        data-interactions={present(scene.interactions.map((i) => i.kind))}
         className="absolute inset-0"
-      />
+      >
+        <FieldCanvas
+          ref={canvas}
+          scene={scene}
+          bounds={bounds}
+          theme={theme}
+          focus={focus}
+          neighbours={neighbours}
+          onCamera={(r) => {
+            ratio.current = r;
+            setDepth(depthForRatio(r));
+          }}
+          onHover={setHovered}
+          onSelect={setSelected}
+          onOpen={(id) => router.push(`/node/${id}`)}
+          onDrag={onDrag}
+        />
+      </div>
 
-      <div className="absolute left-4 top-4 w-64 space-y-3 rounded-lg border bg-white/95 p-3 text-sm shadow">
+      <div className="absolute left-5 top-5 w-60 space-y-3">
         <div className="relative">
           <input
             type="search"
             aria-label="Search the map"
-            placeholder="Search…"
+            placeholder="Find a page"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && results[0] && focus(results[0].id)}
-            className="w-full rounded border px-2 py-1"
+            onKeyDown={(e) => e.key === "Enter" && results[0] && focusOn(results[0].id)}
+            className="h-9 w-full rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-sm text-[var(--ink)] outline-none backdrop-blur-md placeholder:text-[var(--muted)] focus:border-[var(--accent)]"
           />
           {query && (
-            <ul role="listbox" className="absolute z-10 mt-1 w-full rounded border bg-white shadow">
+            <ul role="listbox" className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] text-sm shadow-lg">
               {results.map((r) => (
-                <li key={r.id} role="option" aria-selected={false} className="cursor-pointer px-2 py-1 hover:bg-blue-50" onMouseDown={() => focus(r.id)}>
-                  {r.title} <span className="text-xs text-neutral-400">{r.level}</span>
+                <li key={r.id} role="option" aria-selected={false} className="cursor-pointer px-3 py-2 hover:bg-[var(--chip)]" onMouseDown={() => focusOn(r.id)}>
+                  {r.title} <span className="font-mono text-[11px] text-[var(--muted)]">{KIND_OF[particleOf(r, byId)]}</span>
                 </li>
               ))}
-              {!results.length && <li className="px-2 py-1 text-neutral-400">No matches</li>}
+              {!results.length && <li className="px-3 py-2 text-[var(--muted)]">No matches</li>}
             </ul>
           )}
         </div>
-        <p className="text-xs text-neutral-500" data-testid="zoom-level">
-          Showing: {LEVEL_LABEL[depth]} · scroll to zoom
-        </p>
-        <fieldset>
-          <legend className="text-xs font-medium uppercase text-neutral-400">Subjects</legend>
+        <fieldset className={panel}>
+          <legend className="sr-only">Fields</legend>
+          <p className={heading} aria-hidden="true">Fields</p>
           {fields.map((f, i) => (
-            <label key={f.id} className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={shownFields.has(f.id)}
-                onChange={() =>
-                  setShownFields((prev) => {
-                    const s = new Set(prev);
-                    if (s.has(f.id)) s.delete(f.id);
-                    else s.add(f.id);
-                    return s;
-                  })
-                }
+            <label key={f.id} className="relative flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 text-[13.5px] hover:bg-[var(--chip)]">
+              <input type="checkbox" className="absolute inset-0 cursor-pointer opacity-0" checked={shownFields.has(f.id)} onChange={() => toggle(setShownFields, f.id)} />
+              <span
+                className="h-2.5 w-2.5 rounded-full"
+                style={{
+                  background: shownFields.has(f.id) ? colourForField(i, theme) : "transparent",
+                  border: `1.5px solid ${colourForField(i, theme)}`,
+                  boxShadow: shownFields.has(f.id) ? `0 0 10px ${colourForField(i, theme)}` : undefined,
+                }}
               />
-              <span className="inline-block h-2 w-2 rounded-full" style={{ background: colourForField(i, "light") }} />
-              {f.title}
+              <span className={`flex-1 truncate ${shownFields.has(f.id) ? "" : "text-[var(--muted)] line-through"}`}>{f.title}</span>
+              <span className="font-mono text-[11px] text-[var(--muted)]">{(counts.get(f.id) ?? 0) + 1}</span>
             </label>
           ))}
         </fieldset>
+      </div>
+
+      <div className={`absolute bottom-5 left-5 w-60 ${panel}`}>
         <fieldset>
-          <legend className="text-xs font-medium uppercase text-neutral-400">Links</legend>
-          {types.map((t) => (
-            <label key={t.name} className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={shownTypes.has(t.name)}
-                onChange={() =>
-                  setShownTypes((prev) => {
-                    const s = new Set(prev);
-                    if (s.has(t.name)) s.delete(t.name);
-                    else s.add(t.name);
-                    return s;
-                  })
-                }
-              />
-              <span className="inline-block h-0.5 w-3" style={{ background: t.colour }} />
-              {t.name.replaceAll("_", " ")}
+          <legend className={heading}>Interactions</legend>
+          {KINDS.map(({ kind, label }) => (
+            <label key={kind} className={`relative flex h-7 cursor-pointer items-center gap-3 text-[13px] ${shownKinds.has(kind) ? "" : "opacity-40"}`}>
+              <input type="checkbox" className="absolute inset-0 cursor-pointer opacity-0" checked={shownKinds.has(kind)} onChange={() => toggle(setShownKinds, kind)} />
+              <LineSample kind={kind} colour={kind === "strong" ? colourForField(0, theme) : "var(--ink)"} />
+              {label}
             </label>
           ))}
         </fieldset>
+        <p className={`${heading} mt-3`}>Pages</p>
+        <ul className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[12.5px]">
+          {(["hadron", "quark", "lepton", "neutrino"] as const).map((p) => (
+            <li key={p} className="flex h-6 items-center gap-2">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="var(--accent)" strokeWidth="1.2">
+                {p === "hadron" && <circle cx="10" cy="10" r="8" fill="var(--accent)" fillOpacity=".15" />}
+                {p === "hadron" && <circle cx="7" cy="9" r="1.6" fill="var(--accent)" stroke="none" />}
+                {p === "hadron" && <circle cx="12.5" cy="12" r="1.6" fill="var(--accent)" stroke="none" />}
+                {p === "quark" && <circle cx="10" cy="10" r="3.6" fill="var(--accent)" stroke="none" />}
+                {p === "lepton" && <circle cx="10" cy="10" r="7" />}
+                {p === "lepton" && <circle cx="10" cy="10" r="3.6" fill="var(--accent)" stroke="none" />}
+                {p === "neutrino" && <circle cx="10" cy="10" r="2.6" />}
+              </svg>
+              {p[0].toUpperCase() + p.slice(1)}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <nav aria-label="Zoom level" className={`absolute right-5 top-1/2 w-40 -translate-y-1/2 ${panel}`}>
+        <p className={heading.replace("mb-2", "mb-0.5")}>Scale</p>
+        <p className="mb-2.5 font-serif text-[13px] italic text-[var(--muted)]">zoom in, finer structure resolves</p>
+        {SCALES.map((s, i) => (
+          <button
+            key={s.label}
+            type="button"
+            aria-pressed={depth === i}
+            onClick={() => canvas.current?.zoomTo(s.ratio)}
+            className={`mb-1 flex h-10 w-full items-center gap-2.5 rounded-md border px-2.5 text-[13.5px] transition active:translate-y-px ${
+              depth === i ? "border-[var(--border)] bg-[var(--chip)]" : "border-transparent hover:bg-[var(--chip)]"
+            }`}
+          >
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+              <circle cx="9" cy="9" r={[6.5, 5, 3.5, 1.8][i]} fill={depth === i ? "var(--ink)" : "none"} stroke="var(--ink)" strokeWidth="1.4" />
+            </svg>
+            {s.label}
+          </button>
+        ))}
+        <div className="mt-1.5 flex gap-1.5">
+          <button type="button" aria-label="Zoom out" onClick={() => canvas.current?.zoomTo(ratio.current * 1.8)} className="h-9 flex-1 rounded-md border border-[var(--border)] bg-[var(--chip)] text-lg active:translate-y-px">−</button>
+          <button type="button" aria-label="Zoom in" onClick={() => canvas.current?.zoomTo(ratio.current / 1.8)} className="h-9 flex-1 rounded-md border border-[var(--border)] bg-[var(--chip)] text-lg active:translate-y-px">+</button>
+        </div>
         <button
-          className="text-xs text-blue-600"
+          type="button"
+          className="mt-2 w-full text-left text-xs text-[var(--muted)] hover:text-[var(--ink)]"
           onClick={() => {
             setExpanded(new Set());
             setSelected(null);
-            void sigmaRef.current?.getCamera().animate({ x: 0.5, y: 0.5, ratio: 1, angle: 0 }, { duration: 300 });
+            canvas.current?.reset();
           }}
         >
           Reset view
         </button>
+      </nav>
+
+      <div ref={card} className="pointer-events-none absolute" style={{ left: -9999, top: 0 }}>
+        {hov && hov.id !== selected && (
+          <div className={`w-60 shadow-2xl ${panel}`} style={{ borderTop: `2px solid ${fieldColour(hov)}` }}>
+            <p className="font-mono text-[10.5px] font-medium uppercase tracking-[.1em]" style={{ color: fieldColour(hov) }}>{KIND_OF[particleOf(hov, byId)]}</p>
+            <p className="mt-1 font-serif text-[19px] font-semibold leading-tight">{hov.title}</p>
+            <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">{pathOf(hov)}</p>
+            <p className="mt-2 text-[11.5px] text-[var(--muted)]">Click to select · double-click to open</p>
+          </div>
+        )}
       </div>
 
       {sel && (
-        <div role="region" aria-label="Selected" className="absolute right-4 top-4 w-64 space-y-2 rounded-lg border bg-white p-3 text-sm shadow">
-          <p className="text-xs uppercase text-neutral-400">{sel.level}</p>
-          <p className="font-semibold">{sel.title}</p>
-          <div className="flex gap-3">
-            <button className="text-blue-600" onClick={() => router.push(`/node/${sel.id}`)}>
+        <div role="region" aria-label="Selected" className={`absolute right-5 top-5 w-64 space-y-2 shadow-2xl ${panel}`} style={{ borderTop: `2px solid ${fieldColour(sel)}` }}>
+          <p className="font-mono text-[10.5px] font-medium uppercase tracking-[.1em]" style={{ color: fieldColour(sel) }}>{KIND_OF[particleOf(sel, byId)]}</p>
+          <p className="font-serif text-[19px] font-semibold leading-tight">{sel.title}</p>
+          <p className="text-[12.5px] text-[var(--muted)]">{pathOf(sel)}</p>
+          {selLinks.length > 0 && (
+            <ul className="space-y-0.5 text-[12px] text-[var(--muted)]">
+              {selLinks.map((l, i) => (
+                <li key={i} className="truncate">
+                  {l.out ? `${l.type} → ` : `← ${l.type} · `}
+                  <span className="text-[var(--ink)]">{l.other}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex gap-2 pt-1">
+            <button
+              type="button"
+              className="h-9 rounded-md bg-[var(--ink)] px-3.5 text-[13px] font-medium text-[var(--bg)] active:translate-y-px"
+              onClick={() => router.push(`/node/${sel.id}`)}
+            >
               Open page
             </button>
             {selChildren.length > 0 && (
-              <button
-                className="text-blue-600"
-                onClick={() =>
-                  setExpanded((prev) => {
-                    const s = new Set(prev);
-                    if (s.has(sel.id)) s.delete(sel.id);
-                    else s.add(sel.id);
-                    return s;
-                  })
-                }
-              >
+              <button type="button" className="h-9 rounded-md border border-[var(--border)] px-3 text-[13px]" onClick={() => toggle(setExpanded, sel.id)}>
                 {expanded.has(sel.id) ? "Hide" : "Show"} {selChildren.length} inside
               </button>
             )}
           </div>
-          <p className="text-xs text-neutral-400">Drag to move it (it stays put). Double-click a node to open it.</p>
+          <p className="text-[11px] text-[var(--muted)]">Drag to move it (it stays put). Double-click a page to open it.</p>
         </div>
       )}
     </div>

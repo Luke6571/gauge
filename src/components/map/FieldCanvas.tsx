@@ -9,6 +9,8 @@ import { drawScene, type Look } from "./draw";
 export type FieldCanvasHandle = {
   /** Glide to a world point at a zoom ratio (1 = whole map). */
   animateTo(x: number, y: number, ratio: number): void;
+  /** Glide to a zoom ratio, keeping the centre where it is. */
+  zoomTo(ratio: number): void;
   reset(): void;
 };
 
@@ -146,6 +148,10 @@ export function FieldCanvas({ ref, ...props }: Props) {
 
   useImperativeHandle(ref, () => ({
     animateTo: (x, y, ratio) => glide({ cx: x, cy: y, k: fit.current.k / ratio }),
+    zoomTo: (ratio) => {
+      const c = cam.current ?? fit.current;
+      glide({ cx: c.cx, cy: c.cy, k: fit.current.k / Math.min(2, Math.max(1 / MAX_ZOOM, ratio)) });
+    },
     reset: () => glide(fit.current),
   }));
 
