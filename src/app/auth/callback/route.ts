@@ -1,12 +1,18 @@
+import type { EmailOtpType } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerSupabase } from "@/lib/supabase/server";
 
+/** Handles both email-link styles: PKCE `?code=` and `?token_hash=&type=`. */
 export async function GET(request: NextRequest) {
-  const code = request.nextUrl.searchParams.get("code");
-  if (code) {
-    const supabase = await createServerSupabase();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(new URL("/", request.url));
-  }
-  return NextResponse.redirect(new URL("/login?error=link", request.url));
+  const params = request.nextUrl.searchParams;
+  const code = params.get("code");
+  const tokenHash = params.get("token_hash");
+  const type = params.get("type") as EmailOtpType | null;
+  const supabase = await createServerSupabase();
+
+  let ok = false;
+  if (tokenHash && type) ok = !(await supabase.auth.verifyOtp({ type, token_hash: tokenHash })).error;
+  else if (code) ok = !(await supabase.auth.exchangeCodeForSession(code)).error;
+
+  return NextResponse.redirect(new URL(ok ? "/" : "/login?error=link", request.url));
 }

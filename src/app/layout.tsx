@@ -1,6 +1,7 @@
 import { APP_NAME } from "@/config/app";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import Link from "next/link";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -24,7 +25,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <header className="flex items-center gap-6 border-b px-6 py-3 text-sm">
+          <Link href="/" className="font-semibold">{APP_NAME}</Link>
+          <Link href="/settings" className="ml-auto text-neutral-500 hover:text-black">Storage</Link>
+        </header>
+        <div className="flex-1">{children}</div>
+      </body>
     </html>
   );
 }
