@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireOwner } from "@/lib/auth";
 import * as nodes from "@/lib/nodes";
 import type { NodeLevel } from "@/lib/types";
+import * as fields from "@/lib/fields";
 import * as notes from "@/lib/notes";
 import * as ai from "@/lib/ai/suggest";
 
@@ -88,4 +89,13 @@ export async function acceptPageAction(id: string) {
 
 export async function rejectPageAction(id: string) {
   return run(async () => ai.rejectPage((await requireOwner()).supabase, id), "/review");
+}
+
+/** Delete the note a field kept from before fields became folders (its files go too, as with any note). */
+export async function deleteLegacyFieldNoteAction(fieldId: string) {
+  return run(async () => {
+    const { supabase } = await requireOwner();
+    const legacy = await fields.legacyFieldNote(supabase, fieldId);
+    if (legacy) await notes.deleteNote(supabase, legacy.noteId);
+  }, `/node/${fieldId}`);
 }

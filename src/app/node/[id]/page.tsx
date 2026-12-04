@@ -4,7 +4,9 @@ import { Suspense } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Backlinks } from "@/components/Backlinks";
 import { NoteEditor } from "@/components/client-only";
+import { FieldView } from "@/components/FieldView";
 import { DeleteNodeButton, NodeTitle } from "@/components/NodeControls";
+import { byOrder, fieldContents, legacyFieldNote } from "@/lib/fields";
 import { listPending } from "@/lib/ai/suggest";
 import { requireOwner } from "@/lib/auth";
 import { existingTargetIds } from "@/lib/links";
@@ -18,6 +20,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   const found = await getNodeWithAncestors(supabase, id).catch(() => null);
   if (!found) notFound();
   const { node, ancestors } = found;
+  if (node.level === "field") return <FieldScreen node={node} />;
   const [page, backlinks] = await Promise.all([getPage(supabase, id), listBacklinks(supabase, id)]);
   const pending = await listPending(supabase, id);
   const suggestions = pending.links
@@ -44,6 +47,22 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
       <div className="-mx-12 pt-4">
         <NoteEditor key={page.id} noteId={page.id} nodeId={node.id} initialContent={page.content} existingIds={existingIds} suggestions={suggestions} updatedAt={page.updated_at} />
       </div>
+    </main>
+  );
+}
+
+async function FieldScreen({ node }: { node: Awaited<ReturnType<typeof getNodeWithAncestors>>["node"] }) {
+  const { supabase } = await requireOwner();
+  const [contents, legacy, allFields] = await Promise.all([
+    fieldContents(supabase, node.id),
+    legacyFieldNote(supabase, node.id),
+    supabase.from("nodes").select("id, title, sort_order").eq("level", "field"),
+  ]);
+  const order = ((allFields.data ?? []) as { id: string; title: string; sort_order: number | null }[]).sort(byOrder);
+  const index = Math.max(0, order.findIndex((f) => f.id === node.id));
+  return (
+    <main className="mx-auto max-w-3xl px-12 py-8">
+      <FieldView field={node} colourIndex={index} contents={contents} legacy={legacy} />
     </main>
   );
 }

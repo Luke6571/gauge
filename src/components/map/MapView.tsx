@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { savePositionsAction } from "@/app/actions";
 import { depthForRatio, type Depth, type MapLink, type MapNode } from "@/lib/map/collapse";
 import { feynPoints, SHAPE_OF } from "@/lib/map/feynman";
@@ -58,12 +58,15 @@ export function MapView({ nodes, links }: Props) {
   // The latest positions, for saving at the end of a drag (state may not have re-rendered yet).
   const positionsRef = useRef(positions);
   const [depth, setDepth] = useState<Depth>(0);
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  // `/map?focus=<id>` (from a particle's "Show on map") opens with that particle selected and in view.
+  const focusParam = useSearchParams().get("focus");
+  const focusId = focusParam && nodes.some((n) => n.id === focusParam) ? focusParam : null;
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(focusId ? ancestorsOf(nodes, focusId) : []));
   const fields = useMemo(() => nodes.filter((n) => n.level === "field").sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id)), [nodes]);
   const [shownFields, setShownFields] = useState<Set<string>>(() => new Set(fields.map((f) => f.id)));
   const [shownKinds, setShownKinds] = useState<Set<InteractionKind>>(() => new Set(KINDS.map((k) => k.kind)));
   const [hovered, setHovered] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(focusId);
   const [query, setQuery] = useState("");
 
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
@@ -109,6 +112,15 @@ export function MapView({ nodes, links }: Props) {
       if (!res.ok) window.alert("Couldn’t save where you moved that. It will go back next time you open the map.");
     });
   };
+
+  useEffect(() => {
+    if (!focusId) return;
+    const p = positionsRef.current.get(focusId);
+    const isField = nodes.find((n) => n.id === focusId)?.level === "field";
+    if (p) canvas.current?.animateTo(p.x, p.y, isField ? SCALES[1].ratio : SCALES[2].ratio);
+    // Only on arrival with a focus; later moves are the user's.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusId]);
 
   const focusOn = (id: string) => {
     setExpanded((prev) => new Set([...prev, ...ancestorsOf(nodes, id)]));

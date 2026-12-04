@@ -64,3 +64,28 @@ test("a concept is one page: type, add an equation and an inline PDF", async ({
     await cleanup(page, stamp);
   }
 });
+
+test("a field is a folder: a description and its particles, no editor", async ({ page }) => {
+  const s = stamp + 1;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Folder ${s}`, "field");
+    await page.goto(`/node/${field}`);
+    await expect(page.locator(".bn-editor")).toHaveCount(0);
+    const description = page.getByRole("textbox", { name: "Description" });
+    await description.fill("Waves, operators and measurement.");
+    await description.blur();
+    await page.waitForTimeout(800);
+    await page.reload();
+    await expect(page.getByRole("textbox", { name: "Description" })).toHaveValue("Waves, operators and measurement.");
+
+    await page.getByRole("button", { name: "+ Hadron" }).click();
+    const box = page.getByRole("dialog", { name: `New hadron in E2E Folder ${s}` });
+    await box.getByLabel("Name").fill(`Spin ${s}`);
+    await box.getByRole("button", { name: "Add hadron" }).click();
+    await expect(page.getByRole("region", { name: "Hadrons" }).getByRole("link", { name: new RegExp(`Spin ${s}`) })).toBeVisible();
+    await expect(page.getByRole("complementary", { name: "Particles" }).getByRole("link", { name: `Spin ${s}` })).toBeVisible();
+  } finally {
+    await cleanup(page, s);
+  }
+});

@@ -11,6 +11,9 @@ export async function getPage(sb: SupabaseClient, nodeId: string): Promise<Note>
   const { data, error } = await sb.from("notes").select("*").eq("node_id", nodeId).maybeSingle();
   if (error) throw error;
   if (data) return data as Note;
+  const { data: node, error: nodeErr } = await sb.from("nodes").select("level").eq("id", nodeId).maybeSingle();
+  if (nodeErr) throw nodeErr;
+  if ((node as { level?: string } | null)?.level === "field") throw new Error("Fields hold particles, not notes");
   return createNote(sb, nodeId);
 }
 

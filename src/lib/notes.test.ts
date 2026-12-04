@@ -9,6 +9,11 @@ vi.mock("@/lib/storage", () => ({
 import { createNote, deleteNote, getNotes, getPage, listBacklinks, PAGE_CHANGED, saveNote, searchLinkTargets } from "./notes";
 
 describe("notes", () => {
+  it("never makes a note for a field", async () => {
+    const s = fakeSupabase({ nodes: [{ id: "F", level: "field" }], notes: [] });
+    await expect(getPage(s as never, "F")).rejects.toThrow("Fields hold particles, not notes");
+    expect(s.db().notes).toHaveLength(0);
+  });
   it("creates, saves and lists notes for a node", async () => {
     const s = fakeSupabase({ link_types: [{ id: "M", name: "mentions" }] });
     const note = await createNote(s as never, "c");
