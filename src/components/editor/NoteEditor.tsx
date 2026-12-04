@@ -9,7 +9,7 @@ import { BlockNoteView } from "@blocknote/mantine";
 import { FormattingToolbarController, getDefaultReactSlashMenuItems, SuggestionMenuController, useCreateBlockNote } from "@blocknote/react";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { saveNoteAction, searchLinkTargetsAction } from "@/app/actions";
+import { rejectLinkAction, saveNoteAction, searchLinkTargetsAction } from "@/app/actions";
 import type { LinkTarget } from "@/lib/notes";
 import { uploadFile } from "@/lib/upload-client";
 import { LinkPicker } from "./link-picker";
@@ -18,6 +18,7 @@ import { groupItems } from "./menu-groups";
 import { ExistingPagesContext } from "./node-link";
 import { toPlainText } from "./plain-text";
 import { schema, type GaugeEditor } from "./schema";
+import { setSuggestions, suggestionsPlugin, type OpenSuggestion, type PendingSuggestion } from "./suggestions";
 import { useAutosave } from "./use-autosave";
 import { useUnsavedGuard } from "./use-unsaved-guard";
 
@@ -81,11 +82,13 @@ export function NoteEditor({
   nodeId,
   initialContent,
   existingIds,
+  suggestions = [],
 }: {
   noteId: string;
   nodeId: string;
   initialContent: unknown[];
   existingIds: string[];
+  suggestions?: PendingSuggestion[];
 }) {
   // Pages known to exist: those linked when the page loaded, plus any linked since ("Link to page").
   const [linked, setLinked] = useState<string[]>([]);
@@ -126,6 +129,49 @@ export function NoteEditor({
     [noteId],
   );
   useAutosave(doc, save, 1000);
+
+  // Claude's link suggestions: dotted highlights in the text; click one to accept or reject it.
+  const [pending, setPending] = useState<PendingSuggestion[]>(suggestions);
+  const [open, setOpen] = useState<OpenSuggestion | null>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const add = () => {
+      editor._tiptapEditor.registerPlugin(suggestionsPlugin(setOpen));
+      setReady(true);
+    };
+    if (editor.domElement) add();
+    else return editor.onMount(add);
+  }, [editor]);
+  useEffect(() => {
+    if (ready) setSuggestions(editor.prosemirrorView, pending);
+  }, [editor, ready, pending]);
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(null);
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+  const acceptSuggestion = (o: OpenSuggestion) => {
+    const s = o.suggestion;
+    const text = editor.prosemirrorView.state.doc.textBetween(o.from, o.to);
+    setLinked((prev) => [...prev, s.targetId]);
+    linkSelection(editor, { from: o.from, to: o.to, text, top: o.top, left: o.left }, {
+      nodeId: s.targetId,
+      blockId: s.targetBlockId,
+      nodeTitle: s.targetTitle,
+      heading: "",
+      level: "concept",
+    });
+    // Saving the page (autosave) turns the suggested link into an approved one.
+    setPending((prev) => prev.filter((p) => p.id !== s.id));
+    setOpen(null);
+  };
+  const rejectSuggestion = async (o: OpenSuggestion) => {
+    setPending((prev) => prev.filter((p) => p.id !== o.suggestion.id));
+    setOpen(null);
+    const res = await rejectLinkAction(o.suggestion.id);
+    if (!res.ok) setPending((prev) => [...prev, o.suggestion]);
+  };
   useUnsavedGuard(state !== "saved");
 
   return (
@@ -160,6 +206,28 @@ export function NoteEditor({
               setLinking(null);
             }}
           />,
+          document.body,
+        )}
+      {open &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-label="Suggested link"
+            className="z-50 w-72 rounded-lg border border-neutral-200 bg-white p-3 text-sm shadow-lg"
+            style={{ position: "fixed", top: open.top, left: open.left }}
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <p className="font-medium">Link to {open.suggestion.targetTitle}</p>
+            {open.suggestion.rationale && <p className="mt-1 text-neutral-500">{open.suggestion.rationale}</p>}
+            <div className="mt-3 flex gap-2">
+              <button className="rounded bg-violet-600 px-3 py-1 text-white" onClick={() => acceptSuggestion(open)}>
+                ✓ Accept
+              </button>
+              <button className="rounded border border-neutral-300 px-3 py-1" onClick={() => rejectSuggestion(open)}>
+                ✕ Reject
+              </button>
+            </div>
+          </div>,
           document.body,
         )}
     </div>

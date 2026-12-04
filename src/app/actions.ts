@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireOwner } from "@/lib/auth";
 import * as nodes from "@/lib/nodes";
 import * as notes from "@/lib/notes";
+import * as ai from "@/lib/ai/suggest";
 
 /** Server actions: every one checks the owner first. Errors surface as { error } for the UI. */
 type Result<T = void> = { ok: true; data: T } | { ok: false; error: string };
@@ -61,4 +62,21 @@ export async function listAllNodesAction() {
 export async function savePositionsAction(rows: import("@/lib/map/positions").PositionRow[]) {
   const { savePositions } = await import("@/lib/map/positions");
   return run(async () => savePositions((await requireOwner()).supabase, rows));
+}
+
+// AI suggestions (made by Claude through the private connector): the user says yes or no here.
+export async function acceptLinkAction(id: string) {
+  return run(async () => ai.acceptLinkOnServer((await requireOwner()).supabase, id), "/review");
+}
+
+export async function rejectLinkAction(id: string) {
+  return run(async () => ai.rejectLink((await requireOwner()).supabase, id), "/review");
+}
+
+export async function acceptPageAction(id: string) {
+  return run(async () => ai.acceptPage((await requireOwner()).supabase, id), "/review");
+}
+
+export async function rejectPageAction(id: string) {
+  return run(async () => ai.rejectPage((await requireOwner()).supabase, id), "/review");
 }
