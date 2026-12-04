@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
-import { fitCamera, hitTest, ratioOf, toWorld, wheelFactor, zoomAt, type Camera } from "@/lib/map/camera";
+import { fitCamera, hitTest, ratioOf, wheelFactor, zoomAt, type Camera } from "@/lib/map/camera";
 import type { Scene } from "@/lib/map/physics";
 import { MAP_TOKENS, type Theme } from "@/lib/theme";
 import { drawScene, type Look } from "./draw";
@@ -11,6 +11,8 @@ export type FieldCanvasHandle = {
   animateTo(x: number, y: number, ratio: number): void;
   /** Glide to a zoom ratio, keeping the centre where it is. */
   zoomTo(ratio: number): void;
+  /** The world point at the middle of the view now. */
+  centre(): { x: number; y: number };
   reset(): void;
 };
 
@@ -152,6 +154,10 @@ export function FieldCanvas({ ref, ...props }: Props) {
       const c = cam.current ?? fit.current;
       glide({ cx: c.cx, cy: c.cy, k: fit.current.k / Math.min(2, Math.max(1 / MAX_ZOOM, ratio)) });
     },
+    centre: () => {
+      const c = cam.current ?? fit.current;
+      return { x: c.cx, y: c.cy };
+    },
     reset: () => glide(fit.current),
   }));
 
@@ -241,6 +247,3 @@ export function FieldCanvas({ ref, ...props }: Props) {
     </div>
   );
 }
-
-/** World point at the centre of a view, for callers that need it (search focus). */
-export const centreOf = (c: Camera, w: number, h: number) => toWorld(c, w / 2, h / 2, w, h);

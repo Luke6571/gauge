@@ -1,12 +1,11 @@
 import { APP_NAME } from "@/config/app";
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, STIX_Two_Text } from "next/font/google";
-import { cookies } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ReviewCount } from "@/components/ReviewCount";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { readTheme, THEME_COOKIE } from "@/lib/theme";
+import { THEME_COOKIE } from "@/lib/theme";
 import "./globals.css";
 
 const serif = STIX_Two_Text({ variable: "--font-stix", subsets: ["latin"], style: ["normal", "italic"] });
@@ -35,10 +34,20 @@ function Vertex() {
   );
 }
 
-export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const theme = readTheme((await cookies()).get(THEME_COOKIE)?.value);
+/** Applies the remembered theme before the first paint (reading the cookie on the server would stop pages being pre-built). */
+const THEME_SCRIPT = `(function(){var m=document.cookie.match(/(?:^|; )${THEME_COOKIE}=(light|dark)/);if(m)document.documentElement.dataset.theme=m[1]})()`;
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-theme={theme} className={`${serif.variable} ${sans.variable} ${mono.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      data-theme="dark"
+      suppressHydrationWarning
+      className={`${serif.variable} ${sans.variable} ${mono.variable} h-full antialiased`}
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <header className="relative z-10 flex h-14 items-center gap-7 border-b border-[var(--border)] bg-[var(--bg)] px-6 text-sm">
           <Link href="/" className="flex items-center gap-2.5 text-[var(--ink)]">

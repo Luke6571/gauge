@@ -5,12 +5,12 @@ export type Shape = "photon" | "gluon" | "zigzag" | "scalar";
 
 export const SHAPE_OF: Record<InteractionKind, Shape> = { em: "photon", strong: "gluon", weak: "zigzag", higgs: "scalar" };
 
-const PHOTON_AMP = 4.2;
-const PHOTON_WAVE = 11;
+const PHOTON_AMP = 3.8;
+const PHOTON_WAVE = 15;
 const GLUON_LOOP = 4.2;
 const GLUON_PITCH = 9;
-const ZIG_STEP = 5;
-const ZIG_AMP = 4;
+const ZIG_STEP = 3;
+const ZIG_AMP = 3;
 
 /** Points (screen px) of a line of the given shape from (x1,y1) to (x2,y2), pulled in by `trim` at both ends. */
 export function feynPoints(shape: Shape, x1: number, y1: number, x2: number, y2: number, trim: number): [number, number][] {

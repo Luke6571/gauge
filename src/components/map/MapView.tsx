@@ -126,6 +126,26 @@ export function MapView({ nodes, links }: Props) {
     if (p) canvas.current?.animateTo(p.x, p.y, Math.min(ratio.current, SCALES[2].ratio));
   };
 
+  /** Scale buttons glide towards the selected page, else the nearest field (or hadron, when zooming past Hadrons). */
+  const zoomToScale = (target: number) => {
+    const c = canvas.current;
+    if (!c) return;
+    const at = selected ? positions.get(selected) : undefined;
+    if (at) return c.animateTo(at.x, at.y, target);
+    const level = target < SCALES[1].ratio ? "topic" : "field";
+    const { x, y } = c.centre();
+    let best: { x: number; y: number } | undefined;
+    let bestD = Infinity;
+    for (const n of nodes) {
+      const p = positions.get(n.id);
+      if (n.level !== level || !p) continue;
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d < bestD) [best, bestD] = [p, d];
+    }
+    if (best) c.animateTo(best.x, best.y, target);
+    else c.zoomTo(target);
+  };
+
   const results = searchNodes(nodes, query);
   const sel = selected ? byId.get(selected) : undefined;
   const selChildren = sel ? nodes.filter((n) => n.parent_id === sel.id) : [];
@@ -270,7 +290,7 @@ export function MapView({ nodes, links }: Props) {
             key={s.label}
             type="button"
             aria-pressed={depth === i}
-            onClick={() => canvas.current?.zoomTo(s.ratio)}
+            onClick={() => zoomToScale(s.ratio)}
             className={`mb-1 flex h-10 w-full items-center gap-2.5 rounded-md border px-2.5 text-[13.5px] transition active:translate-y-px ${
               depth === i ? "border-[var(--border)] bg-[var(--chip)]" : "border-transparent hover:bg-[var(--chip)]"
             }`}
