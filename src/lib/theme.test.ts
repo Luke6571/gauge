@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { colourForField, FIELD_COLOURS, MAP_TOKENS, readTheme } from "./theme";
+import { colourForField, fieldColour, FIELD_COLOURS, MAP_TOKENS, readTheme } from "./theme";
 
 const hue = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -31,4 +31,11 @@ describe("field colours", () => {
     expect(MAP_TOKENS.dark.bg).toBe("#080B11");
     expect(MAP_TOKENS.light.bg).toBe("#F4F3EE");
   });
+});
+
+describe("fieldColour", () => {
+  it("falls back to the palette by position", () => expect(fieldColour(null, 2, "dark")).toBe(FIELD_COLOURS.dark[2]));
+  it("shows a chosen palette colour in the current theme's tone", () =>
+    expect(fieldColour(FIELD_COLOURS.dark[3], 0, "light")).toBe(FIELD_COLOURS.light[3]));
+  it("keeps any other chosen colour as it is", () => expect(fieldColour("#123456", 0, "light")).toBe("#123456"));
 });

@@ -26,3 +26,11 @@ export const MAP_TOKENS: Record<Theme, MapTokens> = {
     chip: "rgba(21,23,29,.04)", panel: "rgba(252,251,248,.9)", lattice: "rgba(40,62,95,.2)",
   },
 };
+
+/** A field's colour: its chosen one (a palette colour follows the theme), else the palette by position. */
+export function fieldColour(chosen: string | null | undefined, index: number, theme: Theme): string {
+  if (!chosen) return colourForField(index, theme);
+  const c = chosen.toUpperCase();
+  const at = Math.max(FIELD_COLOURS.dark.indexOf(c), FIELD_COLOURS.light.indexOf(c));
+  return at >= 0 ? FIELD_COLOURS[theme][at] : chosen;
+}

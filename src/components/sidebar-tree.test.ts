@@ -20,3 +20,12 @@ describe("ancestorIds", () => {
     expect(ancestorIds(all, "c")).toEqual(["t", "f"]);
   });
 });
+
+describe("buildTree order", () => {
+  const n = (id: string, title: string, sort_order: number | null = null) =>
+    ({ id, title, level: "topic", parent_id: null, sort_order }) as import("@/lib/types").GraphNode;
+  it("puts chosen order first, then names", () => {
+    const t = buildTree([n("a", "Alpha"), n("b", "Beta", 5), n("c", "Gamma", 2), n("d", "Delta", 5)]);
+    expect(t.map((x) => x.id)).toEqual(["c", "b", "d", "a"]);
+  });
+});

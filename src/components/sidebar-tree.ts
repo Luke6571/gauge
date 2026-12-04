@@ -10,7 +10,15 @@ export function buildTree(nodes: GraphNode[]): TreeItem[] {
     (parent ? parent.children : roots).push(item);
   }
   const sort = (list: TreeItem[]) => {
-    list.sort((a, b) => a.title.localeCompare(b.title));
+    list.sort((a, b) => {
+      const ao = a.sort_order ?? null, bo = b.sort_order ?? null;
+      if (ao !== bo) {
+        if (ao === null) return 1;
+        if (bo === null) return -1;
+        return ao - bo;
+      }
+      return a.title.localeCompare(b.title);
+    });
     list.forEach((i) => sort(i.children));
   };
   sort(roots);

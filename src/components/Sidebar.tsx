@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { createNodeAction, listAllNodesAction } from "@/app/actions";
-import { childLevel } from "@/lib/levels";
-import { kindOf, kindOfLevel, kindsUnder, kindWord } from "@/lib/particles";
-import type { GraphNode, NodeLevel } from "@/lib/types";
+import { listAllNodesAction } from "@/app/actions";
+import { kindOf, kindsUnder, kindWord, type ParticleKind } from "@/lib/particles";
+import { fieldColour } from "@/lib/theme";
+import type { GraphNode } from "@/lib/types";
+import { CreateParticleBox, type CreateParent } from "./CreateParticleBox";
+import { ParticleGlyph } from "./ParticleGlyph";
+import { useTheme } from "./use-theme";
 import { ancestorIds, buildTree, type TreeItem } from "./sidebar-tree";
 
 export const TREE_CHANGED = "gauge:tree-changed";
@@ -21,7 +24,7 @@ function readOpen(): Set<string> {
   }
 }
 
-/** Notion-style page tree: every field, topic, concept and detail. */
+/** The particle tree: fields are folders of hadrons and leptons; hadrons hold quarks; neutrinos sit under quarks and leptons. */
 export function Sidebar() {
   const router = useRouter();
   const pathname = usePathname();
@@ -29,6 +32,8 @@ export function Sidebar() {
   const [nodes, setNodes] = useState<GraphNode[]>([]);
   const [open, setOpen] = useState<Set<string>>(readOpen);
   const [version, setVersion] = useState(0);
+  const [creating, setCreating] = useState<{ parent: CreateParent | null; kinds: ParticleKind[]; fieldOptions?: boolean } | null>(null);
+  const theme = useTheme();
 
   const load = () => setVersion((v) => v + 1);
 
@@ -62,69 +67,79 @@ export function Sidebar() {
       return next;
     });
 
-  async function add(parent: GraphNode | null, level?: NodeLevel) {
-    const label = kindWord(level ? kindOf(level, parent?.level ?? null) : parent ? kindsUnder(kindOfLevel(parent.level))[0] : "field");
-    const title = window.prompt(`New ${label} name`);
-    if (!title?.trim()) return;
-    const res = await createNodeAction(title, parent?.id ?? null, level);
-    if (!res.ok) return window.alert(res.error);
+  function created(node: GraphNode | null, parent: CreateParent | null) {
+    setCreating(null);
+    if (!node) return;
     if (parent) setOpen((prev) => new Set([...prev, parent.id]));
     load();
-    router.push(`/node/${res.data.id}`);
+    router.push(`/node/${node.id}`);
   }
 
-  const renderItem = (item: TreeItem, depth: number) => {
+  const renderItem = (item: TreeItem, depth: number, parentLevel: GraphNode["level"] | null, colour: string) => {
     const isOpen = shown.has(item.id);
-    const canHaveChildren = childLevel(item.level) !== null;
+    const kind = kindOf(item.level, parentLevel);
+    const childKinds = kindsUnder(kind);
+    const hasToggle = item.children.length > 0 || kind === "field";
     return (
       <li key={item.id}>
         <div
-          className={`group flex items-center gap-1 rounded px-1 py-0.5 text-sm hover:bg-neutral-100 ${
-            item.id === currentId ? "bg-neutral-200 font-medium" : ""
+          className={`group flex items-center gap-1.5 rounded px-1 py-0.5 text-sm hover:bg-[var(--chip)] ${
+            item.id === currentId ? "bg-[var(--chip)] font-medium" : ""
           }`}
           style={{ paddingLeft: depth * 12 + 4 }}
         >
           <button
-            aria-label={isOpen ? "Collapse" : "Expand"}
+            aria-label={`${isOpen ? "Collapse" : "Expand"} ${item.title}`}
+            aria-expanded={hasToggle ? isOpen : undefined}
             onClick={() => toggle(item.id)}
-            className={`w-4 text-neutral-400 ${item.children.length ? "" : "invisible"}`}
+            className={`w-4 text-[var(--muted)] ${hasToggle ? "" : "invisible"}`}
           >
             {isOpen ? "▾" : "▸"}
           </button>
+          <ParticleGlyph kind={kind} size={kind === "field" ? 14 : 12} colour={colour} />
           <Link href={`/node/${item.id}`} className="flex-1 truncate">
             {item.title}
           </Link>
-          {canHaveChildren && (
+          {childKinds.length > 0 && (
             <button
-              aria-label={`Add ${kindWord(kindsUnder(kindOfLevel(item.level))[0])} to ${item.title}`}
-              onClick={() => add(item)}
-              className="invisible px-1 text-neutral-400 hover:text-black group-hover:visible"
+              aria-label={`Add ${childKinds.map(kindWord).join(" or ")} to ${item.title}`}
+              onClick={() => setCreating({ parent: { id: item.id, title: item.title, kind }, kinds: childKinds })}
+              className="invisible px-1 text-[var(--muted)] hover:text-[var(--ink)] group-hover:visible focus:visible"
             >
               +
             </button>
           )}
-          {item.level === "field" && (
-            <button
-              aria-label={`Add lepton to ${item.title}`}
-              title="Add a lepton straight under this field"
-              onClick={() => add(item, "concept")}
-              className="invisible whitespace-nowrap px-1 text-xs text-neutral-400 hover:text-black group-hover:visible"
-            >
-              + lepton
-            </button>
-          )}
         </div>
-        {isOpen && item.children.length > 0 && <ul>{item.children.map((c) => renderItem(c, depth + 1))}</ul>}
+        {isOpen && item.children.length > 0 && (
+          <ul>{item.children.map((c) => renderItem(c, depth + 1, item.level, colour))}</ul>
+        )}
+        {isOpen && kind === "field" && item.children.length === 0 && (
+          <p className="py-0.5 text-xs italic text-[var(--muted)]" style={{ paddingLeft: (depth + 1) * 12 + 26 }}>
+            Empty
+          </p>
+        )}
       </li>
     );
   };
 
+  const tree = buildTree(nodes);
   return (
-    <aside className="w-64 shrink-0 overflow-y-auto border-r bg-neutral-50 p-2" aria-label="Particles">
-      <ul>{buildTree(nodes).map((t) => renderItem(t, 0))}</ul>
-      <button onClick={() => add(null)} className="mt-2 w-full rounded px-2 py-1 text-left text-sm text-neutral-500 hover:bg-neutral-100">
+    <aside className="w-64 shrink-0 overflow-y-auto border-r border-[var(--border)] bg-[var(--panel)] p-2" aria-label="Particles">
+      <ul>{tree.map((t, i) => renderItem(t, 0, null, fieldColour(t.colour, i, theme)))}</ul>
+      <button
+        onClick={() => setCreating({ parent: null, kinds: ["field"], fieldOptions: true })}
+        className="mt-2 w-full rounded px-2 py-1 text-left text-sm text-[var(--muted)] hover:bg-[var(--chip)]"
+      >
         + Add field
       </button>
+      {creating && (
+        <CreateParticleBox
+          parent={creating.parent}
+          kinds={creating.kinds}
+          fieldOptions={creating.fieldOptions}
+          onDone={(node) => created(node, creating.parent)}
+        />
+      )}
     </aside>
   );
 }

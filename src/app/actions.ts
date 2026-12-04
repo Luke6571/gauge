@@ -62,7 +62,7 @@ export async function searchLinkTargetsAction(query: string, excludeId?: string)
 export async function listAllNodesAction() {
   return run(async () => {
     const { supabase } = await requireOwner();
-    const { data, error } = await supabase.from("nodes").select("id, title, level, parent_id").order("title");
+    const { data, error } = await supabase.from("nodes").select("id, title, level, parent_id, sort_order, colour, hidden").order("title");
     if (error) throw error;
     return (data ?? []) as import("@/lib/types").GraphNode[];
   });
