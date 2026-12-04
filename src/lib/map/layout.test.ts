@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MapNode } from "./collapse";
-import { colourForField, layoutGraph, RADIUS, seedPositions } from "./layout";
+import { layoutGraph, RADIUS, seedPositions } from "./layout";
 
 const n = (id: string, level: MapNode["level"], parent_id: string | null, x: number | null = null, y: number | null = null, pinned = false): MapNode => ({
   id,
@@ -89,9 +89,4 @@ describe("adding a page later", () => {
   });
 });
 
-describe("colourForField", () => {
-  it("cycles through the palette", () => {
-    expect(colourForField(0)).toMatch(/^#[0-9a-f]{6}$/i);
-    expect(colourForField(10)).toBe(colourForField(0));
-  });
-});
+

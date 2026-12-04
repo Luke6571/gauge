@@ -30,7 +30,7 @@ async function StorageMeter() {
 
 export default function SettingsPage() {
   return (
-    <main className="mx-auto max-w-xl space-y-6 p-6">
+    <main className="light-surface mx-auto min-h-[calc(100vh-56px)] max-w-xl space-y-6 p-6">
       <h1 className="text-2xl font-semibold">Storage</h1>
       <p className="text-sm text-neutral-500">Everything lives in the cloud. New files fill R2 first, then Backblaze B2.</p>
       <Suspense fallback={<p className="text-neutral-400">Loading…</p>}>

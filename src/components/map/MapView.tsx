@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Sigma from "sigma";
 import { savePositionsAction } from "@/app/actions";
 import { collapseGraph, depthForRatio, fieldOf, type Depth, type MapLink, type MapNode } from "@/lib/map/collapse";
-import { colourForField, layoutGraph } from "@/lib/map/layout";
+import { layoutGraph } from "@/lib/map/layout";
+import { colourForField } from "@/lib/theme";
 import { ancestorsOf, descendantCounts, dragGroup, LEVEL_LABEL, nodeSize, searchNodes } from "@/lib/map/view";
 
 type Props = { nodes: MapNode[]; links: MapLink[]; types: { name: string; colour: string }[] };
@@ -70,7 +71,7 @@ export function MapView({ nodes, links, types }: Props) {
         ...positions.get(n.id)!,
         label: n.title,
         size: nodeSize(n.level, counts.get(n.id) ?? 0),
-        color: colourForField(fieldIndex.get(fieldIds.get(n.id)!) ?? 0),
+        color: colourForField(fieldIndex.get(fieldIds.get(n.id)!) ?? 0, "light"),
         level: n.level,
       });
     }
@@ -244,7 +245,7 @@ export function MapView({ nodes, links, types }: Props) {
                   })
                 }
               />
-              <span className="inline-block h-2 w-2 rounded-full" style={{ background: colourForField(i) }} />
+              <span className="inline-block h-2 w-2 rounded-full" style={{ background: colourForField(i, "light") }} />
               {f.title}
             </label>
           ))}

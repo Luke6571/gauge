@@ -14,8 +14,15 @@ export async function ReviewCount() {
   ]);
   const n = (links.count ?? 0) + (pages.count ?? 0);
   return (
-    <Link href="/review" className="text-neutral-500 hover:text-black">
-      Review{n ? ` (${n})` : ""}
+    <Link
+      href="/review"
+      aria-label={n ? `Review (${n})` : "Review"}
+      className="flex items-center gap-2 rounded-md px-3 py-2 text-[var(--muted)] hover:text-[var(--ink)]"
+    >
+      Review
+      {n > 0 && (
+        <span className="rounded-full border border-dashed border-[var(--accent)] px-2 font-mono text-[11px] text-[var(--ink)]">{n}</span>
+      )}
     </Link>
   );
 }

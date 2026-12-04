@@ -3,8 +3,6 @@ import { depthOf, type MapNode } from "./collapse";
 /** Distance of a newly placed node from its parent, by its depth (fields spread widest). */
 export const RADIUS = [1000, 250, 70, 20] as const;
 
-const PALETTE = ["#2563eb", "#d97706", "#059669", "#db2777", "#7c3aed", "#0891b2", "#dc2626", "#65a30d", "#c026d3", "#475569"];
-export const colourForField = (index: number) => PALETTE[index % PALETTE.length];
 
 /** Stable pseudo-random angle from an id. */
 function angleOf(id: string): number {
