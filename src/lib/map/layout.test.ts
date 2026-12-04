@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MapNode } from "./collapse";
-import { layoutGraph, RADIUS, seedPositions } from "./layout";
+import { hadronRadii, layoutGraph, RADIUS, seedPositions } from "./layout";
 
 const n = (id: string, level: MapNode["level"], parent_id: string | null, x: number | null = null, y: number | null = null, pinned = false): MapNode => ({
   id,
@@ -90,3 +90,29 @@ describe("adding a page later", () => {
 });
 
 
+
+describe("hadrons and neutrinos", () => {
+  const nodes = [
+    n("f", "field", null), n("t", "topic", "f"), n("e", "topic", "f"),
+    n("q1", "concept", "t"), n("q2", "concept", "t"), n("q3", "concept", "t"),
+    n("d1", "detail", "q1"), n("d2", "detail", "q1"),
+  ];
+  const p = layoutGraph(nodes);
+  const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  it("gives a topic with no concepts the smallest hadron", () => expect(hadronRadii(nodes, p).get("e")).toBe(60));
+  it("encloses every quark in its hadron", () => {
+    const r = hadronRadii(nodes, p).get("t")!;
+    for (const q of ["q1", "q2", "q3"]) expect(dist(p.get(q)!, p.get("t")!)).toBeLessThan(r);
+  });
+  it("grows the hadron around a quark dragged far away", () => {
+    const moved = new Map(p);
+    const t = p.get("t")!;
+    moved.set("q2", { x: t.x + 500, y: t.y });
+    expect(hadronRadii(nodes, moved).get("t")).toBeGreaterThanOrEqual(528);
+  });
+  it("sends neutrinos outward, away from the hadron centre", () => {
+    const t = p.get("t")!;
+    for (const d of ["d1", "d2"]) expect(dist(p.get(d)!, t)).toBeGreaterThan(dist(p.get("q1")!, t));
+  });
+});
