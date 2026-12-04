@@ -52,9 +52,9 @@ export function Sidebar() {
     return () => window.removeEventListener(TREE_CHANGED, load);
   }, []);
 
-  // Always reveal the current page.
+  // Always reveal the current particle and what it holds.
   const shown = useMemo(
-    () => new Set([...open, ...(currentId ? ancestorIds(nodes, currentId) : [])]),
+    () => new Set([...open, ...(currentId ? [currentId, ...ancestorIds(nodes, currentId)] : [])]),
     [open, nodes, currentId],
   );
 
