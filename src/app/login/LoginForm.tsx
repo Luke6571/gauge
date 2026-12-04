@@ -1,13 +1,35 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
 import { createBrowserSupabase } from "@/lib/supabase/client";
 import { APP_NAME } from "@/config/app";
+
+const ERRORS: Record<string, string> = {
+  "not-allowed": "That account is not allowed.",
+  link: "That sign-in link didn’t work. It may have expired, been used already, or been opened in a different browser from the one that asked for it. Send a new one.",
+};
 
 export function LoginForm({ initialError }: { initialError?: string }) {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
-  const [message, setMessage] = useState(initialError === "not-allowed" ? "That account is not allowed." : "");
+  const router = useRouter();
+  const [message, setMessage] = useState(ERRORS[initialError ?? ""] ?? "");
+
+  // Supabase can hand the session back after "#" in the address, which only the browser sees.
+  useEffect(() => {
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    const access_token = hash.get("access_token");
+    const refresh_token = hash.get("refresh_token");
+    if (!access_token || !refresh_token) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    void createBrowserSupabase()
+      .auth.setSession({ access_token, refresh_token })
+      .then(({ error }) => {
+        if (error) setMessage(ERRORS.link);
+        else router.replace("/");
+      });
+  }, [router]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
