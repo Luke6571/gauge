@@ -40,3 +40,9 @@ describe("ripples", () => {
     expect(Math.hypot(x - 400, y)).toBeLessThan(1);
   });
 });
+
+describe("ripple reach", () => {
+  it("skips sources too far away to matter (beyond 5 decay lengths)", () => {
+    expect(warp(600, 0, [{ x: 0, y: 0, a: 28, lam: 22, dec: 105 }], 0.7)).toEqual([600, 0]);
+  });
+});

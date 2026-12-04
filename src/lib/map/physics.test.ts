@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Depth, MapLink, MapNode } from "./collapse";
 import { layoutGraph } from "./layout";
-import { buildScene, interactionKind, particleOf, type InteractionKind } from "./physics";
+import { buildScene, interactionKind, neighboursOf, particleOf, type InteractionKind } from "./physics";
 
 const node = (id: string, level: MapNode["level"], parent_id: string | null = null): MapNode => ({
   id, title: id, level, parent_id, x: null, y: null, pinned: false,
@@ -95,5 +95,15 @@ describe("buildScene", () => {
     const start = performance.now();
     buildScene({ nodes: big, links: bigLinks, positions, radii: new Map(), depth: 2, expanded: new Set(), fields: null, kinds: null });
     expect(performance.now() - start).toBeLessThan(50);
+  });
+});
+
+describe("neighboursOf", () => {
+  it("is the focus, its interaction partners, parent and children", () => {
+    expect([...neighboursOf(scene(2), "q1")!].sort()).toEqual(["L1", "T1", "q1", "q2", "q3"]);
+  });
+  it("is null when the focused page is not on the map at this scale", () => {
+    expect(neighboursOf(scene(0), "q1")).toBeNull();
+    expect(neighboursOf(scene(0), null)).toBeNull();
   });
 });

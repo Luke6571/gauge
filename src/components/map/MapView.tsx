@@ -6,7 +6,7 @@ import { savePositionsAction } from "@/app/actions";
 import { depthForRatio, type Depth, type MapLink, type MapNode } from "@/lib/map/collapse";
 import { feynPoints, SHAPE_OF } from "@/lib/map/feynman";
 import { hadronRadii, layoutGraph } from "@/lib/map/layout";
-import { buildScene, particleOf, type InteractionKind, type Particle } from "@/lib/map/physics";
+import { buildScene, neighboursOf, particleOf, type InteractionKind, type Particle } from "@/lib/map/physics";
 import { ancestorsOf, descendantCounts, dragGroup, searchNodes } from "@/lib/map/view";
 import { colourForField } from "@/lib/theme";
 import { useTheme } from "../use-theme";
@@ -55,6 +55,8 @@ export function MapView({ nodes, links }: Props) {
   const pinned = useRef(new Set(nodes.filter((n) => n.pinned).map((n) => n.id)));
 
   const [positions, setPositions] = useState(() => layoutGraph(nodes));
+  // The latest positions, for saving at the end of a drag (state may not have re-rendered yet).
+  const positionsRef = useRef(positions);
   const [depth, setDepth] = useState<Depth>(0);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const fields = useMemo(() => nodes.filter((n) => n.level === "field").sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id)), [nodes]);
@@ -72,20 +74,9 @@ export function MapView({ nodes, links }: Props) {
     () => buildScene({ nodes, links, positions, radii, depth, expanded, fields: shownFields, kinds: shownKinds }),
     [nodes, links, positions, radii, depth, expanded, shownFields, shownKinds],
   );
-  const focus = hovered ?? selected;
-  const neighbours = useMemo(() => {
-    if (!focus) return null;
-    const s = new Set([focus]);
-    for (const i of scene.interactions) {
-      if (i.source === focus) s.add(i.target);
-      if (i.target === focus) s.add(i.source);
-    }
-    for (const n of scene.nodes) {
-      if (n.parent_id === focus) s.add(n.id);
-      if (n.id === focus && n.parent_id) s.add(n.parent_id);
-    }
-    return s;
-  }, [focus, scene]);
+  const neighbours = useMemo(() => neighboursOf(scene, hovered ?? selected), [scene, hovered, selected]);
+  // A selected page hidden at this scale (e.g. a quark seen from Fields) highlights nothing.
+  const focus = neighbours ? (hovered ?? selected) : null;
 
   const toggle = <T,>(set: (f: (s: Set<T>) => Set<T>) => void, v: T) =>
     set((prev) => {
@@ -98,21 +89,22 @@ export function MapView({ nodes, links }: Props) {
   const onDrag = (id: string, dx: number, dy: number, done: boolean) => {
     const group = dragGroup(nodes, id);
     if (!done) {
-      setPositions((prev) => {
-        const next = new Map(prev);
-        for (const g of group) {
-          const p = prev.get(g);
-          if (p) next.set(g, { x: p.x + dx, y: p.y + dy });
-        }
-        return next;
-      });
+      const prev = positionsRef.current;
+      const next = new Map(prev);
+      for (const g of group) {
+        const p = prev.get(g);
+        if (p) next.set(g, { x: p.x + dx, y: p.y + dy });
+      }
+      positionsRef.current = next;
+      setPositions(next);
       return;
     }
     // Only dragged (pinned) pages are saved; the rest are laid out fresh on each visit.
     pinned.current.add(id);
+    const now = positionsRef.current;
     const rows = group
-      .filter((g) => pinned.current.has(g) && positions.has(g))
-      .map((g) => ({ id: g, x: positions.get(g)!.x, y: positions.get(g)!.y, pinned: true }));
+      .filter((g) => pinned.current.has(g) && now.has(g))
+      .map((g) => ({ id: g, x: now.get(g)!.x, y: now.get(g)!.y, pinned: true }));
     void savePositionsAction(rows).then((res) => {
       if (!res.ok) window.alert("Couldn’t save where you moved that. It will go back next time you open the map.");
     });

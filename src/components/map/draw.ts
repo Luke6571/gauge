@@ -211,14 +211,16 @@ function drawVacuum(ctx: Ctx, cam: Camera, view: View, colour: string, sources: 
   ctx.strokeStyle = colour;
   levels.forEach((lv, li) => {
     const coarser = li > 0 ? levels[li - 1].step : 0;
-    const sample = li === levels.length - 1 ? 14 : 9;
+    const sample = li === levels.length - 1 ? 18 : 9;
+    // Faint levels are drawn straight: bending them costs the most and shows the least.
+    const bend = lv.alpha >= 0.3 ? sources : [];
     ctx.globalAlpha = lv.alpha;
     ctx.lineWidth = li === levels.length - 1 && levels.length > 2 ? 0.7 : 1;
     ctx.beginPath();
     const line = (fx: (s: number) => [number, number], len: number) => {
       for (let s = -40; s <= len + 40; s += sample) {
         const [px, py] = fx(s);
-        const [qx, qy] = sources.length ? warp(px, py, sources, phase) : [px, py];
+        const [qx, qy] = bend.length ? warp(px, py, bend, phase) : [px, py];
         if (s === -40) ctx.moveTo(qx, qy);
         else ctx.lineTo(qx, qy);
       }

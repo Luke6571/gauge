@@ -38,12 +38,16 @@ export function rippleSources(
   return hover ? [...near, { x: hover.x, y: hover.y, a: 16, lam: 13, dec: 60 }] : near;
 }
 
+/** Beyond this many decay lengths a ripple moves a point by under 1%: skipped (it is the costly part of each frame). */
+const REACH = 5;
+
 /** Where the screen point (x, y) is pushed to by the ripples at time `phase` (radians). */
 export function warp(x: number, y: number, sources: RippleSource[], phase: number): [number, number] {
   let dx = 0;
   let dy = 0;
   for (const s of sources) {
     const r = Math.hypot(x - s.x, y - s.y) || 1;
+    if (r > REACH * s.dec) continue;
     const amp = s.a * Math.sin(r / s.lam - phase) * Math.exp(-r / s.dec);
     dx += ((x - s.x) / r) * amp;
     dy += ((y - s.y) / r) * amp;

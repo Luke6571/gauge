@@ -120,3 +120,18 @@ export function buildScene(input: {
   const interactions = [...merged.values()].filter((i) => !input.kinds || input.kinds.has(i.kind));
   return { depth, regions, nodes: drawn, interactions, visibleCount: view.visible.length };
 }
+
+/** The focused page and what it touches on screen (partners, parent, children); null when it is not on the map at this scale. */
+export function neighboursOf(scene: Scene, focus: string | null): Set<string> | null {
+  if (!focus || !scene.nodes.some((n) => n.id === focus)) return null;
+  const s = new Set([focus]);
+  for (const i of scene.interactions) {
+    if (i.source === focus) s.add(i.target);
+    if (i.target === focus) s.add(i.source);
+  }
+  for (const n of scene.nodes) {
+    if (n.parent_id === focus) s.add(n.id);
+    if (n.id === focus && n.parent_id) s.add(n.parent_id);
+  }
+  return s;
+}
