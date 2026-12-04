@@ -58,3 +58,48 @@ export async function legacyFieldNote(sb: SupabaseClient, fieldId: string): Prom
   if (!blocks && !list.length) return null;
   return { noteId: note.id, blocks, files: list };
 }
+
+export type FieldCard = {
+  id: string;
+  title: string;
+  description: string | null;
+  colour: string | null;
+  hidden: boolean;
+  counts: FieldContents["counts"];
+};
+
+/** Every field, in order, with how many of each kind it holds (one query). */
+export async function universe(sb: SupabaseClient): Promise<FieldCard[]> {
+  const { data, error } = await sb.from("nodes").select("id, title, level, parent_id, sort_order, description, colour, hidden");
+  if (error) throw error;
+  const rows = (data ?? []) as (Row & { description: string | null; colour: string | null; hidden: boolean | null })[];
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const fieldOf = (r: Row): string | null => {
+    let cur: Row | undefined = r;
+    for (let i = 0; cur && i < 5; i++) {
+      if (cur.level === "field") return cur.id;
+      cur = cur.parent_id ? byId.get(cur.parent_id) : undefined;
+    }
+    return null;
+  };
+  const cards = new Map<string, FieldCard>();
+  for (const f of rows.filter((r) => r.level === "field").sort(byOrder)) {
+    cards.set(f.id, {
+      id: f.id,
+      title: f.title,
+      description: f.description ?? null,
+      colour: f.colour ?? null,
+      hidden: !!f.hidden,
+      counts: { hadrons: 0, quarks: 0, leptons: 0, neutrinos: 0 },
+    });
+  }
+  for (const r of rows) {
+    const card = cards.get(fieldOf(r) ?? "");
+    if (!card || r.level === "field") continue;
+    if (r.level === "topic") card.counts.hadrons++;
+    else if (r.level === "detail") card.counts.neutrinos++;
+    else if (byId.get(r.parent_id ?? "")?.level === "field") card.counts.leptons++;
+    else card.counts.quarks++;
+  }
+  return [...cards.values()];
+}

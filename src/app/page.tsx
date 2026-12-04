@@ -1,16 +1,36 @@
+import { Suspense } from "react";
 import { AppShell } from "@/components/AppShell";
-import { AddNodeForm } from "@/components/NodeControls";
+import { FieldCards, NewFieldForm, SampleControls } from "@/components/FieldCards";
+import { requireOwner } from "@/lib/auth";
+import { universe } from "@/lib/fields";
+import { hasSamples } from "@/lib/samples";
+
+async function Universe() {
+  const { supabase } = await requireOwner();
+  const [fields, samples] = await Promise.all([universe(supabase), hasSamples(supabase)]);
+  return (
+    <>
+      <FieldCards fields={fields} />
+      <SampleControls loaded={samples} />
+    </>
+  );
+}
 
 export default function Home() {
   return (
     <AppShell>
-      <main className="mx-auto max-w-2xl space-y-4 px-12 py-16">
-        <h1 className="text-2xl font-semibold">Your knowledge</h1>
-        <p className="text-neutral-500">
-          Pick a particle on the left, or start a new broad subject (a <em>field</em>) such as “Physics”. Inside a particle, select
-          some words and choose <strong>↗ Link</strong> to link them to another particle, and drop PDFs or images straight into the text.
-        </p>
-        <AddNodeForm parentId={null} levelLabel="field" />
+      <main className="mx-auto max-w-3xl space-y-8 px-12 py-14">
+        <header className="space-y-2">
+          <h1 className="font-serif text-3xl">Your universe</h1>
+          <p className="text-[var(--muted)]">
+            Fields hold hadrons and leptons; hadrons bind quarks; neutrinos come out of quarks and leptons. Press ⌘K anywhere to find or
+            create a particle.
+          </p>
+        </header>
+        <NewFieldForm />
+        <Suspense fallback={<p className="text-sm text-[var(--muted)]">Loading your fields…</p>}>
+          <Universe />
+        </Suspense>
       </main>
     </AppShell>
   );

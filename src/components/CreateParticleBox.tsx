@@ -70,6 +70,7 @@ export function CreateParticleBox({
 
   const form = (
     <form
+      aria-label={inline ? label : undefined}
       onSubmit={submit}
       onKeyDown={(e) => {
         if (e.key === "Escape" && !inline) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fakeSupabase } from "../../test/fakes/supabase";
-import { fieldContents, legacyFieldNote } from "./fields";
+import { fieldContents, legacyFieldNote, universe } from "./fields";
 
 const node = (id: string, title: string, level: string, parent_id: string | null, sort_order: number | null = null) => ({ id, title, level, parent_id, sort_order });
 
@@ -54,5 +54,25 @@ describe("legacyFieldNote", () => {
   it("still lists a note that is empty but has files", async () => {
     const s = fakeSupabase({ notes: [{ id: "n", node_id: "F", content: [] }], files: [{ id: "f1", note_id: "n", original_name: "a.png" }] });
     expect(await legacyFieldNote(s as never, "F")).toMatchObject({ blocks: 0, files: [{ id: "f1", name: "a.png" }] });
+  });
+});
+
+describe("universe", () => {
+  it("lists fields in order with what each holds", async () => {
+    const s = fakeSupabase({
+      nodes: [
+        { ...node("G", "Zoology", "field", null), description: "Animals", colour: null, hidden: true },
+        { ...node("F", "Quantum", "field", null, 1), description: null, colour: "#4FC3E0", hidden: false },
+        node("H1", "Spin", "topic", "F"),
+        node("Q1", "Pauli", "concept", "H1"),
+        node("L1", "Planck", "concept", "F"),
+        node("N1", "h", "detail", "L1"),
+        node("L2", "Cats", "concept", "G"),
+      ],
+    });
+    expect(await universe(s as never)).toEqual([
+      { id: "F", title: "Quantum", description: null, colour: "#4FC3E0", hidden: false, counts: { hadrons: 1, quarks: 1, leptons: 1, neutrinos: 1 } },
+      { id: "G", title: "Zoology", description: "Animals", colour: null, hidden: true, counts: { hadrons: 0, quarks: 0, leptons: 1, neutrinos: 0 } },
+    ]);
   });
 });

@@ -130,3 +130,23 @@ test("palette: ⌘K finds and creates particles from anywhere", async ({ page })
     await cleanup(page, s);
   }
 });
+
+test("home: a new field with a description and colour shows as a card", async ({ page }) => {
+  const s = stamp + 3;
+  await signIn(page);
+  try {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Your universe" })).toBeVisible();
+    const form = page.getByRole("form", { name: "New field" });
+    await form.getByLabel("Name").fill(`E2E Optics ${s}`);
+    await form.getByLabel("Description (optional)").fill("Light, lenses and waves.");
+    await form.getByRole("radio", { name: "Colour 3" }).click();
+    await form.getByRole("button", { name: "Add field" }).click();
+    const card = page.getByRole("main").getByRole("link", { name: new RegExp(`E2E Optics ${s}`) });
+    await expect(card).toContainText("Light, lenses and waves.");
+    await card.click();
+    await expect(page.getByRole("textbox", { name: "Description" })).toHaveValue("Light, lenses and waves.");
+  } finally {
+    await cleanup(page, s);
+  }
+});
