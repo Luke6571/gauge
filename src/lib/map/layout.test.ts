@@ -34,12 +34,44 @@ describe("seedPositions", () => {
 });
 
 describe("layoutGraph", () => {
-  it("never moves saved or pinned nodes", () => {
+  it("never moves saved nodes", () => {
     const nodes = [n("f", "field", null, 0, 0, true), n("g", "field", null, 500, 0), n("t", "topic", "f"), n("u", "topic", "f")];
-    const p = layoutGraph(nodes, []);
+    const p = layoutGraph(nodes);
     expect(p.get("f")).toEqual({ x: 0, y: 0 });
     expect(p.get("g")).toEqual({ x: 500, y: 0 });
     expect(Number.isFinite(p.get("t")!.x)).toBe(true);
+  });
+});
+
+describe("nesting", () => {
+  // 3 fields × 3 topics × 4 concepts
+  const nodes: MapNode[] = [];
+  for (const f of ["A", "B", "C"]) {
+    nodes.push(n(f, "field", null));
+    for (let t = 0; t < 3; t++) {
+      nodes.push(n(`${f}${t}`, "topic", f));
+      for (let c = 0; c < 4; c++) nodes.push(n(`${f}${t}c${c}`, "concept", `${f}${t}`));
+    }
+  }
+  const p = layoutGraph(nodes);
+  const d = (a: string, b: string) => Math.hypot(p.get(a)!.x - p.get(b)!.x, p.get(a)!.y - p.get(b)!.y);
+
+  it("keeps each concept nearer its own topic than any other topic", () => {
+    for (const c of nodes.filter((x) => x.level === "concept")) {
+      const own = d(c.id, c.parent_id!);
+      for (const t of nodes.filter((x) => x.level === "topic" && x.id !== c.parent_id)) expect(own).toBeLessThan(d(c.id, t.id));
+    }
+  });
+  it("keeps fields much further apart than a field is from its topics", () => {
+    expect(d("A", "B")).toBeGreaterThan(2 * d("A", "A0"));
+  });
+  it("spreads siblings out so they don't sit on top of each other", () => {
+    expect(d("A0c0", "A0c1")).toBeGreaterThan(RADIUS[2] / 2);
+  });
+  it("gives a crowded parent a bigger circle", () => {
+    const many = [n("F", "field", null), ...Array.from({ length: 40 }, (_, i) => n(`t${i}`, "topic", "F"))];
+    const q = layoutGraph(many);
+    expect(Math.hypot(q.get("t0")!.x - q.get("F")!.x, q.get("t0")!.y - q.get("F")!.y)).toBeGreaterThan(RADIUS[1] * 2);
   });
 });
 

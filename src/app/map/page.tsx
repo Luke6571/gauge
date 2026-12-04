@@ -1,0 +1,18 @@
+import { Suspense } from "react";
+import { MapView } from "@/components/client-only";
+import { requireOwner } from "@/lib/auth";
+import { loadGraph } from "@/lib/map/load";
+
+async function MapData() {
+  const { supabase } = await requireOwner();
+  const graph = await loadGraph(supabase);
+  return <MapView {...graph} />;
+}
+
+export default function MapPage() {
+  return (
+    <Suspense fallback={<p className="p-8 text-neutral-400">Loading map…</p>}>
+      <MapData />
+    </Suspense>
+  );
+}

@@ -12,3 +12,8 @@ export const PdfViewer = dynamic(() => import("./PdfViewer"), {
   ssr: false,
   loading: () => <p className="text-sm text-neutral-400">Loading viewer…</p>,
 });
+
+export const MapView = dynamic(() => import("./map/MapView").then((m) => m.MapView), {
+  ssr: false,
+  loading: () => <p className="p-8 text-sm text-neutral-400">Loading map…</p>,
+});

@@ -1,9 +1,7 @@
-import Graph from "graphology";
-import forceAtlas2 from "graphology-layout-forceatlas2";
-import { depthOf, type MapLink, type MapNode } from "./collapse";
+import { depthOf, type MapNode } from "./collapse";
 
 /** Distance of a newly placed node from its parent, by its depth (fields spread widest). */
-export const RADIUS = [300, 90, 30, 10] as const;
+export const RADIUS = [1000, 250, 70, 20] as const;
 
 const PALETTE = ["#2563eb", "#d97706", "#059669", "#db2777", "#7c3aed", "#0891b2", "#dc2626", "#65a30d", "#c026d3", "#475569"];
 export const colourForField = (index: number) => PALETTE[index % PALETTE.length];
@@ -15,47 +13,57 @@ function angleOf(id: string): number {
   return ((h >>> 0) / 2 ** 32) * Math.PI * 2;
 }
 
-/** Saved positions stay; new nodes go on a circle around their parent (fields around the origin). */
+/**
+ * Nested layout: fields around the middle, each field's topics on a circle around it, each topic's concepts
+ * around that, and so on. Circles grow when a parent has many children, so siblings never pile up.
+ * Saved positions stay where they are; their new children are placed around them.
+ */
 export function seedPositions(nodes: MapNode[]): Map<string, { x: number; y: number }> {
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const out = new Map<string, { x: number; y: number }>();
-  const place = (n: MapNode, seen = new Set<string>()): { x: number; y: number } => {
-    const done = out.get(n.id);
-    if (done) return done;
-    let p: { x: number; y: number };
-    if (n.x !== null && n.y !== null) p = { x: n.x, y: n.y };
-    else {
-      seen.add(n.id);
-      const parent = n.parent_id ? byId.get(n.parent_id) : undefined;
-      const origin = parent && !seen.has(parent.id) ? place(parent, seen) : { x: 0, y: 0 };
-      const r = RADIUS[depthOf(n)];
-      const a = angleOf(n.id);
-      p = { x: origin.x + r * Math.cos(a), y: origin.y + r * Math.sin(a) };
-    }
-    out.set(n.id, p);
-    return p;
+  const kids = new Map<string | null, MapNode[]>();
+  for (const n of nodes) {
+    const parent = n.parent_id && byId.has(n.parent_id) ? n.parent_id : null;
+    kids.set(parent, [...(kids.get(parent) ?? []), n]);
+  }
+  for (const list of kids.values()) list.sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
+
+  // How far a node's own little web reaches, and the circle its children sit on.
+  const extent = new Map<string, number>();
+  const ring = (children: MapNode[], depth: number) => {
+    const widest = Math.max(...children.map((c) => reach(c)));
+    return Math.max(RADIUS[Math.min(depth, 3)], (children.length * 2 * widest) / (2 * Math.PI));
   };
-  nodes.forEach((n) => place(n));
+  const reach = (n: MapNode): number => {
+    if (extent.has(n.id)) return extent.get(n.id)!;
+    const children = kids.get(n.id) ?? [];
+    const own = RADIUS[Math.min(depthOf(n), 3)] / 3;
+    const r = children.length ? ring(children, depthOf(n) + 1) + Math.max(...children.map(reach)) : own;
+    extent.set(n.id, r);
+    return r;
+  };
+
+  const out = new Map<string, { x: number; y: number }>();
+  const place = (children: MapNode[], centre: { x: number; y: number }, depth: number, parentKey: string) => {
+    if (!children.length) return;
+    const r = children.length === 1 && depth === 0 ? 0 : ring(children, depth);
+    const offset = angleOf(parentKey);
+    children.forEach((c, i) => {
+      const p =
+        c.x !== null && c.y !== null
+          ? { x: c.x, y: c.y }
+          : {
+              x: centre.x + r * Math.cos(offset + (2 * Math.PI * i) / children.length),
+              y: centre.y + r * Math.sin(offset + (2 * Math.PI * i) / children.length),
+            };
+      out.set(c.id, p);
+      place(kids.get(c.id) ?? [], p, depth + 1, c.id);
+    });
+  };
+  place(kids.get(null) ?? [], { x: 0, y: 0 }, 0, "root");
   return out;
 }
 
-/** Seed, then let ForceAtlas2 untangle the new nodes; saved and pinned nodes never move. */
-export function layoutGraph(nodes: MapNode[], links: MapLink[]): Map<string, { x: number; y: number }> {
-  const seeded = seedPositions(nodes);
-  const g = new Graph({ multi: false, type: "undirected" });
-  for (const n of nodes) {
-    const fixed = n.pinned || (n.x !== null && n.y !== null);
-    g.addNode(n.id, { ...seeded.get(n.id)!, fixed });
-  }
-  const addEdge = (a: string, b: string) => {
-    if (a !== b && g.hasNode(a) && g.hasNode(b) && !g.hasEdge(a, b)) g.addEdge(a, b);
-  };
-  nodes.forEach((n) => n.parent_id && addEdge(n.parent_id, n.id));
-  links.forEach((l) => addEdge(l.source, l.target));
-  if (nodes.some((n) => !(n.pinned || (n.x !== null && n.y !== null))) && g.order > 1) {
-    forceAtlas2.assign(g, { iterations: 150, settings: { ...forceAtlas2.inferSettings(g), gravity: 0.5 } });
-  }
-  const out = new Map<string, { x: number; y: number }>();
-  g.forEachNode((id, a) => out.set(id, { x: a.x, y: a.y }));
-  return out;
+/** Where every node goes: saved/pinned positions are kept, the rest follow the nested layout. */
+export function layoutGraph(nodes: MapNode[]): Map<string, { x: number; y: number }> {
+  return seedPositions(nodes);
 }
