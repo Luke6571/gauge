@@ -26,13 +26,15 @@ A personal, cloud-only map of what you know. Notes live in Supabase; PDFs and sl
 3. Bucket → Settings → **CORS policy**:
    ```json
    [{ "AllowedOrigins": ["http://localhost:3000", "https://<your-app>.vercel.app"],
-      "AllowedMethods": ["GET", "PUT", "HEAD"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 3600 }]
+      "AllowedMethods": ["GET", "PUT", "HEAD"], "AllowedHeaders": ["*"],
+      "ExposeHeaders": ["Accept-Ranges", "Content-Range", "Content-Length", "ETag"], "MaxAgeSeconds": 3600 }]
    ```
+   The exposed headers let the PDF viewer fetch big files page by page instead of downloading all of them first.
 
 ### 3. Backblaze B2 (next 10 GB)
 1. Create a **private** bucket (e.g. `gauge-b2`). Note its S3 endpoint, e.g. `https://s3.us-west-004.backblazeb2.com`.
 2. App Keys → add a key limited to that bucket. Copy keyID and applicationKey.
-3. Set CORS (B2 bucket settings → CORS rules → custom) with the same origins, allowing `s3_put`, `s3_get` and `s3_head`.
+3. Set CORS (B2 bucket settings → CORS rules → custom) with the same origins, allowing `s3_put`, `s3_get` and `s3_head`, all headers, and exposing `Accept-Ranges`, `Content-Range`, `Content-Length` and `ETag`.
 
 ### 4. Environment
 Copy `.env.example` to `.env.local` and fill every value. `.env*` files are git-ignored. Never commit them.

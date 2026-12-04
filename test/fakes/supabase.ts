@@ -43,6 +43,7 @@ export function fakeSupabase(tables: Record<string, Row[]> = {}, log: string[] =
       eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), b),
       is: (c: string, v: unknown) => (filters.push((r) => (r[c] ?? null) === v), b),
       in: (c: string, vs: unknown[]) => (filters.push((r) => vs.includes(r[c])), b),
+      lt: (c: string, v: string) => (filters.push((r) => String(r[c]) < v), b),
       order: (c: string) => ((orderBy = c), b),
       limit: (n: number) => ((limitN = n), b),
       single: () => ((mode = "single"), b),

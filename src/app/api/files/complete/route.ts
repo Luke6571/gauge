@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireOwner } from "@/lib/auth";
 import { errorResponse } from "@/lib/http";
-import { headObject } from "@/lib/storage";
+import { deleteObject, headObject } from "@/lib/storage";
 import { UploadRejectedError } from "@/lib/storage/choose-bucket";
 
 const Body = z.object({
@@ -23,7 +23,13 @@ export async function POST(request: Request) {
     const [prefix, rest, ...extra] = body.pendingKey.split("/");
     if (prefix !== user.id || !rest || extra.length) throw new UploadRejectedError("Invalid upload key.");
     const stored = await headObject(body.bucket, body.pendingKey);
-    if (!stored || stored.size !== body.size) throw new UploadRejectedError("Upload did not complete. Please try again.");
+    if (!stored) throw new UploadRejectedError("Upload did not complete. Please try again.");
+    // From here on the object exists: if we can't record it, remove it so storage never fills invisibly.
+    const discard = () => deleteObject(body.bucket, body.pendingKey).catch((e) => console.error("orphan cleanup failed", e));
+    if (stored.size !== body.size) {
+      await discard();
+      throw new UploadRejectedError("Upload did not complete. Please try again.");
+    }
 
     const { data, error } = await supabase
       .from("files")
@@ -38,7 +44,10 @@ export async function POST(request: Request) {
       })
       .select()
       .single();
-    if (error) throw error;
+    if (error) {
+      await discard();
+      throw error;
+    }
     return NextResponse.json({ file: data });
   } catch (e) {
     return errorResponse(e);

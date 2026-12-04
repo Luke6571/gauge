@@ -36,4 +36,26 @@ describe("notes", () => {
     expect(s.db().files).toHaveLength(0);
     expect(s.db().notes).toHaveLength(0);
   });
+  it("on save, purges attached files the note no longer references (after a grace period)", async () => {
+    h.order.length = 0;
+    const A = "0b6c7a1e-1111-4222-8333-44445555aaaa";
+    const B = "0b6c7a1e-1111-4222-8333-44445555bbbb";
+    const C = "0b6c7a1e-1111-4222-8333-44445555cccc";
+    const old = new Date(Date.now() - 10 * 60_000).toISOString();
+    const s = fakeSupabase(
+      {
+        notes: [{ id: "n1", node_id: "c" }],
+        files: [
+          { id: A, note_id: "n1", bucket: "r2", key: "o/a.png", created_at: old }, // still in the note → keep
+          { id: B, note_id: "n1", bucket: "supabase", key: "o/b.png", created_at: old }, // removed from note → purge
+          { id: C, note_id: "n1", bucket: "supabase", key: "o/c.png", created_at: new Date().toISOString() }, // just uploaded → keep
+        ],
+      },
+      h.order,
+    );
+    const content = [{ type: "image", props: { url: `/api/files/${A}` } }];
+    await saveNote(s as never, "n1", content, "");
+    expect(h.order.filter((x) => x.startsWith("object:"))).toEqual(["object:supabase:o/b.png"]);
+    expect(s.db().files.map((f) => f.id).sort()).toEqual([A, C].sort());
+  });
 });
