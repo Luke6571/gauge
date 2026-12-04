@@ -8,9 +8,10 @@ import { filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from "@blockno
 import { BlockNoteView } from "@blocknote/mantine";
 import { FormattingToolbarController, getDefaultReactSlashMenuItems, SuggestionMenuController, useCreateBlockNote } from "@blocknote/react";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { rejectLinkAction, saveNoteAction, searchLinkTargetsAction } from "@/app/actions";
 import type { LinkTarget } from "@/lib/notes";
+import { PAGE_CHANGED } from "@/lib/page-changed";
 import { uploadFile } from "@/lib/upload-client";
 import { LinkPicker } from "./link-picker";
 import { GaugeFormattingToolbar, type SelectionForLink } from "./link-toolbar";
@@ -18,11 +19,11 @@ import { groupItems } from "./menu-groups";
 import { ExistingPagesContext } from "./node-link";
 import { toPlainText } from "./plain-text";
 import { schema, type GaugeEditor } from "./schema";
-import { setSuggestions, suggestionsPlugin, type OpenSuggestion, type PendingSuggestion } from "./suggestions";
+import { findSuggestionRange, setSuggestions, suggestionsPlugin, type OpenSuggestion, type PendingSuggestion } from "./suggestions";
 import { useAutosave } from "./use-autosave";
 import { useUnsavedGuard } from "./use-unsaved-guard";
 
-type SaveState = "saved" | "unsaved" | "saving" | "error";
+type SaveState = "saved" | "unsaved" | "saving" | "error" | "conflict";
 
 /** Turn the selected words into a link to `t`, keeping the user's own wording. */
 function linkSelection(editor: GaugeEditor, sel: SelectionForLink, t: LinkTarget) {
@@ -83,7 +84,9 @@ export function NoteEditor({
   initialContent,
   existingIds,
   suggestions = [],
+  updatedAt,
 }: {
+  updatedAt?: string;
   noteId: string;
   nodeId: string;
   initialContent: unknown[];
@@ -120,11 +123,20 @@ export function NoteEditor({
     },
   });
 
+  // Saves run one at a time and carry the version this editor last saw, so a page changed elsewhere
+  // (another tab, or a link accepted on Review) is never silently overwritten.
+  const version = useRef(updatedAt);
+  const queue = useRef<Promise<void>>(Promise.resolve());
   const save = useCallback(
-    async (blocks: unknown[]) => {
-      setState("saving");
-      const res = await saveNoteAction(noteId, blocks, toPlainText(blocks as never));
-      setState(res.ok ? "saved" : "error");
+    (blocks: unknown[]) => {
+      queue.current = queue.current.then(async () => {
+        setState((s) => (s === "conflict" ? s : "saving"));
+        const res = await saveNoteAction(noteId, blocks, toPlainText(blocks as never), version.current);
+        if (res.ok) {
+          version.current = res.data.updatedAt;
+          setState("saved");
+        } else setState(res.error === PAGE_CHANGED ? "conflict" : "error");
+      });
     },
     [noteId],
   );
@@ -153,9 +165,13 @@ export function NoteEditor({
   }, [open]);
   const acceptSuggestion = (o: OpenSuggestion) => {
     const s = o.suggestion;
-    const text = editor.prosemirrorView.state.doc.textBetween(o.from, o.to);
+    // Look the words up again: typing since the popup opened moves them.
+    const range = findSuggestionRange(editor.prosemirrorView.state, s.id);
+    setOpen(null);
+    if (!range) return;
+    const text = editor.prosemirrorView.state.doc.textBetween(range.from, range.to);
     setLinked((prev) => [...prev, s.targetId]);
-    linkSelection(editor, { from: o.from, to: o.to, text, top: o.top, left: o.left }, {
+    linkSelection(editor, { ...range, text, top: o.top, left: o.left }, {
       nodeId: s.targetId,
       blockId: s.targetBlockId,
       nodeTitle: s.targetTitle,
@@ -177,11 +193,18 @@ export function NoteEditor({
   return (
     <div className="relative">
       <span className="absolute -top-6 right-0 text-xs text-neutral-400" aria-live="polite">
-        {state === "saving" ? "Saving…" : state === "unsaved" ? "Unsaved changes" : state === "error" ? "Not saved — retrying on next edit" : "Saved"}
+        {state === "conflict" ? (
+          <span className="text-amber-700">
+            {PAGE_CHANGED}{" "}
+            <button className="underline" onClick={() => window.location.reload()}>
+              Reload
+            </button>
+          </span>
+        ) : state === "saving" ? "Saving…" : state === "unsaved" ? "Unsaved changes" : state === "error" ? "Not saved — retrying on next edit" : "Saved"}
       </span>
       <ExistingPagesContext.Provider value={existing}>
       <BlockNoteView editor={editor} slashMenu={false} formattingToolbar={false} theme="light" onChange={() => {
-          setState("unsaved");
+          setState((st) => (st === "conflict" ? st : "unsaved"));
           setDoc(editor.document as unknown[]);
         }}>
         <SuggestionMenuController

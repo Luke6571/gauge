@@ -131,3 +131,33 @@ describe("markProcessed", () => {
     expect(s.db().notes[0].ai_processed_at).toEqual(expect.any(String));
   });
 });
+
+describe("final-review fixes", () => {
+  it("accepting a link or page twice fails instead of wrapping the phrase again or making a second page", async () => {
+    const s = world({
+      links: [{ id: "L1", source_id: "S", target_id: "T", type_id: "M", status: "suggested", evidence: { phrase: "quantum tunneling", blockId: "b1", targetBlockId: "" } }],
+      suggestions: [{ id: "G", kind: "new_page", status: "pending", payload: { title: "Gamow peak", parentId: "S", level: "detail" } }],
+    });
+    await acceptLinkOnServer(s as never, "L1");
+    await expect(acceptLinkOnServer(s as never, "L1")).rejects.toThrow(/already/);
+    await acceptPage(s as never, "G");
+    await expect(acceptPage(s as never, "G")).rejects.toThrow(/already/);
+    expect(s.db().nodes.filter((n) => n.title === "Gamow peak")).toHaveLength(1);
+  });
+
+  it("never re-suggests a page the user rejected or that is already waiting", async () => {
+    const s = world({
+      suggestions: [
+        { id: "G", kind: "new_page", status: "rejected", payload: { title: "Gamow peak", parentId: "S", level: "detail" } },
+        { id: "H", kind: "new_page", status: "pending", payload: { title: "Coulomb barrier", parentId: "S", level: "detail" } },
+      ],
+    });
+    const r = await suggestPages(s as never, OWNER, [
+      { title: "gamow PEAK", parentId: "S", rationale: "x" },
+      { title: "Coulomb barrier", parentId: "S", rationale: "x" },
+      { title: "Gamow peak", parentId: "T", rationale: "different parent is fine" },
+    ]);
+    expect(r.map((x) => x.result)).toEqual(["already suggested, accepted or rejected", "already suggested, accepted or rejected", "added"]);
+    expect(s.db().suggestions).toHaveLength(3);
+  });
+});

@@ -6,7 +6,7 @@ vi.mock("@/lib/storage", () => ({
   deleteObject: async (bucket: string, key: string) => void h.order.push(`object:${bucket}:${key}`),
 }));
 
-import { createNote, deleteNote, getNotes, getPage, listBacklinks, saveNote, searchLinkTargets } from "./notes";
+import { createNote, deleteNote, getNotes, getPage, listBacklinks, PAGE_CHANGED, saveNote, searchLinkTargets } from "./notes";
 
 describe("notes", () => {
   it("creates, saves and lists notes for a node", async () => {
@@ -137,5 +137,24 @@ describe("files shared between pages", () => {
     await deleteNote(s as never, "n1");
     expect(h.order.filter((x) => x.startsWith("object:"))).toEqual([]);
     expect(s.db().files).toEqual([expect.objectContaining({ id: "f1", note_id: "n9" })]);
+  });
+});
+
+describe("saving a page that changed elsewhere", () => {
+  const world = () =>
+    fakeSupabase({ notes: [{ id: "n1", node_id: "S", content: [], updated_at: "2026-12-05T10:00:00.000+00:00" }], files: [], link_types: [{ id: "M", name: "mentions" }], links: [], nodes: [{ id: "S" }] });
+
+  it("saves when the page is still as the editor loaded it, and returns the new version stamp", async () => {
+    const s = world();
+    const r = await saveNote(s as never, "n1", [{ type: "paragraph" }], "a", "2026-12-05T10:00:00.000+00:00");
+    expect(s.db().notes[0].plain_text).toBe("a");
+    expect(r.updatedAt).toBe(s.db().notes[0].updated_at);
+    expect(r.updatedAt).not.toBe("2026-12-05T10:00:00.000+00:00");
+  });
+
+  it("refuses to overwrite a page saved since (e.g. a link accepted on Review)", async () => {
+    const s = world();
+    await expect(saveNote(s as never, "n1", [{ type: "paragraph" }], "stale", "2026-12-05T09:00:00.000+00:00")).rejects.toThrow(PAGE_CHANGED);
+    expect(s.db().notes[0].plain_text).toBeUndefined();
   });
 });

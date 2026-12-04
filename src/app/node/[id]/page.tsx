@@ -41,7 +41,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
       <NodeTitle id={node.id} title={node.title} />
       <Backlinks links={backlinks} />
       <div className="-mx-12 pt-4">
-        <NoteEditor key={page.id} noteId={page.id} nodeId={node.id} initialContent={page.content} existingIds={existingIds} suggestions={suggestions} />
+        <NoteEditor key={page.id} noteId={page.id} nodeId={node.id} initialContent={page.content} existingIds={existingIds} suggestions={suggestions} updatedAt={page.updated_at} />
       </div>
     </main>
   );

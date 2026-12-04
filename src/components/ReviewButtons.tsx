@@ -1,17 +1,24 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { acceptLinkAction, acceptPageAction, rejectLinkAction, rejectPageAction } from "@/app/actions";
 
 type Kind = "link" | "page";
 const accept = { link: acceptLinkAction, page: acceptPageAction };
 const reject = { link: rejectLinkAction, page: rejectPageAction };
 
+// One lock for the whole Review page: accepting rewrites a page, so two at once could undo each other.
+const Busy = createContext<[boolean, (b: boolean) => void]>([false, () => {}]);
+export function ReviewBusyProvider({ children }: { children: ReactNode }) {
+  const state = useState(false);
+  return <Busy.Provider value={state}>{children}</Busy.Provider>;
+}
+
 /** Accept / Reject for one suggestion. `canAccept` is false when the phrase has gone from the page. */
 export function ReviewButtons({ kind, id, canAccept = true }: { kind: Kind; id: string; canAccept?: boolean }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useContext(Busy);
   const [error, setError] = useState("");
   const act = async (fn: (id: string) => Promise<{ ok: boolean; error?: string }>) => {
     setBusy(true);
@@ -39,7 +46,7 @@ export function ReviewButtons({ kind, id, canAccept = true }: { kind: Kind; id: 
 /** Accept every listed suggestion, one after another; stops at the first that fails. */
 export function AcceptAll({ links, pages }: { links: string[]; pages: string[] }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useContext(Busy);
   const [error, setError] = useState("");
   if (!links.length && !pages.length) return null;
   const run = async () => {

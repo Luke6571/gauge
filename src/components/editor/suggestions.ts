@@ -54,6 +54,14 @@ export function suggestionsPlugin(onOpen: (open: OpenSuggestion) => void) {
   });
 }
 
+/** Where suggestion `id` is highlighted now (positions follow edits), or null if its words are gone. */
+export function findSuggestionRange(state: EditorState, id: string): { from: number; to: number } | null {
+  const hit = suggestionsKey
+    .getState(state)
+    ?.deco.find(undefined, undefined, (spec) => (spec as { id?: string }).id === id)[0];
+  return hit ? { from: hit.from, to: hit.to } : null;
+}
+
 /** Replace the plugin's list of pending suggestions (re-highlights the page). */
 export function setSuggestions(view: EditorView, list: PendingSuggestion[]) {
   view.dispatch(view.state.tr.setMeta(suggestionsKey, list));

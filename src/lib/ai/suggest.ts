@@ -79,11 +79,17 @@ export async function suggestPages(sb: SupabaseClient, ownerId: string, ideas: P
     else if (idea.parentId && !parent) result = "unknown parent page";
     else if (parent && !childLevel(parent.level)) result = "details cannot have pages inside them";
     else {
+      const { data: earlier, error: sErr } = await sb.from("suggestions").select("payload").eq("kind", "new_page");
+      if (sErr) throw sErr;
+      const seen = ((earlier ?? []) as { payload: { title?: string; parentId?: string | null } }[]).some(
+        (e) => (e.payload.title ?? "").trim().toLowerCase() === title.toLowerCase() && (e.payload.parentId ?? null) === (idea.parentId ?? null),
+      );
       let q = sb.from("nodes").select("id").ilike("title", title);
       q = idea.parentId ? q.eq("parent_id", idea.parentId) : q.is("parent_id", null);
       const { data: dupes, error } = await q;
       if (error) throw error;
-      if (dupes?.length) result = "a page with this title already exists there";
+      if (seen) result = "already suggested, accepted or rejected";
+      else if (dupes?.length) result = "a page with this title already exists there";
       else {
         const level: NodeLevel = parent ? childLevel(parent.level)! : "field";
         const { error: insErr } = await sb.from("suggestions").insert({
@@ -159,10 +165,11 @@ export async function listPending(sb: SupabaseClient, sourceId?: string): Promis
 
 /** Accept from the Review page: put the link into the stored page text; saving approves the row. */
 export async function acceptLinkOnServer(sb: SupabaseClient, linkId: string): Promise<void> {
-  const { data, error } = await sb.from("links").select("id, source_id, target_id, evidence").eq("id", linkId).maybeSingle();
+  const { data, error } = await sb.from("links").select("id, source_id, target_id, status, evidence").eq("id", linkId).maybeSingle();
   if (error) throw error;
   if (!data) throw new Error("That suggestion no longer exists");
-  const link = data as { source_id: string; target_id: string; evidence: Evidence | null };
+  const link = data as { source_id: string; target_id: string; status: string; evidence: Evidence | null };
+  if (link.status !== "suggested") throw new Error(`That suggestion was already ${link.status}`);
   const page = await pageContent(sb, link.source_id);
   const target = (await nodesById(sb, [link.target_id])).get(link.target_id);
   if (!page || !target) throw new Error("That page no longer exists");
@@ -182,10 +189,12 @@ export async function rejectLink(sb: SupabaseClient, linkId: string): Promise<vo
 }
 
 export async function acceptPage(sb: SupabaseClient, suggestionId: string): Promise<GraphNode> {
-  const { data, error } = await sb.from("suggestions").select("id, payload").eq("id", suggestionId).maybeSingle();
+  const { data, error } = await sb.from("suggestions").select("id, status, payload").eq("id", suggestionId).maybeSingle();
   if (error) throw error;
   if (!data) throw new Error("That suggestion no longer exists");
-  const { title, parentId } = (data as { payload: { title: string; parentId: string | null } }).payload;
+  const row = data as { status: string; payload: { title: string; parentId: string | null } };
+  if (row.status !== "pending") throw new Error(`That suggestion was already ${row.status}`);
+  const { title, parentId } = row.payload;
   let node: GraphNode;
   try {
     node = await createNode(sb, { title, parentId });

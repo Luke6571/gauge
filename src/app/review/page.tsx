@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { AppShell } from "@/components/AppShell";
-import { AcceptAll, ReviewButtons } from "@/components/ReviewButtons";
+import { AcceptAll, ReviewBusyProvider, ReviewButtons } from "@/components/ReviewButtons";
 import { listPending, type PendingLink } from "@/lib/ai/suggest";
 import { requireOwner } from "@/lib/auth";
 
@@ -19,6 +19,7 @@ async function ReviewList() {
     );
   }
   return (
+    <ReviewBusyProvider>
     <div className="space-y-8">
       <AcceptAll links={links.filter((l) => l.stillThere).map((l) => l.id)} pages={pages.map((p) => p.id)} />
       {pages.length > 0 && (
@@ -61,6 +62,7 @@ async function ReviewList() {
         </section>
       ))}
     </div>
+    </ReviewBusyProvider>
   );
 }
 

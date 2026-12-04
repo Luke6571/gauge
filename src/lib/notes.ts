@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { releaseFiles } from "@/lib/files";
 import { extractLinks, syncMentionLinks } from "@/lib/links";
+import { PAGE_CHANGED } from "@/lib/page-changed";
 import type { GraphNode, NodeLevel, Note, StoredFile } from "@/lib/types";
 
 export type LinkTarget = { nodeId: string; nodeTitle: string; level: NodeLevel; blockId: string; heading: string };
@@ -75,15 +76,29 @@ export async function createNote(sb: SupabaseClient, nodeId: string): Promise<No
 export const ATTACHMENT_GRACE_MS = 5 * 60_000;
 const FILE_URL = /\/api\/files\/([0-9a-f-]{36})/g;
 
-export async function saveNote(sb: SupabaseClient, id: string, content: unknown[], plainText: string): Promise<void> {
-  const { error } = await sb
-    .from("notes")
-    .update({ content, plain_text: plainText, updated_at: new Date().toISOString() })
-    .eq("id", id);
+export { PAGE_CHANGED };
+
+/**
+ * Save a page. With `expectedUpdatedAt` (the version the editor loaded), refuses if the page was saved since,
+ * so an open tab can't silently undo a link accepted elsewhere. Returns the new version stamp.
+ */
+export async function saveNote(
+  sb: SupabaseClient,
+  id: string,
+  content: unknown[],
+  plainText: string,
+  expectedUpdatedAt?: string,
+): Promise<{ updatedAt: string }> {
+  const updatedAt = new Date().toISOString();
+  let q = sb.from("notes").update({ content, plain_text: plainText, updated_at: updatedAt }).eq("id", id);
+  if (expectedUpdatedAt) q = q.eq("updated_at", expectedUpdatedAt);
+  const { data: saved, error } = await q.select("id");
   if (error) throw error;
+  if (expectedUpdatedAt && !saved?.length) throw new Error(PAGE_CHANGED);
   const { data: note } = await sb.from("notes").select("node_id").eq("id", id).maybeSingle();
   if (note) await syncMentionLinks(sb, (note as { node_id: string }).node_id, extractLinks(content));
   await purgeUnreferenced(sb, id, content);
+  return { updatedAt };
 }
 
 /** Images deleted from a note shouldn't keep occupying (invisible) storage. */

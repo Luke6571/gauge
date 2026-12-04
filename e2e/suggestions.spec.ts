@@ -114,3 +114,25 @@ test("Review page: reject a link, accept a link and a new page", async ({ page, 
     await cleanup(page, s2);
   }
 });
+
+test("an open page that was changed elsewhere refuses to overwrite it and offers a reload", async ({ page }) => {
+  const s3 = stamp + 2;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Bio ${s3}`, "field");
+    const topic = await makeNode(`E2E Cells ${s3}`, "topic", field);
+    const n = await makeNode(`Mitosis ${s3}`, "concept", topic, [para("p1", "Cells divide.")]);
+    await page.goto(`/node/${n}`);
+    await expect(page.getByText("Cells divide.")).toBeVisible();
+    // Somewhere else (e.g. Accept on Review) saves the page after this tab loaded it.
+    await admin().from("notes").update({ plain_text: "changed elsewhere", updated_at: new Date().toISOString() }).eq("node_id", n);
+    await page.getByText("Cells divide.").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" Twice.");
+    await expect(page.getByText(/changed somewhere else/)).toBeVisible({ timeout: 15_000 });
+    const { data } = await admin().from("notes").select("plain_text").eq("node_id", n).single();
+    expect(data!.plain_text).toBe("changed elsewhere");
+  } finally {
+    await cleanup(page, s3);
+  }
+});

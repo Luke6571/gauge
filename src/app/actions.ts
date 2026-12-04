@@ -38,8 +38,8 @@ export async function createNoteAction(nodeId: string) {
   return run(async () => notes.createNote((await requireOwner()).supabase, nodeId), `/node/${nodeId}`);
 }
 
-export async function saveNoteAction(id: string, content: unknown[], plainText: string) {
-  return run(async () => notes.saveNote((await requireOwner()).supabase, id, content, plainText));
+export async function saveNoteAction(id: string, content: unknown[], plainText: string, expectedUpdatedAt?: string) {
+  return run(async () => notes.saveNote((await requireOwner()).supabase, id, content, plainText, expectedUpdatedAt));
 }
 
 export async function deleteNoteAction(id: string, nodeId: string) {
