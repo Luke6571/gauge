@@ -1,4 +1,4 @@
-import { byOrder } from "@/lib/fields";
+import { byOrder } from "@/lib/order";
 import { kindOf } from "@/lib/particles";
 import { collapseGraph, fieldOf, type Depth, type MapLink, type MapNode } from "./collapse";
 

@@ -1,4 +1,4 @@
-import { byOrder } from "@/lib/fields";
+import { byOrder } from "@/lib/order";
 import type { GraphNode } from "@/lib/types";
 
 export type TreeItem = GraphNode & { children: TreeItem[] };

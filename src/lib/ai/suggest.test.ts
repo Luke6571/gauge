@@ -99,7 +99,7 @@ describe("reviewing", () => {
 
   it("accepting a link whose phrase is gone fails clearly", async () => {
     const s = world({ links: [{ id: "L1", source_id: "S", target_id: "T", type_id: "M", status: "suggested", evidence: { phrase: "nope", blockId: "b1" } }] });
-    await expect(acceptLinkOnServer(s as never, "L1")).rejects.toThrow(/no longer in the page/);
+    await expect(acceptLinkOnServer(s as never, "L1")).rejects.toThrow(/no longer in the particle's text/);
   });
 
   it("rejecting keeps the row so it is never suggested again", async () => {

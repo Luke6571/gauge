@@ -9,13 +9,17 @@ const ROOT = path.resolve(__dirname, "../src");
 const files = (dir: string): string[] =>
   readdirSync(dir).flatMap((f) => {
     const p = path.join(dir, f);
-    return statSync(p).isDirectory() ? files(p) : p.endsWith(".tsx") && !p.endsWith(".test.tsx") ? [p] : [];
+    if (statSync(p).isDirectory()) return p.endsWith(path.join("app", "api", "mcp")) ? [] : files(p); // MCP text is read by Claude, not the user
+    return /\.tsx?$/.test(p) && !/\.test\.tsx?$/.test(p) ? [p] : [];
   });
 
 const PATTERNS = [
   />([^<>{}=;()|&]+)</g, // JSX text
   /\b(?:aria-label|placeholder|title|label|mainTooltip)=(?:"([^"]*)"|\{`([^`]*)`\}|\{"([^"]*)"\})/g,
   /window\.(?:alert|confirm|prompt)\(\s*[`"']([^`"']*)/g,
+  /new Error\(\s*[`"]([^`"]*)/g, // errors reach the user through actions
+  /export const [A-Z_]+ = [`"]([^`"]*)/g, // shared messages
+
 ];
 
 describe("user-facing words", () => {

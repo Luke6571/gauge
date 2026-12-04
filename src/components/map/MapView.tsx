@@ -8,7 +8,7 @@ import { feynPoints, SHAPE_OF } from "@/lib/map/feynman";
 import { hadronRadii, layoutGraph } from "@/lib/map/layout";
 import { buildScene, neighboursOf, particleOf, type InteractionKind, type Particle } from "@/lib/map/physics";
 import { ancestorsOf, descendantCounts, dragGroup, searchNodes } from "@/lib/map/view";
-import { byOrder } from "@/lib/fields";
+import { byOrder } from "@/lib/order";
 import { colourForField, fieldColour as colourOfField } from "@/lib/theme";
 import { useTheme } from "../use-theme";
 import { FieldCanvas, type FieldCanvasHandle } from "./FieldCanvas";

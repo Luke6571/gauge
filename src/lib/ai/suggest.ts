@@ -37,7 +37,7 @@ export async function suggestLinks(sb: SupabaseClient, ownerId: string, sourceId
   const typeId = await mentionsTypeId(sb);
   const page = await pageContent(sb, sourceId);
   const known = await nodesById(sb, [sourceId, ...ideas.map((i) => i.targetId)]);
-  if (!known.has(sourceId)) throw new Error("Unknown page");
+  if (!known.has(sourceId)) throw new Error("Unknown particle");
   const { data: rows, error } = await sb.from("links").select("target_id").eq("source_id", sourceId).eq("type_id", typeId);
   if (error) throw error;
   const taken = new Set(((rows ?? []) as { target_id: string }[]).map((r) => r.target_id));
@@ -172,14 +172,14 @@ export async function acceptLinkOnServer(sb: SupabaseClient, linkId: string): Pr
   if (link.status !== "suggested") throw new Error(`That suggestion was already ${link.status}`);
   const page = await pageContent(sb, link.source_id);
   const target = (await nodesById(sb, [link.target_id])).get(link.target_id);
-  if (!page || !target) throw new Error("That page no longer exists");
+  if (!page || !target) throw new Error("That particle no longer exists");
   const ev = link.evidence ?? {};
   const next = wrapPhrase(page.content as never, ev.blockId || null, ev.phrase ?? "", {
     targetId: link.target_id,
     targetBlockId: ev.targetBlockId ?? "",
     label: target.title,
   });
-  if (!next) throw new Error("The phrase is no longer in the page; reject this suggestion instead");
+  if (!next) throw new Error("The phrase is no longer in the particle's text; reject this suggestion instead");
   await saveNote(sb, page.id, next, toPlainText(next as never));
 }
 

@@ -1,13 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { syncMentionLinks } from "./links";
+import { deleteNote } from "./notes";
+import { byOrder } from "./order";
+
+export { byOrder };
 
 type Row = { id: string; title: string; level: string; parent_id: string | null; sort_order: number | null };
 
-/** Chosen order first (unordered last), then by name: the order of particles everywhere they are listed. */
-export const byOrder = (a: { title: string; sort_order?: number | null }, b: { title: string; sort_order?: number | null }) => {
-  const ao = a.sort_order ?? null, bo = b.sort_order ?? null;
-  if (ao !== bo) return ao === null ? 1 : bo === null ? -1 : ao - bo;
-  return a.title.localeCompare(b.title);
-};
 
 async function childrenOf(sb: SupabaseClient, ids: string[]): Promise<Row[]> {
   if (!ids.length) return [];
@@ -102,4 +101,14 @@ export async function universe(sb: SupabaseClient): Promise<FieldCard[]> {
     else card.counts.quarks++;
   }
   return [...cards.values()];
+}
+
+/** Delete a field's old note, with the links its text made and the AI's pending ideas from it (hand-made links stay). */
+export async function deleteLegacyFieldNote(sb: SupabaseClient, fieldId: string): Promise<void> {
+  const legacy = await legacyFieldNote(sb, fieldId);
+  if (!legacy) return;
+  await deleteNote(sb, legacy.noteId);
+  await syncMentionLinks(sb, fieldId, []);
+  const { error } = await sb.from("links").delete().eq("source_id", fieldId).eq("status", "suggested");
+  if (error) throw error;
 }

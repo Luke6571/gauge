@@ -159,6 +159,11 @@ export async function removeSamples(sb: SupabaseClient): Promise<{ removed: numb
   if (error) throw error;
   const rows = (data ?? []) as { id: string; level: string }[];
   if (!rows.length) return { removed: 0 };
+  // Your own particles inside a sample would block the delete halfway: say so before touching anything.
+  const { data: inside, error: iErr } = await sb.from("nodes").select("title, is_sample").in("parent_id", rows.map((r) => r.id));
+  if (iErr) throw iErr;
+  const mine = ((inside ?? []) as { title: string; is_sample: boolean | null }[]).filter((r) => !r.is_sample).map((r) => r.title);
+  if (mine.length) throw new Error(`Move your own particles out of the samples first: ${mine.join(", ")}`);
   const { data: notes, error: nErr } = await sb.from("notes").select("id").in("node_id", rows.map((r) => r.id));
   if (nErr) throw nErr;
   for (const note of (notes ?? []) as { id: string }[]) await deleteNote(sb, note.id);

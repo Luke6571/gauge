@@ -51,7 +51,7 @@ export async function listPagesTool(sb: SupabaseClient, args: { needs_review_onl
 export async function getPageTool(sb: SupabaseClient, args: { page_id: string }): Promise<string> {
   const nodes = await allNodes(sb);
   const node = nodes.get(args.page_id);
-  if (!node) throw new Error(`No page with id ${args.page_id}`);
+  if (!node) throw new Error(`No particle with id ${args.page_id}`);
   const { data: note } = await sb.from("notes").select("id, content").eq("node_id", node.id).maybeSingle();
   const content = ((note as { content?: Block[] } | null)?.content ?? []) as Block[];
   const { data: files } = note

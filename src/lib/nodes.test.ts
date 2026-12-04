@@ -47,7 +47,7 @@ describe("createNode", () => {
   });
   it("refuses children under a detail", async () => {
     const s = sb({ nodes: [{ id: "d", level: "detail", title: "WKB", parent_id: "c" }] });
-    await expect(createNode(s, { title: "x", parentId: "d" })).rejects.toThrow("Details cannot have children");
+    await expect(createNode(s, { title: "x", parentId: "d" })).rejects.toThrow("Neutrinos cannot hold other particles");
   });
   it("trims and rejects blank titles", async () => {
     await expect(createNode(sb(), { title: "   " })).rejects.toThrow(/title/i);

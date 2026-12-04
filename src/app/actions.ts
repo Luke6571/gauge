@@ -95,9 +95,7 @@ export async function rejectPageAction(id: string) {
 /** Delete the note a field kept from before fields became folders (its files go too, as with any note). */
 export async function deleteLegacyFieldNoteAction(fieldId: string) {
   return run(async () => {
-    const { supabase } = await requireOwner();
-    const legacy = await fields.legacyFieldNote(supabase, fieldId);
-    if (legacy) await notes.deleteNote(supabase, legacy.noteId);
+    await fields.deleteLegacyFieldNote((await requireOwner()).supabase, fieldId);
   }, `/node/${fieldId}`);
 }
 

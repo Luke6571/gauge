@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/storage", () => ({ deleteObject: async () => {} }));
 import { fakeSupabase } from "../../test/fakes/supabase";
-import { fieldContents, legacyFieldNote, universe } from "./fields";
+import { deleteLegacyFieldNote, fieldContents, legacyFieldNote, universe } from "./fields";
 
 const node = (id: string, title: string, level: string, parent_id: string | null, sort_order: number | null = null) => ({ id, title, level, parent_id, sort_order });
 
@@ -74,5 +76,29 @@ describe("universe", () => {
       { id: "F", title: "Quantum", description: null, colour: "#4FC3E0", hidden: false, counts: { hadrons: 1, quarks: 1, leptons: 1, neutrinos: 1 } },
       { id: "G", title: "Zoology", description: "Animals", colour: null, hidden: true, counts: { hadrons: 0, quarks: 0, leptons: 1, neutrinos: 0 } },
     ]);
+  });
+});
+
+describe("deleteLegacyFieldNote", () => {
+  it("takes the note's text links and pending suggestions with it, and nothing else", async () => {
+    const s = fakeSupabase(
+      {
+        nodes: [node("F", "Quantum", "field", null), node("G", "Other", "field", null)],
+        notes: [{ id: "n", node_id: "F", content: [{ type: "paragraph", content: [{ type: "text", text: "x" }] }] }],
+        files: [],
+        link_types: [{ id: "M", name: "mentions" }, { id: "R", name: "related" }],
+        links: [
+          { id: "text", source_id: "F", target_id: "G", type_id: "M", status: "approved" },
+          { id: "idea", source_id: "F", target_id: "G", type_id: "R", status: "suggested" },
+          { id: "hand", source_id: "F", target_id: "G", type_id: "R", status: "approved" },
+          { id: "in", source_id: "G", target_id: "F", type_id: "M", status: "approved" },
+        ],
+      },
+      [],
+      { note_referencing_file: () => null },
+    );
+    await deleteLegacyFieldNote(s as never, "F");
+    expect(s.db().notes).toHaveLength(0);
+    expect(s.db().links.map((l) => l.id).sort()).toEqual(["hand", "in"]);
   });
 });

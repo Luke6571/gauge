@@ -52,7 +52,7 @@ describe("get_page", () => {
     expect(out.files).toEqual([{ file_id: "F", name: "lecture.pdf", mime: "application/pdf" }]);
   });
   it("says so for an unknown page", async () => {
-    await expect(getPageTool(world() as never, { page_id: "nope" })).rejects.toThrow(/No page/);
+    await expect(getPageTool(world() as never, { page_id: "nope" })).rejects.toThrow(/No particle/);
   });
 });
 

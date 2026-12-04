@@ -25,7 +25,7 @@ export async function createNode(
   if (input.parentId) {
     const parent = await getNode(sb, input.parentId);
     const next = childLevel(parent.level);
-    if (!next) throw new Error("Details cannot have children");
+    if (!next) throw new Error("Neutrinos cannot hold other particles");
     level = input.level ?? next;
     if (!allowedChildLevels(parent.level).includes(level)) throw new Error(`A ${level} cannot sit under a ${parent.level}`);
   }

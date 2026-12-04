@@ -66,4 +66,13 @@ describe("loading and removing samples", () => {
     expect((await removeSamples(s as never)).removed).toBe(SAMPLE.nodes.length);
     expect(s.db().nodes.map((n) => n.id)).toEqual(["mine"]);
   });
+  it("refuses, touching nothing, while your own particles sit inside the samples", async () => {
+    const s = fakeSupabase({ nodes: [], notes: [], links: [], files: [], link_types: types });
+    await loadSamples(s as never);
+    const spin = s.db().nodes.find((n) => n.title === "Spin")!;
+    s.db().nodes.push({ id: "mine", title: "My quark", level: "concept", parent_id: spin.id, is_sample: false });
+    const before = { nodes: s.db().nodes.length, notes: s.db().notes.length };
+    await expect(removeSamples(s as never)).rejects.toThrow("Move your own particles out of the samples first: My quark");
+    expect({ nodes: s.db().nodes.length, notes: s.db().notes.length }).toEqual(before);
+  });
 });
