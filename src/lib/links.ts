@@ -1,0 +1,83 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+export type ExtractedLink = { targetId: string; targetBlockId: string; text: string; blockId: string };
+
+type Inline = { type?: string; text?: string; props?: Record<string, unknown>; content?: unknown };
+type BlockLike = { id?: string; content?: unknown; children?: BlockLike[] };
+
+function textOf(items: unknown): string {
+  return Array.isArray(items) ? items.map((i: Inline) => (i.type === "text" ? i.text ?? "" : textOf(i.content))).join("") : "";
+}
+
+/** All inline-content arrays of a block: plain content, or every cell of a table. */
+function inlineGroups(content: unknown): Inline[][] {
+  if (Array.isArray(content)) return [content as Inline[]];
+  const rows = (content as { rows?: { cells: unknown[] }[] } | undefined)?.rows;
+  if (!rows) return [];
+  return rows.flatMap((r) =>
+    r.cells.map((c) => (Array.isArray(c) ? (c as Inline[]) : (((c as { content?: Inline[] }).content ?? []) as Inline[]))),
+  );
+}
+
+/** In-text page links in document order; first occurrence per target wins. */
+export function extractLinks(content: unknown[]): ExtractedLink[] {
+  const out: ExtractedLink[] = [];
+  const seen = new Set<string>();
+  const walk = (blocks: BlockLike[]) => {
+    for (const b of blocks) {
+      for (const group of inlineGroups(b.content)) {
+        for (const item of group) {
+          if (item.type !== "nodeLink") continue;
+          const targetId = String(item.props?.targetId ?? "");
+          if (!targetId || seen.has(targetId)) continue;
+          seen.add(targetId);
+          out.push({
+            targetId,
+            targetBlockId: String(item.props?.targetBlockId ?? ""),
+            text: textOf(item.content) || String(item.props?.label ?? ""),
+            blockId: String(b.id ?? ""),
+          });
+        }
+      }
+      if (b.children?.length) walk(b.children);
+    }
+  };
+  walk(content as BlockLike[]);
+  return out;
+}
+
+/**
+ * Make this page's approved `mentions` links match its text.
+ * AI suggestions stay untouched unless the user links the same target by hand (then they're approved).
+ */
+export async function syncMentionLinks(sb: SupabaseClient, sourceId: string, links: ExtractedLink[]): Promise<void> {
+  const { data: type, error: typeErr } = await sb.from("link_types").select("id").eq("name", "mentions").maybeSingle();
+  if (typeErr) throw typeErr;
+  if (!type) throw new Error("Link type 'mentions' is missing; run migrations");
+  const typeId = (type as { id: string }).id;
+
+  const { data: existingRows, error } = await sb
+    .from("links")
+    .select("id, target_id, status")
+    .eq("source_id", sourceId)
+    .eq("type_id", typeId);
+  if (error) throw error;
+  const existing = (existingRows ?? []) as { id: string; target_id: string; status: string }[];
+
+  const wanted = new Map(links.filter((l) => l.targetId !== sourceId).map((l) => [l.targetId, l]));
+
+  const stale = existing.filter((r) => r.status === "approved" && !wanted.has(r.target_id)).map((r) => r.id);
+  if (stale.length) {
+    const { error: delErr } = await sb.from("links").delete().in("id", stale);
+    if (delErr) throw delErr;
+  }
+
+  for (const [targetId, l] of wanted) {
+    const evidence = { text: l.text, blockId: l.blockId, targetBlockId: l.targetBlockId };
+    const row = existing.find((r) => r.target_id === targetId);
+    const { error: writeErr } = row
+      ? await sb.from("links").update({ status: "approved", evidence }).eq("id", row.id)
+      : await sb.from("links").insert({ source_id: sourceId, target_id: targetId, type_id: typeId, status: "approved", evidence });
+    if (writeErr) throw writeErr;
+  }
+}

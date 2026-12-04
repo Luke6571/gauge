@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import { fakeSupabase } from "../../test/fakes/supabase";
+import { extractLinks, syncMentionLinks } from "./links";
+
+const link = (targetId: string, text: string, targetBlockId = "") => ({
+  type: "nodeLink",
+  props: { targetId, targetBlockId, label: text },
+  content: [{ type: "text", text, styles: {} }],
+});
+
+const doc = [
+  { id: "b1", type: "paragraph", content: [{ type: "text", text: "via " }, link("T1", "quantum tunneling", "h9")], children: [] },
+  {
+    id: "b2",
+    type: "bulletListItem",
+    content: [{ type: "text", text: "see " }, { type: "link", href: "https://x", content: [{ type: "text", text: "web" }] }],
+    children: [{ id: "b3", type: "paragraph", content: [link("T2", "partition function")], children: [] }],
+  },
+  {
+    id: "b4",
+    type: "table",
+    content: { type: "tableContent", rows: [{ cells: [[link("T3", "Boltzmann")], { type: "tableCell", content: [link("T1", "again")] }] }] },
+    children: [],
+  },
+];
+
+describe("extractLinks", () => {
+  it("finds links in paragraphs, nested children and table cells", () => {
+    expect(extractLinks(doc)).toEqual([
+      { targetId: "T1", targetBlockId: "h9", text: "quantum tunneling", blockId: "b1" },
+      { targetId: "T2", targetBlockId: "", text: "partition function", blockId: "b3" },
+      { targetId: "T3", targetBlockId: "", text: "Boltzmann", blockId: "b4" },
+    ]);
+  });
+  it("keeps only the first occurrence per target", () => {
+    expect(extractLinks(doc).filter((l) => l.targetId === "T1")).toHaveLength(1);
+  });
+  it("ignores ordinary web links and plain text", () => {
+    expect(extractLinks([doc[1]]).map((l) => l.targetId)).toEqual(["T2"]);
+  });
+});
+
+function db(links: Record<string, unknown>[]) {
+  return fakeSupabase({ link_types: [{ id: "M", name: "mentions" }], links });
+}
+const L = (targetId: string, status: string) => ({ id: `l-${targetId}`, source_id: "S", target_id: targetId, type_id: "M", status });
+const ex = (targetId: string) => ({ targetId, targetBlockId: "", text: targetId.toLowerCase(), blockId: "b" });
+
+describe("syncMentionLinks", () => {
+  it("inserts new, deletes removed approved, and leaves suggested alone", async () => {
+    const s = db([L("T1", "approved"), L("T2", "approved"), L("T3", "suggested")]);
+    await syncMentionLinks(s as never, "S", [ex("T1"), ex("T4")]);
+    const rows = s.db().links.map((r) => `${r.target_id}:${r.status}`).sort();
+    expect(rows).toEqual(["T1:approved", "T3:suggested", "T4:approved"]);
+  });
+  it("promotes a suggested or rejected row when the user links that target by hand", async () => {
+    const s = db([L("T3", "suggested"), L("T5", "rejected")]);
+    await syncMentionLinks(s as never, "S", [ex("T3"), ex("T5")]);
+    expect(s.db().links.map((r) => r.status)).toEqual(["approved", "approved"]);
+  });
+  it("stores the phrase as evidence", async () => {
+    const s = db([]);
+    await syncMentionLinks(s as never, "S", [{ targetId: "T1", targetBlockId: "h1", text: "tunneling", blockId: "b7" }]);
+    expect(s.db().links[0]).toMatchObject({ source_id: "S", target_id: "T1", type_id: "M", status: "approved", evidence: { text: "tunneling", blockId: "b7", targetBlockId: "h1" } });
+  });
+  it("skips self-links", async () => {
+    const s = db([]);
+    await syncMentionLinks(s as never, "S", [ex("S")]);
+    expect(s.db().links).toHaveLength(0);
+  });
+});

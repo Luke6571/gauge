@@ -44,3 +44,16 @@ export async function saveNoteAction(id: string, content: unknown[], plainText: 
 export async function deleteNoteAction(id: string, nodeId: string) {
   return run(async () => notes.deleteNote((await requireOwner()).supabase, id), `/node/${nodeId}`);
 }
+
+export async function searchLinkTargetsAction(query: string, excludeId?: string) {
+  return run(async () => notes.searchLinkTargets((await requireOwner()).supabase, query, excludeId));
+}
+
+export async function listAllNodesAction() {
+  return run(async () => {
+    const { supabase } = await requireOwner();
+    const { data, error } = await supabase.from("nodes").select("id, title, level, parent_id").order("title");
+    if (error) throw error;
+    return (data ?? []) as import("@/lib/types").GraphNode[];
+  });
+}

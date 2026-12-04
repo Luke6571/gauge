@@ -6,11 +6,11 @@ vi.mock("@/lib/storage", () => ({
   deleteObject: async (bucket: string, key: string) => void h.order.push(`object:${bucket}:${key}`),
 }));
 
-import { createNote, deleteNote, getNotes, saveNote } from "./notes";
+import { createNote, deleteNote, getNotes, getPage, listBacklinks, saveNote, searchLinkTargets } from "./notes";
 
 describe("notes", () => {
   it("creates, saves and lists notes for a node", async () => {
-    const s = fakeSupabase();
+    const s = fakeSupabase({ link_types: [{ id: "M", name: "mentions" }] });
     const note = await createNote(s as never, "c");
     await saveNote(s as never, note.id, [{ type: "paragraph" }] as never, "hello");
     const notes = await getNotes(s as never, "c");
@@ -44,6 +44,7 @@ describe("notes", () => {
     const old = new Date(Date.now() - 10 * 60_000).toISOString();
     const s = fakeSupabase(
       {
+        link_types: [{ id: "M", name: "mentions" }],
         notes: [{ id: "n1", node_id: "c" }],
         files: [
           { id: A, note_id: "n1", bucket: "r2", key: "o/a.png", created_at: old }, // still in the note → keep
@@ -57,5 +58,49 @@ describe("notes", () => {
     await saveNote(s as never, "n1", content, "");
     expect(h.order.filter((x) => x.startsWith("object:"))).toEqual(["object:supabase:o/b.png"]);
     expect(s.db().files.map((f) => f.id).sort()).toEqual([A, C].sort());
+  });
+});
+
+describe("pages", () => {
+  it("getPage creates the page when missing and returns the same one afterwards", async () => {
+    const s = fakeSupabase({ notes: [] });
+    const a = await getPage(s as never, "c");
+    const b = await getPage(s as never, "c");
+    expect(a.id).toBe(b.id);
+    expect(s.db().notes).toHaveLength(1);
+  });
+
+  it("saveNote syncs the page's in-text links", async () => {
+    const s = fakeSupabase({ notes: [{ id: "n1", node_id: "S" }], files: [], link_types: [{ id: "M", name: "mentions" }], links: [] });
+    const content = [{ id: "b1", type: "paragraph", content: [{ type: "nodeLink", props: { targetId: "T", targetBlockId: "" }, content: [{ type: "text", text: "tunneling" }] }] }];
+    await saveNote(s as never, "n1", content, "tunneling");
+    expect(s.db().links).toEqual([expect.objectContaining({ source_id: "S", target_id: "T", status: "approved" })]);
+  });
+
+  it("listBacklinks returns approved links into a page with their source titles", async () => {
+    const s = fakeSupabase({
+      nodes: [{ id: "S", title: "Stellar nuclear fusion" }, { id: "X", title: "Other" }],
+      links: [
+        { id: "1", source_id: "S", target_id: "T", status: "approved", evidence: { text: "quantum tunneling" } },
+        { id: "2", source_id: "X", target_id: "T", status: "suggested", evidence: { text: "x" } },
+      ],
+    });
+    expect(await listBacklinks(s as never, "T")).toEqual([{ id: "S", title: "Stellar nuclear fusion", text: "quantum tunneling" }]);
+  });
+
+  it("searchLinkTargets returns matching pages and headings, excluding the current page", async () => {
+    const s = fakeSupabase({
+      nodes: [
+        { id: "T", title: "Quantum Tunneling", level: "concept" },
+        { id: "S", title: "Stellar tunneling notes", level: "concept" },
+        { id: "H", title: "Hydrogen atom", level: "concept" },
+      ],
+      notes: [
+        { id: "nT", node_id: "T", content: [{ id: "h1", type: "heading", content: [{ type: "text", text: "Tunneling in stellar cores" }] }] },
+        { id: "nH", node_id: "H", content: [{ id: "h2", type: "heading", content: [{ type: "text", text: "Spectrum" }] }] },
+      ],
+    });
+    const r = await searchLinkTargets(s as never, "tunnel", "S");
+    expect(r.map((t) => `${t.nodeTitle}|${t.heading}`)).toEqual(["Quantum Tunneling|", "Quantum Tunneling|Tunneling in stellar cores"]);
   });
 });
