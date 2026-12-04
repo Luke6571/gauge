@@ -60,3 +60,19 @@ test("the map zooms from fields to concepts, merges links, filters, searches and
     await cleanup(page, stamp);
   }
 });
+
+test("without WebGL 2 the map explains how to fix it instead of crashing", async ({ page }) => {
+  await signIn(page);
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    // @ts-expect-error simulate a browser with graphics acceleration switched off
+    HTMLCanvasElement.prototype.getContext = function (type: string, ...rest: unknown[]) {
+      return type === "webgl2" ? null : original.call(this, type as "2d", ...(rest as []));
+    };
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/map");
+  await expect(page.getByRole("alert").filter({ hasText: "graphics acceleration" })).toBeVisible();
+  expect(errors).toEqual([]);
+});

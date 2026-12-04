@@ -34,6 +34,8 @@ export function MapView({ nodes, links, types }: Props) {
   const [hovered, setHovered] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  // Sigma 4 draws with WebGL 2; checked once (this component only runs in the browser).
+  const [noWebgl] = useState(() => !document.createElement("canvas").getContext("webgl2"));
 
   const view = useMemo(
     () => collapseGraph(nodes, links, { depth, expanded, fields: shownFields, types: shownTypes }),
@@ -57,7 +59,7 @@ export function MapView({ nodes, links, types }: Props) {
   // Build the graph and Sigma once: every node is always in it (hidden ones are only hidden),
   // so the zoom scale never jumps as levels appear.
   useEffect(() => {
-    if (!container.current || !nodes.length) return;
+    if (!container.current || !nodes.length || noWebgl) return;
     const positions = layoutGraph(nodes);
     const fieldIds = fieldOf(nodes);
     const fieldIndex = new Map(nodes.filter((n) => n.level === "field").map((f, i) => [f.id, i]));
@@ -132,7 +134,7 @@ export function MapView({ nodes, links, types }: Props) {
       sigmaRef.current = null;
       graphRef.current = null;
     };
-  }, [nodes, links, router]);
+  }, [nodes, links, router, noWebgl]);
 
   // Re-draw what's visible: swap the edges, hide nodes, fade non-neighbours on hover.
   useEffect(() => {
@@ -168,6 +170,19 @@ export function MapView({ nodes, links, types }: Props) {
   const sel = nodes.find((n) => n.id === selected);
   const selChildren = sel ? nodes.filter((n) => n.parent_id === sel.id) : [];
 
+  if (noWebgl) {
+    return (
+      <div role="alert" className="mx-auto max-w-xl space-y-3 p-12 text-neutral-600">
+        <p className="font-semibold text-neutral-900">The map can’t draw in this browser right now.</p>
+        <p>
+          It needs WebGL 2 (graphics acceleration). Your browser supports it, but it seems to be switched off. Turn on
+          “Use graphics acceleration when available” in the browser’s settings (in Dia or Chrome: Settings → System), then
+          restart the browser.
+        </p>
+        <p>Your pages are unaffected; open them from the sidebar on the home page.</p>
+      </div>
+    );
+  }
   if (!nodes.length) {
     return <p className="p-12 text-neutral-500">Your map is empty. Add a field (a broad subject like “Physics”) to start your map.</p>;
   }
