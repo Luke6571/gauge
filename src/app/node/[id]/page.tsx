@@ -5,6 +5,7 @@ import { AppShell } from "@/components/AppShell";
 import { Backlinks } from "@/components/Backlinks";
 import { NoteEditor } from "@/components/client-only";
 import { DeleteNodeButton, NodeTitle } from "@/components/NodeControls";
+import { listPending } from "@/lib/ai/suggest";
 import { requireOwner } from "@/lib/auth";
 import { existingTargetIds } from "@/lib/links";
 import { getNodeWithAncestors } from "@/lib/nodes";
@@ -17,6 +18,10 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   if (!found) notFound();
   const { node, ancestors } = found;
   const [page, backlinks] = await Promise.all([getPage(supabase, id), listBacklinks(supabase, id)]);
+  const pending = await listPending(supabase, id);
+  const suggestions = pending.links
+    .filter((l) => l.stillThere)
+    .map(({ id, phrase, blockId, targetId, targetBlockId, targetTitle, rationale }) => ({ id, phrase, blockId, targetId, targetBlockId, targetTitle, rationale }));
   const existingIds = await existingTargetIds(supabase, page.content);
 
   return (
@@ -36,7 +41,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
       <NodeTitle id={node.id} title={node.title} />
       <Backlinks links={backlinks} />
       <div className="-mx-12 pt-4">
-        <NoteEditor key={page.id} noteId={page.id} nodeId={node.id} initialContent={page.content} existingIds={existingIds} />
+        <NoteEditor key={page.id} noteId={page.id} nodeId={node.id} initialContent={page.content} existingIds={existingIds} suggestions={suggestions} updatedAt={page.updated_at} />
       </div>
     </main>
   );

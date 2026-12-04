@@ -36,3 +36,11 @@ body {
   transition: background-color 0.6s;
   background-color: rgb(250 204 21 / 0.35);
 }
+
+/* An AI-suggested link waiting for a yes or no: dotted underline, solid once accepted. */
+.gauge-suggestion {
+  text-decoration: underline dotted #7c3aed 2px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  background: rgb(124 58 237 / 0.06);
+}
