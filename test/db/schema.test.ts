@@ -21,9 +21,18 @@ describe("node hierarchy", () => {
     const f = await node("Physics", "field");
     await expect(node("Chemistry", "field", f)).rejects.toThrow(/field/i);
   });
-  it("rejects a concept directly under a field", async () => {
+  it("accepts a concept directly under a field (a lepton)", async () => {
     const f = await node("Physics", "field");
-    await expect(node("Tunneling", "concept", f)).rejects.toThrow(/level/i);
+    await expect(node("Planck constant", "concept", f)).resolves.toBeTruthy();
+  });
+  it("still rejects a detail directly under a field", async () => {
+    const f = await node("Physics", "field");
+    await expect(node("WKB", "detail", f)).rejects.toThrow(/level/i);
+  });
+  it("still rejects a topic under a topic", async () => {
+    const f = await node("Physics", "field");
+    const t = await node("Quantum Mechanics", "topic", f);
+    await expect(node("Spin", "topic", t)).rejects.toThrow(/level/i);
   });
   it("accepts a topic under a field", async () => {
     const f = await node("Physics", "field");
