@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireOwner } from "@/lib/auth";
 import * as nodes from "@/lib/nodes";
+import type { NodeLevel } from "@/lib/types";
 import * as notes from "@/lib/notes";
 import * as ai from "@/lib/ai/suggest";
 
@@ -19,10 +20,10 @@ async function run<T>(fn: () => Promise<T>, path?: string): Promise<Result<T>> {
   }
 }
 
-export async function createNodeAction(title: string, parentId: string | null) {
+export async function createNodeAction(title: string, parentId: string | null, level?: NodeLevel) {
   return run(async () => {
     const { supabase } = await requireOwner();
-    return nodes.createNode(supabase, { title, parentId });
+    return nodes.createNode(supabase, { title, parentId, level });
   }, parentId ? `/node/${parentId}` : "/");
 }
 

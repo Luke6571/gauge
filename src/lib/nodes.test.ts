@@ -6,6 +6,7 @@ vi.mock("@/lib/storage", () => ({
   deleteObject: async (bucket: string, key: string) => void h.deleted.push(`${bucket}:${key}`),
 }));
 
+import { allowedChildLevels } from "./levels";
 import { childLevel, createNode, deleteNode, getNodeWithAncestors, listChildren } from "./nodes";
 
 const sb = (t?: Parameters<typeof fakeSupabase>[0]) => fakeSupabase(t) as never;
@@ -15,7 +16,28 @@ describe("childLevel", () => {
   it("has nothing below detail", () => expect(childLevel("detail")).toBeNull());
 });
 
+describe("allowedChildLevels", () => {
+  it("lets a field hold topics and concepts (leptons)", () => expect(allowedChildLevels("field")).toEqual(["topic", "concept"]));
+  it("keeps one level down elsewhere", () => {
+    expect(allowedChildLevels("topic")).toEqual(["concept"]);
+    expect(allowedChildLevels("concept")).toEqual(["detail"]);
+    expect(allowedChildLevels("detail")).toEqual([]);
+  });
+});
+
 describe("createNode", () => {
+  it("creates a concept straight under a field when asked (a lepton)", async () => {
+    const s = sb({ nodes: [{ id: "f", level: "field", title: "Physics", parent_id: null }] });
+    expect((await createNode(s, { title: "Planck constant", parentId: "f", level: "concept" })).level).toBe("concept");
+  });
+  it("refuses a level that cannot sit under the parent", async () => {
+    const s = sb({ nodes: [{ id: "t", level: "topic", title: "QM", parent_id: "f" }] });
+    await expect(createNode(s, { title: "x", parentId: "t", level: "topic" })).rejects.toThrow(/cannot sit under/);
+  });
+  it("defaults to one level down", async () => {
+    const s = sb({ nodes: [{ id: "f", level: "field", title: "Physics", parent_id: null }] });
+    expect((await createNode(s, { title: "QM", parentId: "f" })).level).toBe("topic");
+  });
   it("creates a field when there is no parent", async () => {
     expect((await createNode(sb(), { title: "Physics" })).level).toBe("field");
   });

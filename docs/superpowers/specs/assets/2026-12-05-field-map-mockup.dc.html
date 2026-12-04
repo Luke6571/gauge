@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gauge map — the field</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400..700;1,400..700&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+.rip{transform-box:fill-box;transform-origin:center;animation:rip 3.6s cubic-bezier(.15,.6,.3,1) infinite}
+@keyframes rip{from{transform:scale(.35);opacity:1}to{transform:scale(7);opacity:0}}
+.breathe{transform-box:fill-box;transform-origin:center;animation:breathe 8s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.06);opacity:.75}}
+.node{cursor:pointer}
+.btn{transition:background .15s,transform .1s}.btn:hover{filter:brightness(1.15)}.btn:active{transform:translateY(1px)}
+@media (prefers-reduced-motion:reduce){.rip,.breathe{animation:none}}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <header style="height:56px;box-sizing:border-box;display:flex;align-items:center;gap:28px;padding:0 24px;border-bottom:1px solid {{t.border}};background:{{t.bg}};position:relative;z-index:2">
+    <a href="#" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:{{t.ink}}">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M2 4 L13 13 L2 22" style="fill:none;stroke:{{t.ink}};stroke-width:1.5"></path><path d="{{logoWave}}" style="fill:none;stroke:{{accent}};stroke-width:1.5"></path><circle cx="13" cy="13" r="2.4" style="fill:{{t.ink}}"></circle></svg>
+      <span style="font-family:'STIX Two Text',serif;font-size:22px;font-weight:600;letter-spacing:.01em">Gauge</span>
+    </a>
+    <nav aria-label="Main" style="display:flex;gap:6px;font-size:14px">
+      <a href="#" style="padding:8px 12px;border-radius:6px;text-decoration:none;color:{{t.ink}};background:{{t.chip}};font-weight:500">Map</a>
+      <a href="#" style="padding:8px 12px;border-radius:6px;text-decoration:none;color:{{t.muted}};display:flex;align-items:center;gap:8px">Review <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;padding:1px 7px;border-radius:10px;border:1px dashed {{accent}};color:{{t.ink}}">3</span></a>
+      <a href="#" style="padding:8px 12px;border-radius:6px;text-decoration:none;color:{{t.muted}}">Storage</a>
+    </nav>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:10px">
+      <label style="display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:8px;border:1px solid {{t.border}};background:{{t.chip}};color:{{t.muted}};font-size:13px;width:260px;box-sizing:border-box">
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="6" cy="6" r="4.5" style="fill:none;stroke:{{t.muted}};stroke-width:1.4"></circle><path d="M9.5 9.5 L13 13" style="stroke:{{t.muted}};stroke-width:1.4"></path></svg>
+        <span style="position:absolute;width:1px;height:1px;overflow:hidden">Find a page</span>
+        <input placeholder="Find a page" style="border:0;background:transparent;outline:none;color:{{t.ink}};font:inherit;flex:1;min-width:0">
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:11px">⌘K</span>
+      </label>
+      <button class="btn" onClick="{{toggleTheme}}" aria-label="{{themeLabel}}" style="width:40px;height:36px;border-radius:8px;border:1px solid {{t.border}};background:{{t.chip}};color:{{t.ink}};cursor:pointer;display:grid;place-items:center">
+        <sc-if value="{{isDark}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.2" style="fill:none;stroke:currentColor;stroke-width:1.4"></circle><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3 3l1.4 1.4M11.6 11.6L13 13M3 13l1.4-1.4M11.6 4.4L13 3" style="stroke:currentColor;stroke-width:1.4"></path></svg></sc-if>
+        <sc-if value="{{isLight}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9.5A5.5 5.5 0 1 1 6.5 3a4.5 4.5 0 0 0 6.5 6.5z" style="fill:none;stroke:currentColor;stroke-width:1.4"></path></svg></sc-if>
+      </button>
+    </div>
+  </header>
+
+  <div style="position:relative;height:844px;overflow:hidden;background:{{t.bg}}" onMouseLeave="{{clearFocus}}">
+    <svg viewBox="0 0 1440 844" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%;display:block" role="img" aria-label="Map of pages as fields, hadrons, quarks, leptons and neutrinos">
+      <defs>
+        <sc-for list="{{fieldDefs}}" as="g" hint-placeholder-count="4">
+          <radialGradient id="{{g.gid}}"><stop offset="0" style="stop-color:{{g.col}};stop-opacity:.55"></stop><stop offset=".35" style="stop-color:{{g.col}};stop-opacity:.16"></stop><stop offset="1" style="stop-color:{{g.col}};stop-opacity:0"></stop></radialGradient>
+        </sc-for>
+        <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"></feGaussianBlur></filter>
+      </defs>
+      <g><sc-for list="{{lattice}}" as="row" hint-placeholder-count="40"><path d="{{row.d}}" style="fill:none;stroke:{{t.lattice}};stroke-width:{{row.w}};opacity:{{row.op}}"></path></sc-for></g>
+
+      <sc-for list="{{fieldRegions}}" as="f" hint-placeholder-count="4">
+        <g style="pointer-events:none"><circle class="breathe" cx="{{f.x}}" cy="{{f.y}}" r="{{f.halo}}" style="fill:url(#{{f.gid}});opacity:.55"></circle>
+        <text x="{{f.lx}}" y="{{f.ly}}" style="fill:{{f.col}};font:600 26px 'STIX Two Text',serif;text-anchor:middle;opacity:.85">{{f.label}}</text></g>
+      </sc-for>
+      <sc-for list="{{fieldCores}}" as="n" hint-placeholder-count="4">
+        <circle class="breathe" cx="{{n.x}}" cy="{{n.y}}" r="{{n.halo}}" style="fill:url(#{{n.gid}});opacity:{{n.op}}"></circle>
+      </sc-for>
+
+      <sc-for list="{{gaps}}" as="v" hint-placeholder-count="1">
+        <g style="opacity:.8;pointer-events:none"><circle cx="{{v.x}}" cy="{{v.y}}" r="38" style="fill:none;stroke:{{t.muted}};stroke-width:1;stroke-dasharray:3 4"></circle><text x="{{v.x}}" y="{{v.ty}}" style="fill:{{t.muted}};font:italic 13px 'STIX Two Text',serif;text-anchor:middle">{{v.label}}</text></g>
+      </sc-for>
+
+      <sc-for list="{{hadronsV}}" as="h" hint-placeholder-count="9">
+        <g class="node" onMouseEnter="{{h.enter}}" style="opacity:{{h.op}}">
+          <circle cx="{{h.x}}" cy="{{h.y}}" r="{{h.R}}" style="fill:{{h.col}};fill-opacity:{{h.fillOp}}"></circle>
+          <circle cx="{{h.x}}" cy="{{h.y}}" r="{{h.R}}" style="fill:none;stroke:{{h.col}};stroke-width:9;opacity:{{h.blurOp}};filter:url(#soft)"></circle>
+          <circle cx="{{h.x}}" cy="{{h.y}}" r="{{h.R}}" style="fill:none;stroke:{{h.col}};stroke-width:{{h.ringW}};stroke-dasharray:{{h.dash}};opacity:{{h.ringOp}}"></circle>
+        </g>
+      </sc-for>
+
+      <sc-for list="{{edges}}" as="e" hint-placeholder-count="12">
+        <path d="{{e.d}}" style="fill:none;stroke:{{e.col}};stroke-width:{{e.w}};stroke-dasharray:{{e.dash}};opacity:{{e.op}};stroke-linejoin:round;pointer-events:none"></path>
+      </sc-for>
+      <sc-for list="{{weights}}" as="w" hint-placeholder-count="0">
+        <g style="pointer-events:none;opacity:{{w.op}}"><rect x="{{w.rx}}" y="{{w.ry}}" width="26" height="16" rx="8" style="fill:{{t.bg}};stroke:{{t.border}}"></rect><text x="{{w.x}}" y="{{w.ty}}" style="fill:{{t.ink}};font:500 10px 'IBM Plex Mono',monospace;text-anchor:middle">{{w.label}}</text></g>
+      </sc-for>
+
+      <sc-if value="{{hasFocus}}" hint-placeholder-val="{{ false }}">
+        <g style="pointer-events:none"><circle class="rip" cx="{{focus.x}}" cy="{{focus.y}}" r="20" style="fill:none;stroke:{{focus.col}};stroke-width:1.3"></circle><circle class="rip" cx="{{focus.x}}" cy="{{focus.y}}" r="20" style="fill:none;stroke:{{focus.col}};stroke-width:1;animation-delay:1.2s"></circle><circle class="rip" cx="{{focus.x}}" cy="{{focus.y}}" r="20" style="fill:none;stroke:{{focus.col}};stroke-width:.8;animation-delay:2.4s"></circle></g>
+      </sc-if>
+
+      <sc-for list="{{qdots}}" as="q" hint-placeholder-count="20">
+        <circle cx="{{q.x}}" cy="{{q.y}}" r="2.6" style="fill:{{q.col}};opacity:{{q.op}};pointer-events:none"></circle>
+      </sc-for>
+      <sc-for list="{{neutrinosV}}" as="n" hint-placeholder-count="7">
+        <g class="node" onMouseEnter="{{n.enter}}" style="opacity:{{n.op}}"><circle cx="{{n.x}}" cy="{{n.y}}" r="8" style="fill:transparent"></circle><circle cx="{{n.x}}" cy="{{n.y}}" r="2.6" style="fill:{{t.bg}};stroke:{{n.col}};stroke-width:1.2"></circle>
+        <text x="{{n.tx}}" y="{{n.ty}}" style="fill:{{t.muted}};font:italic 11.5px 'STIX Two Text',serif">{{n.label}}</text></g>
+      </sc-for>
+      <sc-for list="{{leptonsV}}" as="n" hint-placeholder-count="5">
+        <g class="node" onMouseEnter="{{n.enter}}" style="opacity:{{n.op}}"><circle cx="{{n.x}}" cy="{{n.y}}" r="12" style="fill:{{n.col}};fill-opacity:.1"></circle><circle cx="{{n.x}}" cy="{{n.y}}" r="7.5" style="fill:none;stroke:{{n.col}};stroke-width:1.2"></circle><circle cx="{{n.x}}" cy="{{n.y}}" r="4" style="fill:{{n.col}}"></circle>
+        <text x="{{n.tx}}" y="{{n.ty}}" style="fill:{{t.ink}};font:500 12px 'IBM Plex Sans',sans-serif">{{n.label}} <tspan style="fill:{{n.col}};font:italic 13px 'STIX Two Text',serif">{{n.sym}}</tspan></text></g>
+      </sc-for>
+      <sc-for list="{{quarksV}}" as="n" hint-placeholder-count="20">
+        <g class="node" onMouseEnter="{{n.enter}}" style="opacity:{{n.op}}"><circle cx="{{n.x}}" cy="{{n.y}}" r="9" style="fill:transparent"></circle><circle cx="{{n.x}}" cy="{{n.y}}" r="3.8" style="fill:{{n.col}}"></circle>
+        <text x="{{n.tx}}" y="{{n.ty}}" style="fill:{{t.ink}};font:500 11px 'IBM Plex Sans',sans-serif;text-anchor:{{n.anchor}}">{{n.label}} <tspan style="fill:{{n.col}};font:italic 12px 'STIX Two Text',serif">{{n.sym}}</tspan></text></g>
+      </sc-for>
+      <sc-for list="{{hadronsV}}" as="h" hint-placeholder-count="9">
+        <g style="opacity:{{h.op}};pointer-events:none"><text x="{{h.lx}}" y="{{h.ly}}" style="fill:{{h.labelCol}};font:{{h.font}};text-anchor:{{h.anchor}}">{{h.label}}</text>
+        <text x="{{h.mx}}" y="{{h.my}}" style="fill:{{t.muted}};font:400 10px 'IBM Plex Mono',monospace;text-anchor:middle;letter-spacing:.05em;opacity:{{h.metaOp}}">{{h.meta}}</text></g>
+      </sc-for>
+      <sc-for list="{{fieldCores}}" as="n" hint-placeholder-count="4">
+        <g class="node" onMouseEnter="{{n.enter}}" style="opacity:{{n.op}}"><circle cx="{{n.x}}" cy="{{n.y}}" r="15" style="fill:{{n.col}}"></circle><circle cx="{{n.x}}" cy="{{n.y}}" r="22" style="fill:none;stroke:{{n.col}};stroke-opacity:.5;stroke-width:1"></circle>
+        <text x="{{n.x}}" y="{{n.ly}}" style="fill:{{t.ink}};font:600 24px 'STIX Two Text',serif;text-anchor:middle">{{n.label}}</text>
+        <text x="{{n.x}}" y="{{n.ly2}}" style="fill:{{t.muted}};font:500 10.5px 'IBM Plex Mono',monospace;text-anchor:middle;letter-spacing:.08em">{{n.meta}}</text></g>
+      </sc-for>
+    </svg>
+
+    <section aria-label="Fields" style="position:absolute;left:20px;top:20px;width:236px;padding:14px;border-radius:10px;border:1px solid {{t.border}};background:{{t.panel}};backdrop-filter:blur(8px);color:{{t.ink}};box-sizing:border-box">
+      <h2 style="margin:0 0 10px;font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:{{t.muted}}">Fields</h2>
+      <sc-for list="{{fieldDefs}}" as="f" hint-placeholder-count="4">
+        <button class="btn" aria-pressed="true" style="display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:{{t.ink}};font:400 13.5px 'IBM Plex Sans',sans-serif;cursor:pointer;text-align:left">
+          <span style="width:10px;height:10px;border-radius:50%;background:{{f.col}};box-shadow:0 0 10px {{f.col}}"></span><span style="flex:1">{{f.label}}</span><span style="font:400 11px 'IBM Plex Mono',monospace;color:{{t.muted}}">{{f.count}}</span>
+        </button>
+      </sc-for>
+    </section>
+
+    <section aria-label="Key" style="position:absolute;left:20px;bottom:20px;width:236px;padding:14px;border-radius:10px;border:1px solid {{t.border}};background:{{t.panel}};backdrop-filter:blur(8px);color:{{t.ink}};box-sizing:border-box">
+      <h2 style="margin:0 0 6px;font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:{{t.muted}}">Interactions</h2>
+      <sc-for list="{{legend}}" as="l" hint-placeholder-count="4">
+        <div style="display:flex;align-items:center;gap:12px;height:28px">
+          <svg width="56" height="20" viewBox="0 0 56 20" aria-hidden="true"><path d="{{l.d}}" style="fill:none;stroke:{{l.col}};stroke-width:1.4;stroke-dasharray:{{l.dash}}"></path></svg>
+          <span style="font:400 13px 'IBM Plex Sans',sans-serif">{{l.label}}</span>
+        </div>
+      </sc-for>
+      <h2 style="margin:12px 0 6px;font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:{{t.muted}}">Pages</h2>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));row-gap:2px;column-gap:8px;font:400 12.5px 'IBM Plex Sans',sans-serif">
+        <div style="display:flex;align-items:center;gap:8px;height:26px"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" style="fill:{{accent}};fill-opacity:.15;stroke:{{accent}};stroke-width:1.2"></circle><circle cx="7" cy="9" r="1.6" style="fill:{{accent}}"></circle><circle cx="12.5" cy="12" r="1.6" style="fill:{{accent}}"></circle></svg>Hadron</div>
+        <div style="display:flex;align-items:center;gap:8px;height:26px"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.6" style="fill:{{accent}}"></circle></svg>Quark</div>
+        <div style="display:flex;align-items:center;gap:8px;height:26px"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" style="fill:none;stroke:{{accent}};stroke-width:1.2"></circle><circle cx="10" cy="10" r="3.6" style="fill:{{accent}}"></circle></svg>Lepton</div>
+        <div style="display:flex;align-items:center;gap:8px;height:26px"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="2.6" style="fill:none;stroke:{{accent}};stroke-width:1.2"></circle></svg>Neutrino</div>
+      </div>
+    </section>
+
+    <nav aria-label="Zoom level" style="position:absolute;right:20px;top:50%;transform:translateY(-50%);width:152px;padding:12px;border-radius:10px;border:1px solid {{t.border}};background:{{t.panel}};backdrop-filter:blur(8px);color:{{t.ink}};box-sizing:border-box">
+      <h2 style="margin:0 0 2px;font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:{{t.muted}}">Scale</h2>
+      <p style="margin:0 0 10px;font:italic 13px 'STIX Two Text',serif;color:{{t.muted}}">zoom in, finer structure resolves</p>
+      <sc-for list="{{scales}}" as="s" hint-placeholder-count="4">
+        <button class="btn" onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="display:flex;align-items:center;gap:10px;width:100%;height:40px;padding:0 10px;border-radius:6px;border:1px solid {{s.bd}};background:{{s.bg}};color:{{t.ink}};font:400 13.5px 'IBM Plex Sans',sans-serif;cursor:pointer;margin-bottom:4px">
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="{{s.r}}" style="fill:{{s.fill}};stroke:{{t.ink}};stroke-width:1.4"></circle></svg>{{s.label}}
+        </button>
+      </sc-for>
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <button class="btn" aria-label="Zoom out" onClick="{{zoomOut}}" style="flex:1;height:36px;border-radius:6px;border:1px solid {{t.border}};background:{{t.chip}};color:{{t.ink}};font:400 18px 'IBM Plex Sans',sans-serif;cursor:pointer">−</button>
+        <button class="btn" aria-label="Zoom in" onClick="{{zoomIn}}" style="flex:1;height:36px;border-radius:6px;border:1px solid {{t.border}};background:{{t.chip}};color:{{t.ink}};font:400 18px 'IBM Plex Sans',sans-serif;cursor:pointer">+</button>
+      </div>
+    </nav>
+
+    <sc-if value="{{hasFocus}}" hint-placeholder-val="{{ false }}">
+      <article style="position:absolute;left:{{focus.left}};top:{{focus.top}};width:244px;padding:14px 16px;border-radius:10px;border:1px solid {{t.border}};border-top:2px solid {{focus.col}};background:{{t.panel}};backdrop-filter:blur(10px);color:{{t.ink}};box-shadow:0 12px 40px rgba(0,0,0,.25);box-sizing:border-box">
+        <p style="margin:0;font:500 10.5px 'IBM Plex Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:{{focus.col}}">{{focus.kind}}</p>
+        <h3 style="margin:4px 0 2px;font:600 19px/1.2 'STIX Two Text',serif">{{focus.label}}</h3>
+        <p style="margin:0 0 12px;font:400 12.5px 'IBM Plex Sans',sans-serif;color:{{t.muted}}">{{focus.path}}</p>
+        <p style="margin:0 0 12px;font:400 11.5px 'IBM Plex Mono',monospace;color:{{t.muted}}">{{focus.stats}}</p>
+        <a href="#" class="btn" style="display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:6px;background:{{t.ink}};color:{{t.bg}};text-decoration:none;font:500 13px 'IBM Plex Sans',sans-serif">Open page</a>
+      </article>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  componentDidMount() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    this.tick = setInterval(() => this.setState({ phase: ((this.state && this.state.phase) || 0) + 0.26 }), 70);
+  }
+  componentWillUnmount() { clearInterval(this.tick); }
+  // A Feynman-diagram line from (x1,y1) to (x2,y2), trimmed at both ends.
+  feyn(kind, x1, y1, x2, y2, trim) {
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+    x1 += ux * trim; y1 += uy * trim; const l = Math.max(4, L - 2 * trim);
+    const P = (s, o) => (x1 + ux * s + nx * o).toFixed(1) + ' ' + (y1 + uy * s + ny * o).toFixed(1);
+    let d = 'M' + P(0, 0);
+    if (kind === 'photon') { for (let s = 1.5; s <= l; s += 1.5) d += ' L' + P(s, 4.2 * Math.sin(2 * Math.PI * s / 11) * Math.min(1, s / 5, (l - s) / 5)); }
+    else if (kind === 'gluon') { const N = Math.max(2, Math.round(l / 9)), b = 4.2; for (let i = 1; i <= N * 14; i++) { const th = i / 14 * 2 * Math.PI; d += ' L' + P(th / (2 * Math.PI * N) * l - b * Math.sin(th), b * (1 - Math.cos(th)) - b * .2); } }
+    else if (kind === 'zigzag') { const st = 5; let k = 0; for (let s = st; s < l; s += st) d += ' L' + P(s, (k++ % 2 ? -1 : 1) * 4); d += ' L' + P(l, 0); }
+    else { d += ' L' + P(l, 0); }
+    return d;
+  }
+  renderVals() {
+    const S = this.state || {};
+    const dark = (S.theme || this.props.theme || 'dark') === 'dark';
+    const t = dark
+      ? { bg: '#080B11', ink: '#E6E9EF', muted: '#8E96A8', border: 'rgba(230,233,239,.10)', chip: 'rgba(230,233,239,.06)', panel: 'rgba(12,16,24,.84)', lattice: 'rgba(130,170,220,.22)' }
+      : { bg: '#F4F3EE', ink: '#15171D', muted: '#575D6B', border: 'rgba(21,23,29,.12)', chip: 'rgba(21,23,29,.04)', panel: 'rgba(252,251,248,.9)', lattice: 'rgba(40,62,95,.2)' };
+    const FC = dark ? { qm: '#4FC3E0', la: '#F0A43A', cm: '#5FCB8E', gt: '#F27D66' } : { qm: '#0B7895', la: '#A8620A', cm: '#1C7F4E', gt: '#BF4430' };
+    const accent = dark ? '#4FC3E0' : '#0B7895';
+    const scale = S.scale !== undefined ? S.scale : 2;
+    const phase = S.phase || 0;
+
+    // ── The pages. Fields; hadrons = topics; quarks = concepts inside a topic;
+    //    leptons = concepts directly under a field; neutrinos = details.
+    const by = {}, N = [];
+    const add = n => { by[n.id] = n; N.push(n); return n; };
+    [['qm', 'Quantum Mechanics', 560, 500, 1, 575, 300, 41], ['la', 'Linear Algebra', 980, 210, .8, 975, 264, 27],
+     ['cm', 'Classical Mechanics', 410, 200, .6, 420, 250, 18], ['gt', 'Group Theory', 1020, 640, .7, 1005, 808, 22]]
+      .forEach(([id, label, x, y, e, lx, ly, pages]) => add({ id, label, lv: 'field', f: id, x, y, e, lx, ly, pages, p: null }));
+    [['op', 'Operators', 'qm', 700, 420, .9], ['wf', 'Wave functions', 'qm', 440, 480, .7], ['sp', 'Spin', 'qm', 590, 665, .6],
+     ['hs', 'Hilbert spaces', 'la', 870, 170, .8], ['ev', 'Eigenvalues', 'la', 1085, 130, .6], ['lg', 'Lagrangians', 'cm', 325, 135, .6],
+     ['hm', 'Hamiltonians', 'cm', 505, 120, .7], ['li', 'Lie groups', 'gt', 915, 690, .6], ['rp', 'Representations', 'gt', 1115, 565, .7]]
+      .forEach(([id, label, f, x, y, e]) => add({ id, label, lv: 'hadron', f, x, y, e, p: f, q: [] }));
+    [['cmt', 'Commutator', '[A,B]', 'op'], ['her', 'Hermitian', 'A†', 'op'], ['obs', 'Observable', '⟨A⟩', 'op'], ['est', 'Eigenstate', '|ψ⟩', 'op'],
+     ['brn', 'Born rule', '|ψ|²', 'wf'], ['sup', 'Superposition', 'Σ', 'wf'], ['nrm', 'Normalisation', '‖ψ‖', 'wf'],
+     ['pau', 'Pauli matrices', 'σ', 'sp'], ['spn', 'Spinor', 'χ', 'sp'],
+     ['bas', 'Basis', 'eᵢ', 'hs'], ['dua', 'Dual space', 'V*', 'hs'], ['cpl', 'Completeness', 'I', 'hs'],
+     ['evc', 'Eigenvector', 'v', 'ev'], ['spc', 'Spectrum', 'σ(A)', 'ev'],
+     ['act', 'Action', 'S', 'lg'], ['eul', 'Euler–Lagrange', '∂L', 'lg'],
+     ['leg', 'Legendre transform', 'H', 'hm'], ['poi', 'Poisson bracket', '{f,g}', 'hm'], ['can', 'Canonical coords', '(q,p)', 'hm'],
+     ['lie', 'Lie algebra', 'g', 'li'], ['gen', 'Generators', 'T', 'li'],
+     ['irr', 'Irreps', 'ρ', 'rp'], ['chr', 'Characters', 'χ', 'rp'], ['ten', 'Tensor product', '⊗', 'rp']]
+      .forEach(([id, label, sym, p]) => { const h = by[p]; h.q.push(id); add({ id, label, sym, lv: 'quark', f: h.f, p, e: .5 }); });
+    [['pc', 'Planck constant', 'ħ', 'qm', 470, 625], ['up', 'Uncertainty principle', 'Δx', 'qm', 770, 575], ['ps', 'Phase space', 'Γ', 'cm', 395, 300],
+     ['dt', 'Determinant', 'det', 'la', 1000, 305], ['ga', 'Group axioms', 'G', 'gt', 1110, 735]]
+      .forEach(([id, label, sym, f, x, y]) => add({ id, label, sym, lv: 'lepton', f, x, y, p: f, e: .5 }));
+    // Hadron size from how many quarks it binds; quarks sit inside it.
+    N.filter(n => n.lv === 'hadron').forEach(h => {
+      const k = h.q.length; h.R = 44 + 6 * k;
+      h.q.forEach((id, i) => {
+        const q = by[id], a = -Math.PI / 2 + 2 * Math.PI * i / k, c = Math.cos(a), s = Math.sin(a);
+        q.x = h.x + .5 * h.R * c; q.y = h.y + .5 * h.R * s; q.a = a;
+        q.anchor = c > .3 ? 'start' : c < -.3 ? 'end' : 'middle';
+        q.tx = q.anchor === 'start' ? q.x + 9 : q.anchor === 'end' ? q.x - 9 : q.x;
+        q.ty = q.anchor !== 'middle' ? q.y + 4 : s < 0 ? q.y - 10 : q.y + 18;
+      });
+    });
+    // Neutrinos are emitted by a quark or lepton, out past the hadron's edge.
+    const NU = [['jac', 'Jacobi identity', 'cmt'], ['ccr', 'Canonical relation', 'cmt'], ['spt', 'Spectral theorem', 'her'], ['lac', 'Least action', 'act'],
+      ['rhb', 'ħ = h/2π', 'pc'], ['lio', "Liouville's theorem", 'ps'], ['sch', "Schur's lemma", 'irr']];
+    NU.forEach(([id, label, p]) => {
+      const par = by[p], sib = NU.filter(r => r[2] === p), k = sib.findIndex(r => r[0] === id), j = (k - (sib.length - 1) / 2) * .34;
+      let x, y;
+      if (par.lv === 'quark') { const h = by[par.p], a = par.a + j; x = h.x + (h.R + 30) * Math.cos(a); y = h.y + (h.R + 30) * Math.sin(a); }
+      else { const a = -Math.PI / 4 + j * 1.6; x = par.x + 46 * Math.cos(a); y = par.y + 46 * Math.sin(a); }
+      add({ id, label, lv: 'neutrino', f: par.f, p, x, y, e: .3 });
+    });
+
+    const RANK = { field: 0, hadron: 1, quark: 2, lepton: 2, neutrino: 3 };
+    const isNode = n => n.lv === 'field' ? scale === 0 : RANK[n.lv] <= scale;
+    const rep = id => { let n = by[id]; while (n && !isNode(n)) n = by[n.p]; return n || null; };
+
+    const LINKS = [
+      'cmt-her', 'her-obs', 'obs-est', 'est-cmt', 'brn-sup', 'sup-nrm', 'pau-spn', 'bas-dua', 'bas-cpl', 'evc-spc', 'act-eul', 'leg-poi', 'poi-can', 'lie-gen', 'irr-chr', 'chr-ten',
+      'her-bas', 'poi-cmt', 'pau-irr', 'est-evc', 'gen-pau', 'act-leg', 'act-lie',
+      'pc-cmt', 'up-cmt', 'up-obs', 'ps-can', 'dt-spc', 'ga-gen', 'brn-up',
+      'jac-lie', 'lio-poi', 'spt-spc', 'sch-pau', 'lac-eul'
+    ].map(s => s.split('-')).concat(NU.map(r => [r[0], r[2]]));
+
+    const focusId = S.focus && by[S.focus] && isNode(by[S.focus]) ? S.focus : null;
+    let nb = null;
+    if (focusId) {
+      nb = new Set([focusId]);
+      LINKS.forEach(([a, b]) => { const A = rep(a), B = rep(b); if (A && B) { if (A.id === focusId) nb.add(B.id); if (B.id === focusId) nb.add(A.id); } });
+      const fn = by[focusId]; if (fn.p && isNode(by[fn.p])) nb.add(fn.p);
+      N.forEach(n => { if (n.p === focusId && isNode(n)) nb.add(n.id); });
+    }
+    const op = n => (!nb || nb.has(n.id) ? 1 : .25);
+    const enter = n => () => this.setState({ focus: n.id });
+
+    // ── Interactions: the kind comes from what each end is at this scale.
+    const kindOf = (A, B) => A.lv === 'field' && B.lv === 'field' ? 'higgs'
+      : A.lv === 'neutrino' || B.lv === 'neutrino' ? 'weak'
+      : A.lv === 'quark' && B.lv === 'quark' && A.p === B.p ? 'strong' : 'em';
+    const SHAPE = { higgs: 'scalar', weak: 'zigzag', strong: 'gluon', em: 'photon' };
+    const trim = n => ({ field: 26, hadron: n.R + 3, quark: 6, lepton: 9, neutrino: 4 })[n.lv];
+    const seen = new Map(), edges = [], weights = [];
+    LINKS.forEach(([a, b]) => {
+      const A = rep(a), B = rep(b); if (!A || !B || A.id === B.id) return;
+      const key = [A.id, B.id].sort().join('-'); if (seen.has(key)) { seen.get(key).n++; return; }
+      const k = kindOf(A, B);
+      const hot = !!nb && (A.id === focusId || B.id === focusId);
+      const base = k === 'strong' ? FC[A.f] : t.ink;
+      const e = { k, A, B, n: 1, d: this.feyn(SHAPE[k], A.x, A.y, B.x, B.y, Math.max(trim(A), trim(B))),
+        col: hot ? FC[by[focusId].f] : base, w: hot ? 1.8 : k === 'strong' ? 1.2 : 1.3,
+        op: nb ? (hot ? 1 : .12) : (k === 'strong' ? .8 : k === 'weak' ? .5 : .55), dash: k === 'higgs' ? '6 5' : 'none' };
+      seen.set(key, e); edges.push(e);
+    });
+    edges.forEach(e => {
+      if (e.n < 2) return;
+      e.w += .9 * Math.min(3, e.n - 1);
+      const mx = (e.A.x + e.B.x) / 2, my = (e.A.y + e.B.y) / 2, L = Math.hypot(e.B.x - e.A.x, e.B.y - e.A.y) || 1;
+      const ox = -(e.B.y - e.A.y) / L * 16, oy = (e.B.x - e.A.x) / L * 16;
+      weights.push({ x: (mx + ox).toFixed(1), ty: (my + oy + 3.5).toFixed(1), rx: (mx + ox - 13).toFixed(1), ry: (my + oy - 8).toFixed(1), label: '×' + e.n, op: e.op < .3 ? .3 : 1 });
+    });
+
+    // ── What each layer draws.
+    const F = N.filter(n => n.lv === 'field');
+    const gid = n => 'g-' + n.f;
+    const fieldDefs = F.map(n => ({ gid: 'g-' + n.id, col: FC[n.id], label: n.label, count: n.pages }));
+    const fieldCores = scale === 0 ? F.map(n => ({ ...n, col: FC[n.f], gid: gid(n), op: op(n), enter: enter(n), halo: 90 + 110 * n.e, ly: n.y + 50, ly2: n.y + 66, meta: n.pages + ' PAGES' })) : [];
+    const fieldRegions = scale >= 1 ? F.map(n => ({ x: n.x, y: n.y, halo: 250 + 60 * n.e, lx: n.lx, ly: n.ly, label: n.label, col: FC[n.f], gid: gid(n) })) : [];
+    const resolved = scale >= 2;
+    const hadronsV = scale >= 1 ? N.filter(n => n.lv === 'hadron').map(h => {
+      const col = FC[h.f];
+      return { x: h.x, y: h.y, R: h.R, col, op: op(h), enter: enter(h),
+        fillOp: resolved ? .05 : .13, blurOp: resolved ? .45 : 0, ringW: resolved ? 1 : 1.6, dash: resolved ? '2 5' : 'none', ringOp: resolved ? .6 : .9,
+        label: h.label, labelCol: resolved ? col : t.ink, anchor: resolved ? 'end' : 'middle',
+        font: resolved ? "600 14px 'STIX Two Text',serif" : "600 16px 'STIX Two Text',serif",
+        lx: resolved ? h.x - h.R * .72 : h.x, ly: resolved ? h.y - h.R * .72 - 4 : h.y + 4,
+        mx: h.x, my: h.y + 20, meta: h.q.length + ' quarks', metaOp: resolved ? 0 : 1 };
+    }) : [];
+    const qdots = [];
+    if (scale === 1) N.filter(n => n.lv === 'hadron').forEach(h => h.q.forEach((id, i) => {
+      const a = by[id].a + phase * .05 * (i % 2 ? 1 : -1), r = h.R * .68;
+      qdots.push({ x: (h.x + r * Math.cos(a)).toFixed(1), y: (h.y + r * Math.sin(a)).toFixed(1), col: FC[h.f], op: op(h) });
+    }));
+    const quarksV = resolved ? N.filter(n => n.lv === 'quark').map(n => ({ ...n, col: FC[n.f], op: op(n), enter: enter(n) })) : [];
+    const leptonsV = resolved ? N.filter(n => n.lv === 'lepton').map(n => ({ ...n, col: FC[n.f], op: op(n), enter: enter(n), tx: n.x + 16, ty: n.y + 4 })) : [];
+    const neutrinosV = scale >= 3 ? N.filter(n => n.lv === 'neutrino').map(n => ({ ...n, col: FC[n.f], op: op(n), enter: enter(n), tx: n.x + 7, ty: n.y + 4 })) : [];
+
+    // ── The vacuum: a square grid at three nested scales, pushed by ripples from fields and the hovered page.
+    const src = F.map(f => ({ x: f.x, y: f.y, a: 28 * f.e, lam: 22, dec: 105 }));
+    if (focusId) { const fn = by[focusId]; src.push({ x: fn.x, y: fn.y, a: 16, lam: 13, dec: 60 }); }
+    const warp = (x, y) => {
+      let dx = 0, dy = 0;
+      for (const s of src) { const r = Math.hypot(x - s.x, y - s.y) || 1, amp = s.a * Math.sin(r / s.lam - phase) * Math.exp(-r / s.dec); dx += (x - s.x) / r * amp; dy += (y - s.y) / r * amp; }
+      return (x + dx).toFixed(1) + ' ' + (y + dy).toFixed(1);
+    };
+    const levels = [{ step: 160, w: 1.3, op: [.95, 1, 1, 1][scale] }, { step: 40, w: 1, op: [.35, .6, .8, .9][scale] }, { step: 10, w: .7, op: [0, 0, .35, .6][scale] }];
+    const lattice = [];
+    levels.forEach((L, li) => {
+      if (!L.op) return;
+      const ds = li === 2 ? 14 : 9;
+      for (let c = -L.step; c <= 1440 + L.step; c += L.step) {
+        if (li > 0 && c % levels[li - 1].step === 0) continue;
+        let d = ''; for (let y = -40; y <= 884; y += ds) d += (y === -40 ? 'M' : ' L') + warp(c, y);
+        lattice.push({ d, w: L.w, op: L.op });
+      }
+      for (let r = -L.step; r <= 844 + L.step; r += L.step) {
+        if (li > 0 && r % levels[li - 1].step === 0) continue;
+        let d = ''; for (let x = -40; x <= 1480; x += ds) d += (x === -40 ? 'M' : ' L') + warp(x, r);
+        lattice.push({ d, w: L.w, op: L.op });
+      }
+    });
+
+    let focus = null;
+    if (focusId) {
+      const n = by[focusId];
+      const kind = { field: 'Field', hadron: 'Hadron · topic', quark: 'Quark · concept', lepton: 'Lepton · concept', neutrino: 'Neutrino · detail' }[n.lv];
+      const chain = []; let p = by[n.p]; while (p) { chain.unshift(p.label); p = by[p.p]; }
+      const flip = n.x > 1000;
+      focus = { x: n.x, y: n.y, label: n.label, col: FC[n.f], kind, path: chain.length ? 'in ' + chain.join(' › ') : 'top-level field',
+        stats: Math.round(400 + 2600 * n.e).toLocaleString('en') + ' words · ' + (nb.size - 1) + ' connections',
+        left: 'calc(' + (n.x / 14.4).toFixed(2) + '% ' + (flip ? '- 276px' : '+ 30px') + ')', top: 'calc(' + (Math.max(n.y - 40, 12) / 8.44).toFixed(2) + '%)' };
+    }
+    const legend = [['strong', 'gluon', 'Strong', FC.qm], ['em', 'photon', 'Electromagnetic', t.ink], ['weak', 'zigzag', 'Weak', t.ink], ['higgs', 'scalar', 'Higgs', t.ink]]
+      .map(([k, sh, label, col]) => ({ d: this.feyn(sh, 4, 10, 52, 10, 0), label, col, dash: k === 'higgs' ? '6 5' : 'none' }));
+    const scales = ['Fields', 'Hadrons', 'Particles', 'Neutrinos'].map((label, i) => ({ label, on: i === scale ? 'true' : 'false', r: [6.5, 5, 3.5, 1.8][i], fill: i === scale ? t.ink : 'none', bg: i === scale ? t.chip : 'transparent', bd: i === scale ? t.border : 'transparent', pick: () => this.setState({ scale: i }) }));
+    return {
+      t, accent, isDark: dark, isLight: !dark, themeLabel: dark ? 'Switch to light theme' : 'Switch to dark theme',
+      rootStyle: 'min-height:900px;background:' + t.bg + ';color:' + t.ink + ';font-family:"IBM Plex Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased',
+      toggleTheme: () => this.setState({ theme: dark ? 'light' : 'dark' }),
+      clearFocus: () => this.setState({ focus: null }),
+      zoomIn: () => this.setState({ scale: Math.min(3, scale + 1) }), zoomOut: () => this.setState({ scale: Math.max(0, scale - 1) }),
+      fieldDefs, fieldCores, fieldRegions, hadronsV, qdots, quarksV, leptonsV, neutrinosV, edges, weights, lattice, legend, scales,
+      logoWave: this.feyn('photon', 13, 13, 25, 4, 0),
+      gaps: scale >= 1 ? [{ x: 300, y: 560, ty: 564, label: 'path integrals?' }] : [],
+      hasFocus: !!focus, focus: focus || { x: 0, y: 0, col: t.ink }
+    };
+  }
+}
+</script>
+</body>
+</html>

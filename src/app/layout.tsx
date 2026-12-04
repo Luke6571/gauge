@@ -1,20 +1,16 @@
 import { APP_NAME } from "@/config/app";
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { IBM_Plex_Mono, IBM_Plex_Sans, STIX_Two_Text } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ReviewCount } from "@/components/ReviewCount";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { THEME_COOKIE } from "@/lib/theme";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const serif = STIX_Two_Text({ variable: "--font-stix", subsets: ["latin"], style: ["normal", "italic"] });
+const sans = IBM_Plex_Sans({ variable: "--font-plex", subsets: ["latin"], weight: ["400", "500", "600"] });
+const mono = IBM_Plex_Mono({ variable: "--font-plexmono", subsets: ["latin"], weight: ["400", "500"] });
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -27,20 +23,47 @@ export const metadata: Metadata = {
   description: "A map of what you know.",
 };
 
+/** The wordmark's glyph: a Feynman vertex, two fermion lines meeting a photon. */
+function Vertex() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" fill="none" strokeWidth="1.5">
+      <path d="M2 4 L13 13 L2 22" stroke="var(--ink)" />
+      <path d="M13 13 q1.5 -3 3 -1.5 t3 -1.5 t3 -1.5 t3 -1.5" stroke="var(--accent)" />
+      <circle cx="13" cy="13" r="2.4" fill="var(--ink)" />
+    </svg>
+  );
+}
+
+/** Applies the remembered theme before the first paint (reading the cookie on the server would stop pages being pre-built). */
+const THEME_SCRIPT = `(function(){var m=document.cookie.match(/(?:^|; )${THEME_COOKIE}=(light|dark)/);if(m)document.documentElement.dataset.theme=m[1]})()`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      data-theme="dark"
+      suppressHydrationWarning
+      className={`${serif.variable} ${sans.variable} ${mono.variable} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">
-        <header className="flex items-center gap-6 border-b px-6 py-3 text-sm">
-          <Link href="/" className="font-semibold">{APP_NAME}</Link>
-          <Link href="/map" className="text-neutral-500 hover:text-black">Map</Link>
-          <Suspense fallback={null}>
-            <ReviewCount />
-          </Suspense>
-          <Link href="/settings" className="ml-auto text-neutral-500 hover:text-black">Storage</Link>
+        <header className="relative z-10 flex h-14 items-center gap-7 border-b border-[var(--border)] bg-[var(--bg)] px-6 text-sm">
+          <Link href="/" className="flex items-center gap-2.5 text-[var(--ink)]">
+            <Vertex />
+            <span className="font-serif text-[22px] font-semibold tracking-[.01em]">{APP_NAME}</span>
+          </Link>
+          <nav aria-label="Main" className="flex items-center gap-1.5">
+            <Link href="/map" className="rounded-md px-3 py-2 text-[var(--muted)] hover:text-[var(--ink)]">Map</Link>
+            <Suspense fallback={null}>
+              <ReviewCount />
+            </Suspense>
+            <Link href="/settings" className="rounded-md px-3 py-2 text-[var(--muted)] hover:text-[var(--ink)]">Storage</Link>
+          </nav>
+          <div className="ml-auto">
+            <ThemeToggle />
+          </div>
         </header>
         <div className="flex-1">{children}</div>
       </body>

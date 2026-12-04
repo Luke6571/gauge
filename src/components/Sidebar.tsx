@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { createNodeAction, listAllNodesAction } from "@/app/actions";
 import { childLevel } from "@/lib/levels";
-import type { GraphNode } from "@/lib/types";
+import type { GraphNode, NodeLevel } from "@/lib/types";
 import { ancestorIds, buildTree, type TreeItem } from "./sidebar-tree";
 
 export const TREE_CHANGED = "gauge:tree-changed";
@@ -61,11 +61,11 @@ export function Sidebar() {
       return next;
     });
 
-  async function add(parent: GraphNode | null) {
-    const label = parent ? childLevel(parent.level) : "field";
+  async function add(parent: GraphNode | null, level?: NodeLevel) {
+    const label = level ?? (parent ? childLevel(parent.level) : "field");
     const title = window.prompt(`New ${label} name`);
     if (!title?.trim()) return;
-    const res = await createNodeAction(title, parent?.id ?? null);
+    const res = await createNodeAction(title, parent?.id ?? null, level);
     if (!res.ok) return window.alert(res.error);
     if (parent) setOpen((prev) => new Set([...prev, parent.id]));
     load();
@@ -100,6 +100,16 @@ export function Sidebar() {
               className="invisible px-1 text-neutral-400 hover:text-black group-hover:visible"
             >
               +
+            </button>
+          )}
+          {item.level === "field" && (
+            <button
+              aria-label={`Add concept to ${item.title}`}
+              title="Add a concept straight under this field (no topic)"
+              onClick={() => add(item, "concept")}
+              className="invisible whitespace-nowrap px-1 text-xs text-neutral-400 hover:text-black group-hover:visible"
+            >
+              + concept
             </button>
           )}
         </div>

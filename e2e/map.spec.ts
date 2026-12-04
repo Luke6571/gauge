@@ -32,6 +32,7 @@ test("the map zooms from fields to concepts, merges links, filters, searches and
     // Zoomed out: only fields, and the concept→concept link shows as one field↔field line
     const fieldsOnly = await count(map, "data-visible");
     expect(await count(map, "data-edges")).toBeGreaterThanOrEqual(1);
+    await expect(map).toHaveAttribute("data-interactions", "higgs");
 
     // Zoom in until concepts appear
     const box = (await map.boundingBox())!;
@@ -42,6 +43,8 @@ test("the map zooms from fields to concepts, merges links, filters, searches and
     }
     await expect(map).toHaveAttribute("data-depth", /[23]/);
     expect(await count(map, "data-visible")).toBeGreaterThan(fieldsOnly);
+    await expect(map).toHaveAttribute("data-particles", /quark/);
+    await expect(map).toHaveAttribute("data-interactions", /em/);
 
     // Filter: hide Astro → fewer nodes, and the cross-field link disappears
     const before = await count(map, "data-visible");
@@ -61,18 +64,44 @@ test("the map zooms from fields to concepts, merges links, filters, searches and
   }
 });
 
-test("without WebGL 2 the map explains how to fix it instead of crashing", async ({ page }) => {
+test("a concept straight under a field shows as a lepton", async ({ page }) => {
   await signIn(page);
-  await page.addInitScript(() => {
-    const original = HTMLCanvasElement.prototype.getContext;
-    // @ts-expect-error simulate a browser with graphics acceleration switched off
-    HTMLCanvasElement.prototype.getContext = function (type: string, ...rest: unknown[]) {
-      return type === "webgl2" ? null : original.call(this, type as "2d", ...(rest as []));
-    };
-  });
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  try {
+    const phys = await makeNode(`Map Physics ${stamp}`, "field");
+    await makeNode(`Map Planck ${stamp}`, "concept", phys);
+    await page.goto("/map");
+    const map = page.getByTestId("map");
+    await page.getByRole("button", { name: "Particles" }).click();
+    await expect(map).toHaveAttribute("data-depth", /[23]/);
+    await expect(map).toHaveAttribute("data-particles", /lepton/);
+  } finally {
+    await cleanup(page, stamp);
+  }
+});
+
+test("the theme switches to light and stays light after a reload", async ({ page }) => {
+  await signIn(page);
   await page.goto("/map");
-  await expect(page.getByRole("alert").filter({ hasText: "graphics acceleration" })).toBeVisible();
-  expect(errors).toEqual([]);
+  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Switch to dark theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("with reduced motion the map holds still but still works", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await signIn(page);
+  try {
+    const phys = await makeNode(`Map Still ${stamp}`, "field");
+    await page.goto("/map");
+    await expect(page.getByRole("img", { name: "Map of your pages as a field" })).toHaveAttribute("data-animating", "false");
+    await page.getByRole("searchbox", { name: "Search the map" }).fill(`Still ${stamp}`);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("region", { name: "Selected" })).toContainText(`Map Still ${stamp}`);
+    expect(phys).toBeTruthy();
+  } finally {
+    await cleanup(page, stamp);
+  }
 });

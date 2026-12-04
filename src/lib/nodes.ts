@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { releaseFiles } from "@/lib/files";
 import type { GraphNode, NodeLevel, StoredFile } from "@/lib/types";
 
-import { childLevel, LEVELS } from "@/lib/levels";
+import { allowedChildLevels, childLevel, LEVELS } from "@/lib/levels";
 
 export type { NodeLevel };
 export { childLevel };
@@ -14,14 +14,19 @@ async function getNode(sb: SupabaseClient, id: string): Promise<GraphNode> {
   return data as GraphNode;
 }
 
-export async function createNode(sb: SupabaseClient, input: { title: string; parentId?: string | null }): Promise<GraphNode> {
+export async function createNode(
+  sb: SupabaseClient,
+  input: { title: string; parentId?: string | null; level?: NodeLevel },
+): Promise<GraphNode> {
   const title = input.title.trim();
   if (!title) throw new Error("A title is required");
   let level: NodeLevel = "field";
   if (input.parentId) {
-    const next = childLevel((await getNode(sb, input.parentId)).level);
+    const parent = await getNode(sb, input.parentId);
+    const next = childLevel(parent.level);
     if (!next) throw new Error("Details cannot have children");
-    level = next;
+    level = input.level ?? next;
+    if (!allowedChildLevels(parent.level).includes(level)) throw new Error(`A ${level} cannot sit under a ${parent.level}`);
   }
   const { data, error } = await sb
     .from("nodes")

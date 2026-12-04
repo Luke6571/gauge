@@ -3,8 +3,9 @@ import { depthOf, type MapNode } from "./collapse";
 /** Distance of a newly placed node from its parent, by its depth (fields spread widest). */
 export const RADIUS = [1000, 250, 70, 20] as const;
 
-const PALETTE = ["#2563eb", "#d97706", "#059669", "#db2777", "#7c3aed", "#0891b2", "#dc2626", "#65a30d", "#c026d3", "#475569"];
-export const colourForField = (index: number) => PALETTE[index % PALETTE.length];
+
+/** Half-width (radians) of the fan a quark's neutrinos spread over. */
+const FAN = 0.6;
 
 /** Stable pseudo-random angle from an id. */
 function angleOf(id: string): number {
@@ -48,14 +49,21 @@ export function seedPositions(nodes: MapNode[]): Map<string, { x: number; y: num
     if (!children.length) return;
     const r = children.length === 1 && depth === 0 ? 0 : ring(children, depth);
     const offset = angleOf(parentKey);
+    // Neutrinos (details of a quark) fan out on the side away from their hadron's centre.
+    const parent = byId.get(parentKey);
+    const hadron = parent?.level === "concept" ? byId.get(parent.parent_id ?? "") : undefined;
+    const hub = hadron?.level === "topic" ? out.get(hadron.id) : undefined;
+    const outward = hub ? Math.atan2(centre.y - hub.y, centre.x - hub.x) : null;
+    const angle = (i: number) =>
+      outward === null
+        ? offset + (2 * Math.PI * i) / children.length
+        : outward + (children.length === 1 ? 0 : -FAN + (2 * FAN * i) / (children.length - 1));
+    const dist = outward === null ? r : RADIUS[3] + 6;
     children.forEach((c, i) => {
       const p =
         c.pinned && c.x !== null && c.y !== null
           ? { x: c.x, y: c.y }
-          : {
-              x: centre.x + r * Math.cos(offset + (2 * Math.PI * i) / children.length),
-              y: centre.y + r * Math.sin(offset + (2 * Math.PI * i) / children.length),
-            };
+          : { x: centre.x + dist * Math.cos(angle(i)), y: centre.y + dist * Math.sin(angle(i)) };
       out.set(c.id, p);
       place(kids.get(c.id) ?? [], p, depth + 1, c.id);
     });
@@ -68,3 +76,20 @@ export function seedPositions(nodes: MapNode[]): Map<string, { x: number; y: num
 export function layoutGraph(nodes: MapNode[]): Map<string, { x: number; y: number }> {
   return seedPositions(nodes);
 }
+
+/** Each topic's hadron circle: wide enough to hold all its concepts (quarks) where they actually sit. */
+export function hadronRadii(nodes: MapNode[], positions: Map<string, { x: number; y: number }>): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const t of nodes) if (t.level === "topic") out.set(t.id, HADRON_MIN);
+  for (const q of nodes) {
+    if (q.level !== "concept" || !q.parent_id || !out.has(q.parent_id)) continue;
+    const a = positions.get(q.id);
+    const b = positions.get(q.parent_id);
+    if (!a || !b) continue;
+    out.set(q.parent_id, Math.max(out.get(q.parent_id)!, Math.hypot(a.x - b.x, a.y - b.y) + HADRON_MARGIN));
+  }
+  return out;
+}
+
+const HADRON_MIN = 60;
+const HADRON_MARGIN = 28;

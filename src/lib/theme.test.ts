@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { colourForField, FIELD_COLOURS, MAP_TOKENS, readTheme } from "./theme";
+
+const hue = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  if (!d) return 0;
+  const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+};
+
+describe("readTheme", () => {
+  it("defaults to dark", () => expect(readTheme(undefined)).toBe("dark"));
+  it("reads light", () => expect(readTheme("light")).toBe("light"));
+  it("ignores junk", () => expect(readTheme("x")).toBe("dark"));
+});
+
+describe("field colours", () => {
+  it("cycles through the palette", () => expect(colourForField(9, "dark")).toBe(FIELD_COLOURS.dark[1]));
+  it("has eight colours per theme", () => {
+    expect(FIELD_COLOURS.dark).toHaveLength(8);
+    expect(FIELD_COLOURS.light).toHaveLength(8);
+  });
+  it("uses no violet", () => {
+    for (const c of [...FIELD_COLOURS.dark, ...FIELD_COLOURS.light]) {
+      const h = hue(c);
+      expect(h < 250 || h > 300, `${c} has hue ${h}`).toBe(true);
+    }
+  });
+  it("has map tokens for both themes", () => {
+    expect(MAP_TOKENS.dark.bg).toBe("#080B11");
+    expect(MAP_TOKENS.light.bg).toBe("#F4F3EE");
+  });
+});
