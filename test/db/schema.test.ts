@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { PGlite } from "@electric-sql/pglite";
-import { asUser, freshDb, OWNER_B } from "./setup";
+import { applyMigration, asUser, freshDb, OWNER_A, OWNER_B } from "./setup";
 
 let db: PGlite;
 
@@ -44,7 +44,7 @@ describe("node hierarchy", () => {
     await expect(db.query(`delete from nodes where id = $1`, [f])).rejects.toThrow();
   });
   it("cascades a node's notes when it is deleted", async () => {
-    const f = await node("Physics", "field");
+    const f = await node("Physics", "topic", await node("Science", "field"));
     await db.query(`insert into notes (node_id) values ($1)`, [f]);
     await db.query(`delete from nodes where id = $1`, [f]);
     const r = await db.query<{ n: number }>(`select count(*)::int as n from notes`);
@@ -81,5 +81,47 @@ describe("seed data and views", () => {
     );
     const r = await db.query<{ bucket: string; bytes: number }>(`select bucket, bytes::int as bytes from storage_usage order by bucket`);
     expect(r.rows).toEqual([{ bucket: "b2", bytes: 7 }, { bucket: "r2", bytes: 150 }]);
+  });
+});
+
+describe("particles migration (0006)", () => {
+  const field = () => node("Physics", "field");
+  it("caps description at 500 and symbol at 16 characters", async () => {
+    await expect(db.query(`insert into nodes (title, level, description) values ('F', 'field', $1)`, ["x".repeat(501)])).rejects.toThrow();
+    await expect(db.query(`insert into nodes (title, level, symbol) values ('F', 'field', $1)`, ["x".repeat(17)])).rejects.toThrow();
+  });
+  it("accepts only #rrggbb colours", async () => {
+    await expect(db.query(`insert into nodes (title, level, colour) values ('F', 'field', 'red')`)).rejects.toThrow();
+    await expect(db.query(`insert into nodes (title, level, colour) values ('F', 'field', '#0B7895')`)).resolves.toBeTruthy();
+  });
+  it("starts a particle excited, visible and not a sample", async () => {
+    const id = await field();
+    const r = await db.query<{ hidden: boolean; is_sample: boolean; age: number }>(
+      `select hidden, is_sample, extract(epoch from now() - excited_at) as age from nodes where id = $1`,
+      [id],
+    );
+    expect(r.rows[0]).toMatchObject({ hidden: false, is_sample: false });
+    expect(Number(r.rows[0].age)).toBeLessThan(60);
+  });
+  it("refuses notes on fields but not on hadrons", async () => {
+    const f = await field();
+    const t = await node("QM", "topic", f);
+    await expect(db.query(`insert into notes (node_id) values ($1)`, [f])).rejects.toThrow(/particles, not notes/);
+    await expect(db.query(`insert into notes (node_id) values ($1)`, [t])).resolves.toBeTruthy();
+  });
+  it("marks where existing links came from", async () => {
+    const old = await freshDb({ upTo: "0005" });
+    const q = async (sql: string, p: unknown[] = []) => (await old.query<{ id: string }>(sql, p)).rows;
+    const [f] = await q(`insert into nodes (title, level) values ('F', 'field') returning id`);
+    const [a] = await q(`insert into nodes (title, level, parent_id) values ('A', 'topic', $1) returning id`, [f.id]);
+    const [b] = await q(`insert into nodes (title, level, parent_id) values ('B', 'topic', $1) returning id`, [f.id]);
+    const [type] = await q(`select id from link_types where name = 'mentions'`);
+    const [rel] = await q(`select id from link_types where name = 'related'`);
+    await q(`insert into links (source_id, target_id, type_id, status, evidence) values ($1, $2, $3, 'approved', '{"text":"x"}')`, [a.id, b.id, type.id]);
+    await q(`insert into links (source_id, target_id, type_id, status) values ($1, $2, $3, 'suggested')`, [b.id, a.id, rel.id]);
+    await applyMigration(old, "0006");
+    await asUser(old, OWNER_A);
+    const rows = (await old.query<{ status: string; origin: string }>(`select status, origin from links order by status`)).rows;
+    expect(rows).toEqual([{ status: "approved", origin: "text" }, { status: "suggested", origin: "ai" }]);
   });
 });

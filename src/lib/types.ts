@@ -8,6 +8,14 @@ export interface GraphNode {
   summary?: string | null;
   is_ghost?: boolean;
   created_at?: string;
+  description?: string | null;
+  symbol?: string | null;
+  colour?: string | null;
+  hidden?: boolean;
+  sort_order?: number | null;
+  excited_at?: string;
+  excite_pending_at?: string | null;
+  is_sample?: boolean;
 }
 
 export interface Note {
