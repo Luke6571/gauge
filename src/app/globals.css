@@ -37,7 +37,15 @@ body {
 }
 
 /* Pages and Review are not restyled yet: they keep a light surface in both themes. */
+/* Particle screens stay light until the page restyle; the theme's colours follow, so everything inside reads as light. */
 .light-surface {
+  --bg: #fff;
+  --ink: #171717;
+  --muted: #5f6470;
+  --border: rgba(21, 23, 29, 0.14);
+  --chip: rgba(21, 23, 29, 0.05);
+  --panel: #fbfaf7;
+  --accent: #0b7895;
   background: #fff;
   color: #171717;
   color-scheme: light;
@@ -66,4 +74,13 @@ body {
   text-underline-offset: 3px;
   cursor: pointer;
   background: rgb(124 58 237 / 0.06);
+}
+
+/* Field colour swatches: the dark or light shade, whichever ground they sit on. */
+.swatch {
+  background: var(--swatch-dark);
+}
+[data-theme="light"] .swatch,
+.light-surface .swatch {
+  background: var(--swatch-light);
 }

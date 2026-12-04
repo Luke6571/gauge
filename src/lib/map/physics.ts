@@ -1,3 +1,4 @@
+import { byOrder } from "@/lib/fields";
 import { kindOf } from "@/lib/particles";
 import { collapseGraph, fieldOf, type Depth, type MapLink, type MapNode } from "./collapse";
 
@@ -11,6 +12,8 @@ export type SceneNode = MapNode & {
   y: number;
   field: string;
   fieldIndex: number;
+  /** The chosen colour of its field, or null for the palette colour at fieldIndex. */
+  fieldColour: string | null;
   /** 0..1, how much the page holds (pages inside it). */
   energy: number;
   /** Pages directly inside (a hadron's quarks). */
@@ -53,7 +56,7 @@ export function buildScene(input: {
   const fieldIndex = new Map(
     nodes
       .filter((n) => n.level === "field")
-      .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
+      .sort((a, b) => byOrder(a, b) || a.id.localeCompare(b.id))
       .map((f, i) => [f.id, i]),
   );
 
@@ -80,6 +83,7 @@ export function buildScene(input: {
       particle,
       field: field.get(n.id)!,
       fieldIndex: fieldIndex.get(field.get(n.id)!) ?? 0,
+      fieldColour: byId.get(field.get(n.id)!)?.colour ?? null,
       energy: Math.log2(1 + (inside.get(n.id) ?? 0)) / Math.log2(1 + most),
       children: kids.get(n.id) ?? 0,
       radius: particle === "hadron" ? (input.radii.get(n.id) ?? HADRON_MIN) : 0,

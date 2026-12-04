@@ -2,7 +2,7 @@ import { toScreen, toWorld, type Camera } from "@/lib/map/camera";
 import { feynPoints, SHAPE_OF } from "@/lib/map/feynman";
 import type { Scene, SceneInteraction, SceneNode } from "@/lib/map/physics";
 import { gridLevels, rippleSources, warp, type RippleSource } from "@/lib/map/vacuum";
-import { colourForField, type MapTokens, type Theme } from "@/lib/theme";
+import { fieldColour, type MapTokens, type Theme } from "@/lib/theme";
 
 export type Look = { theme: Theme; tokens: MapTokens; fonts: { serif: string; sans: string; mono: string } };
 export type DrawState = { focus: string | null; neighbours: Set<string> | null; time: number };
@@ -21,7 +21,7 @@ type Pt = { sx: number; sy: number };
 export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look: Look, state: DrawState): void {
   const { w, h } = view;
   const t = look.tokens;
-  const col = (n: SceneNode) => colourForField(n.fieldIndex, look.theme);
+  const col = (n: SceneNode) => fieldColour(n.fieldColour, n.fieldIndex, look.theme);
   const at = new Map<string, Pt & { n: SceneNode }>();
   for (const n of [...scene.regions, ...scene.nodes]) {
     const [sx, sy] = toScreen(cam, n.x, n.y, w, h);

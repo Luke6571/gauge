@@ -9,7 +9,7 @@ import { fieldColour } from "@/lib/theme";
 import type { GraphNode } from "@/lib/types";
 import { CreateParticleBox, type CreateParent } from "./CreateParticleBox";
 import { ParticleGlyph } from "./ParticleGlyph";
-import { useTheme } from "./use-theme";
+import { useSurfaceTheme } from "./use-theme";
 import { ancestorIds, buildTree, type TreeItem } from "./sidebar-tree";
 
 export const TREE_CHANGED = "gauge:tree-changed";
@@ -33,7 +33,7 @@ export function Sidebar() {
   const [open, setOpen] = useState<Set<string>>(readOpen);
   const [version, setVersion] = useState(0);
   const [creating, setCreating] = useState<{ parent: CreateParent | null; kinds: ParticleKind[]; fieldOptions?: boolean } | null>(null);
-  const theme = useTheme();
+  const theme = useSurfaceTheme();
 
   const load = () => setVersion((v) => v + 1);
 

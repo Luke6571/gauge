@@ -17,3 +17,6 @@ export function useTheme(): Theme {
     () => "dark",
   );
 }
+
+/** Particle screens (sidebar, fields, home) stay on a light surface until the page restyle, so their colours use the light palette. */
+export const useSurfaceTheme = (): Theme => "light";

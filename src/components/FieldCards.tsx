@@ -9,7 +9,7 @@ import { fieldColour } from "@/lib/theme";
 import { CreateParticleBox } from "./CreateParticleBox";
 import { ParticleGlyph } from "./ParticleGlyph";
 import { TREE_CHANGED } from "./Sidebar";
-import { useTheme } from "./use-theme";
+import { useSurfaceTheme } from "./use-theme";
 
 const refreshTree = () => window.dispatchEvent(new Event(TREE_CHANGED));
 
@@ -35,7 +35,7 @@ export function NewFieldForm() {
 
 /** The user's fields as cards: colour, name, description, and what each holds. */
 export function FieldCards({ fields }: { fields: FieldCard[] }) {
-  const theme = useTheme();
+  const theme = useSurfaceTheme();
   if (!fields.length) return <p className="text-sm text-[var(--muted)]">No fields yet. Make one above, or load the sample universe below to look around.</p>;
   return (
     <ul className="grid gap-4 sm:grid-cols-2">
@@ -56,7 +56,7 @@ export function FieldCards({ fields }: { fields: FieldCard[] }) {
               </span>
               {f.description && <span className="line-clamp-2 text-sm text-[var(--muted)]">{f.description}</span>}
               <span className="mt-auto font-mono text-xs text-[var(--muted)]" title="Hadrons · Quarks · Leptons · Neutrinos">
-                {hadrons} H · {quarks} Q · {leptons} L · {neutrinos} ν
+                {hadrons} H · {quarks} Q · {leptons} L · {neutrinos} <span className="font-serif italic">ν</span>
               </span>
             </Link>
           </li>

@@ -6,7 +6,6 @@ import { KIND_LABEL, kindWord, type ParticleKind } from "@/lib/particles";
 import { FIELD_COLOURS } from "@/lib/theme";
 import type { GraphNode } from "@/lib/types";
 import { ParticleGlyph } from "./ParticleGlyph";
-import { useTheme } from "./use-theme";
 
 export type CreateParent = { id: string; title: string; kind: ParticleKind };
 
@@ -31,7 +30,6 @@ export function CreateParticleBox({
   inline?: boolean;
   onDone: (node: GraphNode | null) => void;
 }) {
-  const theme = useTheme();
   const [kind, setKind] = useState<ParticleKind>(defaultKind && kinds.includes(defaultKind) ? defaultKind : kinds[0]);
   const [title, setTitle] = useState(initialTitle);
   const [description, setDescription] = useState("");
@@ -144,8 +142,8 @@ export function CreateParticleBox({
                 aria-label={`Colour ${i + 1}`}
                 aria-checked={colour === c}
                 onClick={() => setColour(c)}
-                className={`h-5 w-5 rounded-full ${colour === c ? "ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--bg)]" : ""}`}
-                style={{ background: FIELD_COLOURS[theme][i] }}
+                className={`swatch h-5 w-5 rounded-full ${colour === c ? "ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--bg)]" : ""}`}
+                style={{ "--swatch-dark": c, "--swatch-light": FIELD_COLOURS.light[i] } as React.CSSProperties}
               />
             ))}
           </div>

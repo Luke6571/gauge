@@ -9,6 +9,9 @@ export type MapNode = {
   x: number | null;
   y: number | null;
   pinned: boolean;
+  /** A field's chosen colour (#rrggbb) and its place in the user's order. */
+  colour?: string | null;
+  sort_order?: number | null;
 };
 export type MapLink = { source: string; target: string; type: string; colour: string };
 export type MapEdge = { key: string; source: string; target: string; weight: number; types: string[] };

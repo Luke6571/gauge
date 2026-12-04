@@ -107,3 +107,14 @@ describe("neighboursOf", () => {
     expect(neighboursOf(scene(0), null)).toBeNull();
   });
 });
+
+describe("field colours on the map", () => {
+  it("every particle carries its field's chosen colour and the sidebar's order", () => {
+    const withColour = nodes.map((n) => (n.id === "b" ? { ...n, colour: "#F27D66", sort_order: 0 } : n));
+    const s = buildScene({ nodes: withColour, links, positions: layoutGraph(withColour), radii: new Map(), depth: 2, expanded: new Set(), fields: null, kinds: null });
+    const q3 = s.nodes.find((n) => n.id === "q3")!;
+    expect(q3.fieldColour).toBe("#F27D66");
+    expect(q3.fieldIndex).toBe(0);
+    expect(s.nodes.find((n) => n.id === "q1")!.fieldColour).toBeNull();
+  });
+});

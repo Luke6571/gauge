@@ -12,7 +12,7 @@ import { CreateParticleBox } from "./CreateParticleBox";
 import { DeleteNodeButton, NodeTitle } from "./NodeControls";
 import { ParticleGlyph } from "./ParticleGlyph";
 import { TREE_CHANGED } from "./Sidebar";
-import { useTheme } from "./use-theme";
+import { useSurfaceTheme } from "./use-theme";
 
 const MAX = 500;
 
@@ -29,7 +29,7 @@ export function FieldView({
   legacy: LegacyFieldNote | null;
 }) {
   const router = useRouter();
-  const colour = fieldColour(field.colour, colourIndex, useTheme());
+  const colour = fieldColour(field.colour, colourIndex, useSurfaceTheme());
   const [description, setDescription] = useState(field.description ?? "");
   const [saved, setSaved] = useState(field.description ?? "");
   const [error, setError] = useState<string | null>(null);

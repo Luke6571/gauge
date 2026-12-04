@@ -8,7 +8,8 @@ import { feynPoints, SHAPE_OF } from "@/lib/map/feynman";
 import { hadronRadii, layoutGraph } from "@/lib/map/layout";
 import { buildScene, neighboursOf, particleOf, type InteractionKind, type Particle } from "@/lib/map/physics";
 import { ancestorsOf, descendantCounts, dragGroup, searchNodes } from "@/lib/map/view";
-import { colourForField } from "@/lib/theme";
+import { byOrder } from "@/lib/fields";
+import { colourForField, fieldColour as colourOfField } from "@/lib/theme";
 import { useTheme } from "../use-theme";
 import { FieldCanvas, type FieldCanvasHandle } from "./FieldCanvas";
 
@@ -62,7 +63,7 @@ export function MapView({ nodes, links }: Props) {
   const focusParam = useSearchParams().get("focus");
   const focusId = focusParam && nodes.some((n) => n.id === focusParam) ? focusParam : null;
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(focusId ? ancestorsOf(nodes, focusId) : []));
-  const fields = useMemo(() => nodes.filter((n) => n.level === "field").sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id)), [nodes]);
+  const fields = useMemo(() => nodes.filter((n) => n.level === "field").sort((a, b) => byOrder(a, b) || a.id.localeCompare(b.id)), [nodes]);
   const [shownFields, setShownFields] = useState<Set<string>>(() => new Set(fields.map((f) => f.id)));
   const [shownKinds, setShownKinds] = useState<Set<InteractionKind>>(() => new Set(KINDS.map((k) => k.kind)));
   const [hovered, setHovered] = useState<string | null>(null);
@@ -166,7 +167,8 @@ export function MapView({ nodes, links }: Props) {
   };
   const fieldColour = (n: MapNode) => {
     const top = [n.id, ...ancestorsOf(nodes, n.id)].at(-1)!;
-    return colourForField(Math.max(0, fields.findIndex((f) => f.id === top)), theme);
+    const at = Math.max(0, fields.findIndex((f) => f.id === top));
+    return colourOfField(fields[at]?.colour, at, theme);
   };
   const present = (xs: string[]) => [...new Set(xs)].sort().join(",");
 
@@ -244,9 +246,9 @@ export function MapView({ nodes, links }: Props) {
               <span
                 className="h-2.5 w-2.5 rounded-full"
                 style={{
-                  background: shownFields.has(f.id) ? colourForField(i, theme) : "transparent",
-                  border: `1.5px solid ${colourForField(i, theme)}`,
-                  boxShadow: shownFields.has(f.id) ? `0 0 10px ${colourForField(i, theme)}` : undefined,
+                  background: shownFields.has(f.id) ? colourOfField(f.colour, i, theme) : "transparent",
+                  border: `1.5px solid ${colourOfField(f.colour, i, theme)}`,
+                  boxShadow: shownFields.has(f.id) ? `0 0 10px ${colourOfField(f.colour, i, theme)}` : undefined,
                 }}
               />
               <span className={`flex-1 truncate ${shownFields.has(f.id) ? "" : "text-[var(--muted)] line-through"}`}>{f.title}</span>
