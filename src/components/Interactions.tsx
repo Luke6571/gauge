@@ -9,6 +9,9 @@ import { INTERACTION_LABEL, kindOfLevel, type InteractionKind } from "@/lib/part
 import { LineSample } from "./map/LineSample";
 import { ParticleGlyph } from "./ParticleGlyph";
 
+/** Fired (with the particle's id) when its text was saved, so its list re-reads what the text made. */
+export const INTERACTIONS_CHANGED = "gauge:interactions-changed";
+
 const ORIGIN: Record<Interaction["origin"], string> = { text: "in text", manual: "by hand", ai: "suggested by AI" };
 const KINDS: InteractionKind[] = ["strong", "em", "weak", "higgs"];
 
@@ -24,6 +27,15 @@ export function Interactions({ nodeId, initial }: { nodeId: string; initial: Int
     if (res.ok) setList(res.data);
     router.refresh();
   }
+
+  useEffect(() => {
+    const onChange = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== nodeId) return;
+      void listInteractionsAction(nodeId).then((res) => res.ok && setList(res.data));
+    };
+    window.addEventListener(INTERACTIONS_CHANGED, onChange);
+    return () => window.removeEventListener(INTERACTIONS_CHANGED, onChange);
+  }, [nodeId]);
 
   async function add(targetId: string) {
     setError(null);

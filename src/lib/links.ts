@@ -81,11 +81,25 @@ export async function syncTextLinks(sb: SupabaseClient, sourceId: string, links:
     if (delErr) throw delErr;
   }
 
+  // Particles this one already interacts with by hand or through AI (any direction): the text adds nothing there.
+  const others = [...wanted.keys()];
+  const [outRows, inRows] = others.length
+    ? await Promise.all([
+        sb.from("links").select("target_id, origin").eq("source_id", sourceId).eq("status", "approved").in("target_id", others),
+        sb.from("links").select("source_id, origin").eq("target_id", sourceId).eq("status", "approved").in("source_id", others),
+      ])
+    : [{ data: [], error: null }, { data: [], error: null }];
+  if (outRows.error) throw outRows.error;
+  if (inRows.error) throw inRows.error;
+  const joined = new Set([
+    ...((outRows.data ?? []) as { target_id: string; origin: string | null }[]).filter((r) => r.origin !== "text").map((r) => r.target_id),
+    ...((inRows.data ?? []) as { source_id: string; origin: string | null }[]).filter((r) => r.origin !== "text").map((r) => r.source_id),
+  ]);
+
   for (const [targetId, l] of wanted) {
+    if (joined.has(targetId)) continue;
     const evidence = { text: l.text, blockId: l.blockId, targetBlockId: l.targetBlockId };
     const row = existing.find((r) => r.target_id === targetId);
-    // An approved hand-made or AI row already joins these two: leave it as it is.
-    if (row && row.status === "approved" && row.origin !== "text") continue;
     const { error: writeErr } = row
       ? await sb.from("links").update({ status: "approved", origin: "text", evidence }).eq("id", row.id)
       : await sb.from("links").insert({ source_id: sourceId, target_id: targetId, type_id: typeId, status: "approved", origin: "text", evidence });

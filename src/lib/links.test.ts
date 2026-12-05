@@ -41,7 +41,7 @@ describe("extractLinks", () => {
 });
 
 function db(links: Record<string, unknown>[], nodes = ["S", "T1", "T2", "T3", "T4", "T5"]) {
-  return fakeSupabase({ link_types: [{ id: "M", name: "mentions" }], links, nodes: nodes.map((id) => ({ id })) });
+  return fakeSupabase({ link_types: [{ id: "M", name: "mentions" }, { id: "R", name: "related" }], links, nodes: nodes.map((id) => ({ id })) });
 }
 const L = (targetId: string, status: string, origin = status === "suggested" || status === "rejected" ? "ai" : "text") => ({
   id: `l-${targetId}`, source_id: "S", target_id: targetId, type_id: "M", status, origin,
@@ -70,10 +70,13 @@ describe("syncTextLinks", () => {
     await syncTextLinks(s as never, "S", []);
     expect(s.db().links.map((r) => r.target_id).sort()).toEqual(["T1", "T2"]);
   });
-  it("leaves a hand-made row to the same particle alone and adds no duplicate", async () => {
-    const s = db([L("T1", "approved", "manual")]);
-    await syncTextLinks(s as never, "S", [ex("T1")]);
-    expect(s.db().links).toEqual([expect.objectContaining({ target_id: "T1", origin: "manual" })]);
+  it("adds no text link where a hand-made interaction already joins the two, either way round", async () => {
+    const s = db([
+      { id: "h1", source_id: "S", target_id: "T1", type_id: "R", status: "approved", origin: "manual" },
+      { id: "h2", source_id: "T2", target_id: "S", type_id: "R", status: "approved", origin: "manual" },
+    ]);
+    await syncTextLinks(s as never, "S", [ex("T1"), ex("T2"), ex("T3")]);
+    expect(s.db().links.map((r) => `${r.source_id}>${r.target_id}:${r.origin}`).sort()).toEqual(["S>T1:manual", "S>T3:text", "T2>S:manual"]);
   });
   it("stores the phrase as evidence", async () => {
     const s = db([]);

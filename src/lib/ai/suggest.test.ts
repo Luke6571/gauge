@@ -35,7 +35,7 @@ describe("suggestLinks", () => {
     const r = await suggestLinks(s as never, OWNER, "S", [{ phrase: "quantum tunneling", blockId: "b1", targetId: "T", rationale: "Fusion needs tunneling" }]);
     expect(r).toEqual([{ phrase: "quantum tunneling", result: "added" }]);
     expect(s.db().links).toEqual([
-      expect.objectContaining({ owner_id: OWNER, source_id: "S", target_id: "T", type_id: "M", status: "suggested", rationale: "Fusion needs tunneling", evidence: { phrase: "quantum tunneling", blockId: "b1", targetBlockId: "" } }),
+      expect.objectContaining({ owner_id: OWNER, source_id: "S", target_id: "T", type_id: "M", status: "suggested", origin: "ai", rationale: "Fusion needs tunneling", evidence: { phrase: "quantum tunneling", blockId: "b1", targetBlockId: "" } }),
     ]);
   });
   it("refuses phrases that are not in the page, unknown pages and self-links", async () => {

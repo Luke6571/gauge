@@ -56,6 +56,7 @@ export async function suggestLinks(sb: SupabaseClient, ownerId: string, sourceId
         target_id: idea.targetId,
         type_id: typeId,
         status: "suggested",
+        origin: "ai",
         rationale: idea.rationale,
         evidence: { phrase: idea.phrase, blockId: idea.blockId ?? "", targetBlockId: idea.targetBlockId ?? "" },
       });

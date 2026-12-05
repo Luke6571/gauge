@@ -10,6 +10,7 @@ import { FormattingToolbarController, getDefaultReactSlashMenuItems, SuggestionM
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { rejectLinkAction, saveNoteAction, searchLinkTargetsAction } from "@/app/actions";
+import { INTERACTIONS_CHANGED } from "../Interactions";
 import type { LinkTarget } from "@/lib/notes";
 import { PAGE_CHANGED } from "@/lib/page-changed";
 import { uploadFile } from "@/lib/upload-client";
@@ -135,10 +136,11 @@ export function NoteEditor({
         if (res.ok) {
           version.current = res.data.updatedAt;
           setState("saved");
+          window.dispatchEvent(new CustomEvent(INTERACTIONS_CHANGED, { detail: nodeId }));
         } else setState(res.error === PAGE_CHANGED ? "conflict" : "error");
       });
     },
-    [noteId],
+    [noteId, nodeId],
   );
   useAutosave(doc, save, 1000);
 

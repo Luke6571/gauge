@@ -125,3 +125,30 @@ describe("particles migration (0006)", () => {
     expect(rows).toEqual([{ status: "approved", origin: "text" }, { status: "suggested", origin: "ai" }]);
   });
 });
+
+describe("link origins backfill (0007)", () => {
+  it("marks text links and AI suggestions saved after 0006 without an origin", async () => {
+    const old = await freshDb({ upTo: "0006" });
+    const q = async (sql: string, p: unknown[] = []) => (await old.query<{ id: string }>(sql, p)).rows;
+    const [f] = await q(`insert into nodes (title, level) values ('F', 'field') returning id`);
+    const [a] = await q(`insert into nodes (title, level, parent_id) values ('A', 'topic', $1) returning id`, [f.id]);
+    const [b] = await q(`insert into nodes (title, level, parent_id) values ('B', 'topic', $1) returning id`, [f.id]);
+    const [c] = await q(`insert into nodes (title, level, parent_id) values ('C', 'topic', $1) returning id`, [f.id]);
+    const [mentions] = await q(`select id from link_types where name = 'mentions'`);
+    const [rel] = await q(`select id from link_types where name = 'related'`);
+    // As round 1 wrote them: no origin given, so the default 'manual'
+    await q(`insert into links (source_id, target_id, type_id, status, evidence) values ($1, $2, $3, 'approved', '{"text":"x"}')`, [a.id, b.id, mentions.id]);
+    await q(`insert into links (source_id, target_id, type_id, status, evidence) values ($1, $2, $3, 'suggested', '{"phrase":"y"}')`, [a.id, c.id, mentions.id]);
+    await q(`insert into links (source_id, target_id, type_id, status) values ($1, $2, $3, 'approved')`, [b.id, c.id, rel.id]);
+    await applyMigration(old, "0007");
+    await asUser(old, OWNER_A);
+    const rows = (await old.query<{ status: string; origin: string; t: string }>(
+      `select l.status, l.origin, t.name as t from links l join link_types t on t.id = l.type_id order by t.name, l.status`,
+    )).rows;
+    expect(rows).toEqual([
+      { status: "approved", origin: "text", t: "mentions" },
+      { status: "suggested", origin: "ai", t: "mentions" },
+      { status: "approved", origin: "manual", t: "related" },
+    ]);
+  });
+});

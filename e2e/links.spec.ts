@@ -66,6 +66,11 @@ test("selecting a phrase links it to a section of another particle; interactions
         }),
       ]);
 
+    // The list follows the text without a reload
+    await expect(
+      page.getByRole("region", { name: "Interactions" }).getByRole("listitem").filter({ hasText: `Quantum Tunneling ${stamp}` }),
+    ).toContainText("in text");
+
     await link.click();
     await expect(page).toHaveURL(new RegExp(`/node/${qt}#h-stellar$`));
     const list = page.getByRole("region", { name: "Interactions" });
