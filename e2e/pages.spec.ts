@@ -419,3 +419,60 @@ test("neutrinos live in the text", async ({ page }) => {
     await cleanup(page, s);
   }
 });
+
+test("a hadron holds its quarks as blocks", async ({ page }) => {
+  const s = stamp + 20;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Blocks ${s}`, "field");
+    const hadron = await makeNode(`Vectors ${s}`, "topic", field);
+    const a = await makeNode(`Span ${s}`, "concept", hadron);
+    await makeNode(`Basis ${s}`, "concept", hadron);
+    const block = (title: string) => page.locator(".bn-editor [data-content-type='particlePage']", { hasText: title });
+
+    await page.goto(`/node/${hadron}`);
+    await page.waitForLoadState("networkidle");
+    await expect(block(`Span ${s}`)).toBeVisible();
+    await expect(block(`Basis ${s}`)).toBeVisible();
+    await waitSaved(page); // the blocks added on open are saved
+
+    // /quark makes a new quark right where it was typed
+    await page.locator(".bn-editor").first().click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/quark");
+    await page.keyboard.press("Enter");
+    const nameBox = page.getByLabel("New quark name");
+    await nameBox.fill(`Dimension ${s}`);
+    await nameBox.press("Enter");
+    await expect(block(`Dimension ${s}`)).toBeVisible();
+    const { data: c } = await admin().from("nodes").select("level, parent_id").eq("title", `Dimension ${s}`).single();
+    expect(c).toEqual({ level: "concept", parent_id: hadron });
+    await expect(page.getByRole("complementary", { name: "Particles" }).getByText(`Dimension ${s}`)).toBeVisible({ timeout: 15_000 });
+    await waitSaved(page);
+
+    // A deleted block comes back at the end
+    await block(`Basis ${s}`).hover();
+    await page.locator(".bn-side-menu [draggable='true']").click(); // the block's handle opens its menu
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await expect(block(`Basis ${s}`)).toHaveCount(0);
+    await waitSaved(page);
+    await page.reload();
+    await expect(page.locator(".bn-editor [data-content-type='particlePage']").last()).toContainText(`Basis ${s}`);
+    await waitSaved(page);
+
+    // Clicking a block opens the quark
+    await block(`Span ${s}`).getByRole("link").click();
+    await expect(page).toHaveURL(new RegExp(`/node/${a}$`), { timeout: 15_000 });
+
+    // A quark that leaves the hadron leaves its text too
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Deconfine" }).click();
+    await expect(page.locator("main").getByText("Lepton", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await page.goto(`/node/${hadron}`);
+    await expect(block(`Basis ${s}`)).toBeVisible();
+    await expect(block(`Span ${s}`)).toHaveCount(0);
+  } finally {
+    await cleanup(page, s);
+  }
+});

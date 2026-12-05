@@ -9,7 +9,7 @@ import { BlockNoteView } from "@blocknote/mantine";
 import { FormattingToolbarController, getDefaultReactSlashMenuItems, SuggestionMenuController, useCreateBlockNote } from "@blocknote/react";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { createForInteractAction, rejectLinkAction, saveNoteAction, searchHadronsAction, searchLinkTargetsAction } from "@/app/actions";
+import { createForInteractAction, createParticleAction, rejectLinkAction, saveNoteAction, searchHadronsAction, searchLinkTargetsAction } from "@/app/actions";
 import { TREE_CHANGED } from "../Sidebar";
 import { INTERACTIONS_CHANGED } from "../Interactions";
 import type { LinkTarget } from "@/lib/notes";
@@ -19,7 +19,8 @@ import { InteractPicker, type CreateRequest, type Here } from "./link-picker";
 import { GaugeFormattingToolbar, type SelectionForLink } from "./link-toolbar";
 import { groupItems } from "./menu-groups";
 import { ExistingPagesContext, type ExistingTargets } from "./node-link";
-import { ensureNeutrinoLines } from "@/lib/note-blocks";
+import { ensureNeutrinoLines, ensureQuarkBlocks, pageBlock } from "@/lib/note-blocks";
+import { ParticlesContext, type ParticleInfo } from "./particle-page";
 import { toPlainText } from "./plain-text";
 import { schema, type GaugeEditor } from "./schema";
 import { findSuggestionRange, setSuggestions, suggestionsPlugin, type OpenSuggestion, type PendingSuggestion } from "./suggestions";
@@ -59,17 +60,28 @@ function caretBox(editor: GaugeEditor) {
   return { top: c.bottom + 8, left: c.left };
 }
 
-/** `/neutrino`: name it, and it is created here with its name as highlighted words. */
-function particleItems(editor: GaugeEditor, setNaming: (at: { top: number; left: number }) => void) {
-  return [
+type Naming = { kind: "neutrino" | "quark"; top: number; left: number };
+
+/** `/neutrino`: name it, and it is created here with its name as highlighted words. `/quark` (in a hadron): a new quark, as a block right here. */
+function particleItems(editor: GaugeEditor, inHadron: boolean, setNaming: (n: Naming) => void) {
+  const items = [
     {
       title: "Neutrino",
       subtext: "A small fact, highlighted in the text; opens beside it",
       aliases: ["neutrino", "nu", "fact"],
       group: "Particles",
-      onItemClick: () => setNaming(caretBox(editor)),
+      onItemClick: () => setNaming({ kind: "neutrino", ...caretBox(editor) }),
     },
   ];
+  if (inHadron)
+    items.push({
+      title: "Quark",
+      subtext: "A new quark of this hadron, as a page right here",
+      aliases: ["quark", "page", "subpage"],
+      group: "Particles",
+      onItemClick: () => setNaming({ kind: "quark", ...caretBox(editor) }),
+    });
+  return items;
 }
 
 function mathItems(editor: GaugeEditor) {
@@ -110,7 +122,10 @@ export function NoteEditor({
   updatedAt,
   here,
   neutrinos = [],
+  quarks,
 }: {
+  /** A hadron's quarks: each has one block in its text (a missing one is added at the end when it opens). */
+  quarks?: { id: string; title: string; symbol: string | null }[];
   here: Here;
   /** This particle's neutrinos: any with no words in the note get a line at the end when it opens. */
   neutrinos?: { id: string; title: string }[];
@@ -124,7 +139,12 @@ export function NoteEditor({
   // Pages known to exist: those linked when the page loaded, plus any linked since ("Link to page").
   const [linked, setLinked] = useState<ExistingTargets>({});
   const existing = useMemo(() => ({ ...existingAtLoad, ...linked }), [existingAtLoad, linked]);
-  const [naming, setNaming] = useState<{ top: number; left: number } | null>(null);
+  const [naming, setNaming] = useState<Naming | null>(null);
+  const [madeQuarks, setMadeQuarks] = useState<Record<string, ParticleInfo>>({});
+  const particles = useMemo(
+    () => ({ ...Object.fromEntries((quarks ?? []).map((q) => [q.id, { title: q.title, symbol: q.symbol, kind: "quark" as const }])), ...madeQuarks }),
+    [quarks, madeQuarks],
+  );
   const [linking, setLinking] = useState<SelectionForLink | null>(null);
   useEffect(() => {
     if (!linking) return;
@@ -165,16 +185,16 @@ export function NoteEditor({
     },
   });
 
-  // A neutrino whose words were deleted gets a line at the end, so it is never lost (saved like any edit).
+  // When it opens: a neutrino whose words were deleted gets a line at the end, and a hadron has exactly one
+  // block per quark (missing ones at the end), so neither is ever lost. Saved like any edit.
   const repaired = useRef(false);
   useEffect(() => {
     if (repaired.current) return;
     repaired.current = true;
-    const { content, changed } = ensureNeutrinoLines(editor.document as unknown[], neutrinos);
-    if (!changed) return;
-    const added = content.slice(editor.document.length);
-    editor.insertBlocks(added as never, editor.document[editor.document.length - 1], "after");
-  }, [editor, neutrinos]);
+    const q = quarks ? ensureQuarkBlocks(editor.document as unknown[], quarks.map((x) => x.id)) : { content: editor.document as unknown[], changed: false };
+    const n = ensureNeutrinoLines(q.content, neutrinos);
+    if (q.changed || n.changed) editor.replaceBlocks(editor.document, n.content as never);
+  }, [editor, neutrinos, quarks]);
 
   // Saves run one at a time and carry the version this editor last saw, so a page changed elsewhere
   // (another tab, or a link accepted on Review) is never silently overwritten.
@@ -257,6 +277,7 @@ export function NoteEditor({
         ) : state === "saving" ? "Saving…" : state === "unsaved" ? "Unsaved changes" : state === "error" ? "Not saved — retrying on next edit" : "Saved"}
       </span>
       <ExistingPagesContext.Provider value={existing}>
+      <ParticlesContext.Provider value={particles}>
       <BlockNoteView editor={editor} slashMenu={false} formattingToolbar={false} theme="light" onChange={() => {
           setState((st) => (st === "conflict" ? st : "unsaved"));
           setDoc(editor.document as unknown[]);
@@ -264,11 +285,12 @@ export function NoteEditor({
         <SuggestionMenuController
           triggerCharacter="/"
           getItems={async (query) =>
-            filterSuggestionItems(groupItems([...getDefaultReactSlashMenuItems(editor), ...mathItems(editor), ...particleItems(editor, setNaming)]), query)
+            filterSuggestionItems(groupItems([...getDefaultReactSlashMenuItems(editor), ...mathItems(editor), ...particleItems(editor, here.kind === "hadron", setNaming)]), query)
           }
         />
         <FormattingToolbarController formattingToolbar={() => <GaugeFormattingToolbar onLink={setLinking} />} />
       </BlockNoteView>
+      </ParticlesContext.Provider>
       </ExistingPagesContext.Provider>
       {linking &&
         createPortal(
@@ -291,14 +313,29 @@ export function NoteEditor({
       {naming &&
         createPortal(
           <NameBox
-            label="New neutrino name"
-            placeholder="Name the neutrino…"
+            label={`New ${naming.kind} name`}
+            placeholder={`Name the ${naming.kind}…`}
             style={{ position: "fixed", top: naming.top, left: naming.left }}
             onClose={() => {
               setNaming(null);
               editor.focus();
             }}
             onSubmit={async (name) => {
+              if (naming.kind === "quark") {
+                const res = await createParticleAction({ title: name, parentId: here.id, kind: "quark" });
+                if (!res.ok) throw new Error(res.error);
+                const q = res.data;
+                setMadeQuarks((prev) => ({ ...prev, [q.id]: { title: q.title, symbol: q.symbol ?? null, kind: "quark" } }));
+                window.dispatchEvent(new Event(TREE_CHANGED));
+                setNaming(null);
+                editor.focus();
+                // Where "/quark" was typed: an empty line becomes the block; otherwise it goes just after.
+                const at = editor.getTextCursorPosition().block;
+                const empty = at.type === "paragraph" && Array.isArray(at.content) && at.content.length === 0;
+                if (empty) editor.replaceBlocks([at], [pageBlock(q.id) as never]);
+                else editor.insertBlocks([pageBlock(q.id) as never], at, "after");
+                return;
+              }
               const t = await createTarget({ kind: "neutrino", name });
               if (!t) return;
               setLinked((prev) => ({ ...prev, [t.nodeId]: { level: t.level } }));

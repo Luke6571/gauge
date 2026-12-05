@@ -45,6 +45,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   };
   const [page, children, interactions] = await Promise.all([getPage(supabase, id), listChildren(supabase, id), listInteractions(supabase, id)]);
   const neutrinos = children.filter((c) => c.level === "detail").map((c) => ({ id: c.id, title: c.title }));
+  const quarks = kind === "hadron" ? children.filter((c) => c.level === "concept").map((c) => ({ id: c.id, title: c.title, symbol: c.symbol ?? null })) : undefined;
   const pending = await listPending(supabase, id);
   const suggestions = pending.links
     .filter((l) => l.stillThere)
@@ -72,7 +73,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
       <Moves key={`moves-${node.id}`} id={node.id} kind={kind} field={ancestors[0]?.title ?? ""} />
       <Interactions key={node.id} nodeId={node.id} initial={interactions} />
       <div className="-mx-12 pt-4">
-        <NoteEditor key={page.id} here={here} noteId={page.id} nodeId={node.id} initialContent={page.content} existing={existing} neutrinos={neutrinos} suggestions={suggestions} updatedAt={page.updated_at} />
+        <NoteEditor key={page.id} here={here} noteId={page.id} nodeId={node.id} initialContent={page.content} existing={existing} neutrinos={neutrinos} quarks={quarks} suggestions={suggestions} updatedAt={page.updated_at} />
       </div>
     </main>
     </PeekHost>
