@@ -14,7 +14,7 @@ const InlineMath = createReactInlineContentSpec(
   {
     render: ({ inlineContent, updateInlineContent }) => (
       <span
-        className="cursor-pointer rounded px-0.5 hover:bg-neutral-100"
+        className="cursor-pointer rounded px-0.5 hover:bg-[var(--chip)]"
         onClick={() => {
           const tex = window.prompt("Inline LaTeX", inlineContent.props.tex);
           if (tex !== null) updateInlineContent({ type: "math", props: { tex } });

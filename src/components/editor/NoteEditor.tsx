@@ -27,6 +27,7 @@ import { schema, type GaugeEditor } from "./schema";
 import { findSuggestionRange, setSuggestions, suggestionsPlugin, type OpenSuggestion, type PendingSuggestion } from "./suggestions";
 import { useAutosave } from "./use-autosave";
 import { useUnsavedGuard } from "./use-unsaved-guard";
+import { useTheme } from "../use-theme";
 
 type SaveState = "saved" | "unsaved" | "saving" | "error" | "conflict";
 
@@ -177,6 +178,7 @@ export function NoteEditor({
   const [doc, setDoc] = useState<unknown[]>(initialContent);
   const [state, setState] = useState<SaveState>("saved");
 
+  const theme = useTheme();
   const editor = useCreateBlockNote({
     schema,
     initialContent: initialContent.length ? (initialContent as never) : undefined,
@@ -272,9 +274,9 @@ export function NoteEditor({
 
   return (
     <div className="relative">
-      <span className="absolute -top-6 right-0 text-xs text-neutral-400" aria-live="polite">
+      <span className="absolute -top-6 right-0 text-xs text-[var(--muted)]" aria-live="polite">
         {state === "conflict" ? (
-          <span className="text-amber-700">
+          <span className="text-amber-500">
             {PAGE_CHANGED}{" "}
             <button className="underline" onClick={() => window.location.reload()}>
               Reload
@@ -284,7 +286,7 @@ export function NoteEditor({
       </span>
       <ExistingPagesContext.Provider value={existing}>
       <ParticlesContext.Provider value={particles}>
-      <BlockNoteView editor={editor} slashMenu={false} formattingToolbar={false} theme="light" onChange={() => {
+      <BlockNoteView editor={editor} slashMenu={false} formattingToolbar={false} theme={theme} onChange={() => {
           setState((st) => (st === "conflict" ? st : "unsaved"));
           setDoc(editor.document as unknown[]);
         }}>
@@ -360,17 +362,17 @@ export function NoteEditor({
           <div
             role="dialog"
             aria-label="Suggested link"
-            className="z-50 w-72 rounded-lg border border-neutral-200 bg-white p-3 text-sm shadow-lg"
+            className="z-50 w-72 rounded-lg border border-[var(--border)] bg-[var(--menu)] p-3 text-sm shadow-lg"
             style={{ position: "fixed", top: open.top, left: open.left }}
             onMouseDown={(e) => e.stopPropagation()}
           >
             <p className="font-medium">Link to {open.suggestion.targetTitle}</p>
-            {open.suggestion.rationale && <p className="mt-1 text-neutral-500">{open.suggestion.rationale}</p>}
+            {open.suggestion.rationale && <p className="mt-1 text-[var(--muted)]">{open.suggestion.rationale}</p>}
             <div className="mt-3 flex gap-2">
               <button className="rounded bg-violet-600 px-3 py-1 text-white" onClick={() => acceptSuggestion(open)}>
                 ✓ Accept
               </button>
-              <button className="rounded border border-neutral-300 px-3 py-1" onClick={() => rejectSuggestion(open)}>
+              <button className="rounded border border-[var(--border)] px-3 py-1" onClick={() => rejectSuggestion(open)}>
                 ✕ Reject
               </button>
             </div>

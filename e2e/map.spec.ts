@@ -20,6 +20,7 @@ test("the map zooms from fields to concepts, merges links, filters, searches and
       target_id: tun,
       type_id: type!.id,
       status: "approved",
+      origin: "text",
       owner_id: process.env.ALLOWED_USER_ID,
     });
     if (error) throw error;

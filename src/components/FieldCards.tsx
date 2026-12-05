@@ -92,7 +92,7 @@ export function SampleControls({ loaded, old = false }: { loaded: boolean; old?:
         interactions, to show how it all fits. Your own particles are never touched.
       </p>
       {loaded && old && (
-        <p role="note" className="mb-3 text-amber-700">
+        <p role="note" className="mb-3 text-amber-500">
           The samples have changed: Remove samples, then Load samples to get the new ones.
         </p>
       )}

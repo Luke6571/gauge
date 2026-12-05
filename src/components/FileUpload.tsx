@@ -37,7 +37,7 @@ export function FileUpload({ nodeId }: { nodeId: string }) {
       onDragOver={(e) => (e.preventDefault(), setOver(true))}
       onDragLeave={() => setOver(false)}
       onDrop={onDrop}
-      className={`rounded border-2 border-dashed p-4 text-sm ${over ? "border-blue-500 bg-blue-50" : "border-neutral-300"}`}
+      className={`rounded border-2 border-dashed p-4 text-sm ${over ? "border-blue-500 bg-[var(--chip)]" : "border-[var(--border)]"}`}
     >
       <label className="cursor-pointer">
         <span className="underline">Upload PDFs or images</span> or drop them here (max 200 MB each)
@@ -51,8 +51,8 @@ export function FileUpload({ nodeId }: { nodeId: string }) {
         />
       </label>
       {progress !== null && (
-        <div className="mt-2 h-2 w-full rounded bg-neutral-200">
-          <div className="h-2 rounded bg-blue-500" style={{ width: `${Math.round(progress * 100)}%` }} />
+        <div className="mt-2 h-2 w-full rounded bg-[var(--chip)]">
+          <div className="h-2 rounded bg-[var(--chip)]0" style={{ width: `${Math.round(progress * 100)}%` }} />
         </div>
       )}
       {error && <p role="alert" className="mt-2 text-red-600">{error}</p>}

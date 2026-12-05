@@ -13,7 +13,7 @@ function LinkToPageButton({ onLink }: { onLink: (sel: SelectionForLink) => void 
       className="bn-button"
       label="Interact"
       mainTooltip="Interact: point these words at a particle"
-      icon={<span className="px-1 text-xs font-semibold text-blue-700">↗ Interact</span>}
+      icon={<span className="px-1 text-xs font-semibold text-[var(--accent)]">↗ Interact</span>}
       onClick={() => {
         const { from, to } = editor.prosemirrorState.selection;
         const text = editor.getSelectedText();

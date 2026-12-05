@@ -14,7 +14,7 @@ async function ReviewList() {
 
   if (!links.length && !pages.length) {
     return (
-      <p className="text-neutral-500">
+      <p className="text-[var(--muted)]">
         Nothing waiting. Ask Claude to “go through my new notes in Gauge” and its suggestions will show up here and in your particles.
       </p>
     );
@@ -31,11 +31,11 @@ async function ReviewList() {
               <li key={p.id} className="flex items-start justify-between gap-4 p-3 text-sm" data-testid="page-suggestion">
                 <span>
                   <span className="font-medium">{p.title}</span>{" "}
-                  <span className="text-neutral-500">
+                  <span className="text-[var(--muted)]">
                     ({kindWord(kindOfLevel(p.level))}
                     {p.parentTitle ? ` in ${p.parentTitle}` : ""})
                   </span>
-                  {p.rationale && <span className="block text-neutral-500">{p.rationale}</span>}
+                  {p.rationale && <span className="block text-[var(--muted)]">{p.rationale}</span>}
                 </span>
                 <ReviewButtons kind="page" id={p.id} />
               </li>
@@ -53,8 +53,8 @@ async function ReviewList() {
               <li key={l.id} className="flex items-start justify-between gap-4 p-3 text-sm" data-testid="link-suggestion">
                 <span>
                   “{l.phrase}” → <span className="font-medium">{l.targetTitle}</span>
-                  {l.rationale && <span className="block text-neutral-500">{l.rationale}</span>}
-                  {!l.stillThere && <span className="block text-amber-700">These words are no longer in the particle.</span>}
+                  {l.rationale && <span className="block text-[var(--muted)]">{l.rationale}</span>}
+                  {!l.stillThere && <span className="block text-amber-500">These words are no longer in the particle.</span>}
                 </span>
                 <ReviewButtons kind="link" id={l.id} canAccept={l.stillThere} />
               </li>
@@ -72,7 +72,7 @@ export default function ReviewPage() {
     <AppShell>
       <main className="mx-auto max-w-3xl space-y-6 px-12 py-8">
         <h1 className="text-2xl font-semibold">Review</h1>
-        <Suspense fallback={<p className="text-neutral-400">Loading…</p>}>
+        <Suspense fallback={<p className="text-[var(--muted)]">Loading…</p>}>
           <ReviewList />
         </Suspense>
       </main>

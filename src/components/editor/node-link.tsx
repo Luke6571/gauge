@@ -33,7 +33,7 @@ export function NodeLinkView({ targetId, targetBlockId, missing, text, children,
   const body = children ?? text;
   if (missing) {
     return (
-      <span title="Particle was deleted" className="text-neutral-400 line-through" ref={contentRef}>
+      <span title="Particle was deleted" className="text-[var(--muted)] line-through" ref={contentRef}>
         {body}
       </span>
     );

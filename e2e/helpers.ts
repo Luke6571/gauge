@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 
 export const admin = () =>
@@ -90,4 +90,29 @@ export async function waitSaved(page: Page) {
   await expect(page.getByText("Saved", { exact: true })).toBeVisible({
     timeout: 10_000,
   });
+}
+
+/** Luminance (0 dark … 1 light) of what an element is drawn on: its own background, else the nearest ancestor's. */
+export async function groundLuminance(el: Locator): Promise<number> {
+  return el.evaluate((node) => {
+    let cur: Element | null = node;
+    while (cur) {
+      const m = getComputedStyle(cur).backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [0, 0, 0, 0];
+      if ((m[3] ?? 1) > 0.5) return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255;
+      cur = cur.parentElement;
+    }
+    return 1; // the canvas is white
+  });
+}
+
+/** Luminance of an element's text colour. */
+export async function inkLuminance(el: Locator): Promise<number> {
+  return el.evaluate((node) => {
+    const m = getComputedStyle(node).color.match(/[\d.]+/g)!.map(Number);
+    return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) / 255;
+  });
+}
+
+export async function setTheme(page: Page, theme: "dark" | "light") {
+  await page.context().addCookies([{ name: "gauge-theme", value: theme, url: page.url().startsWith("http") ? new URL(page.url()).origin : "http://localhost:3000" }]);
 }

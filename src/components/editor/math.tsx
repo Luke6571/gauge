@@ -13,7 +13,7 @@ export function MathView({ tex, display = false }: { tex: string; display?: bool
 
   if ("error" in result) {
     return (
-      <span role="alert" className="rounded bg-red-50 px-1 font-mono text-xs text-red-700" title={result.error}>
+      <span role="alert" className="rounded bg-red-500/10 px-1 font-mono text-xs text-red-500" title={result.error}>
         {tex} — {result.error}
       </span>
     );

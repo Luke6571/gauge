@@ -19,7 +19,7 @@ export const PdfBlock = createReactBlockSpec(
       }} />;
       return (
         <div className="w-full" contentEditable={false}>
-          <div className="mb-1 flex items-center gap-3 text-sm text-neutral-500">
+          <div className="mb-1 flex items-center gap-3 text-sm text-[var(--muted)]">
             <span>📄 {block.props.name || "PDF"}</span>
             <a href={block.props.url} target="_blank" rel="noreferrer" className="underline">
               Open
@@ -35,7 +35,7 @@ export const PdfBlock = createReactBlockSpec(
 function PdfPicker({ onPick }: { onPick: (file: File) => Promise<void> }) {
   const [state, setState] = useState<"idle" | "uploading" | "error">("idle");
   return (
-    <label className="block w-full cursor-pointer rounded border-2 border-dashed p-4 text-sm text-neutral-500" contentEditable={false}>
+    <label className="block w-full cursor-pointer rounded border-2 border-dashed p-4 text-sm text-[var(--muted)]" contentEditable={false}>
       {state === "uploading" ? "Uploading…" : state === "error" ? "Upload failed — click to try again" : "Click to add a PDF"}
       <input
         type="file"

@@ -3,11 +3,11 @@ import { Sidebar } from "./Sidebar";
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
-    <div className="light-surface flex min-h-[calc(100vh-56px)]">
-      <Suspense fallback={<aside className="w-64 shrink-0 border-r bg-neutral-50" />}>
+    <div className="flex min-h-[calc(100vh-56px)]">
+      <Suspense fallback={<aside className="w-64 shrink-0 border-r border-[var(--border)] bg-[var(--bg)]" />}>
         <Sidebar />
       </Suspense>
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="min-w-0 flex-1 bg-[var(--page)]">{children}</div>
     </div>
   );
 }

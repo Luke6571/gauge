@@ -51,7 +51,7 @@ export function TidyView({ state }: { state: Tidy }) {
                       Into words
                     </button>
                   )}
-                  <button disabled={pending} aria-label={`Delete ${h.source.title} → ${h.target.title}`} onClick={() => act(() => deleteHandMadeAction([h.id]))} className="rounded px-2 py-0.5 text-xs text-red-600 hover:bg-red-500/10">
+                  <button disabled={pending} aria-label={`Delete ${h.source.title} → ${h.target.title}`} onClick={() => act(() => deleteHandMadeAction([h.id]))} className="rounded px-2 py-0.5 text-xs text-red-600 hover:bg-red-500/100/10">
                     Delete
                   </button>
                 </span>

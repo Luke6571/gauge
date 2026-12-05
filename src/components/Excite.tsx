@@ -22,7 +22,7 @@ export function Excite({ id, initial, compact = false }: { id: string; initial: 
   if (!state.decaying && !message) return null;
   return (
     <span className="inline-flex items-center gap-2 text-sm normal-case tracking-normal">
-      {state.decaying && !compact && <span className="font-mono text-xs text-amber-600">Decaying · {Math.floor(state.freshness * 100)}%</span>}
+      {state.decaying && !compact && <span className="font-mono text-xs text-amber-500">Decaying · {Math.floor(state.freshness * 100)}%</span>}
       {state.decaying && (
         <button type="button" disabled={pending} onClick={excite} className="rounded border border-amber-500/60 px-2 py-0.5 text-xs text-[var(--ink)] hover:bg-amber-500/10 disabled:opacity-50">
           {state.pendingSince ? "Excite (1 of 2)" : "Excite"}

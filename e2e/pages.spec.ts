@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import path from "node:path";
-import { admin, cleanup, makeNode, signIn, waitSaved } from "./helpers";
+import { admin, cleanup, groundLuminance, inkLuminance, makeNode, setTheme, signIn, waitSaved } from "./helpers";
 
 const stamp = Date.now();
 
@@ -280,8 +280,8 @@ test("field: colour, hide, overview", async ({ page }) => {
     const hadron = await makeNode(`Spin ${s}`, "topic", field);
     const q = await makeNode(`Pauli ${s}`, "concept", hadron);
     const l = await makeNode(`Eigen ${s}`, "concept", other);
-    const { data: type } = await admin().from("link_types").select("id").eq("name", "related").single();
-    await admin().from("links").insert({ source_id: q, target_id: l, type_id: type!.id, status: "approved", origin: "manual", owner_id: process.env.ALLOWED_USER_ID });
+    const { data: type } = await admin().from("link_types").select("id").eq("name", "mentions").single();
+    await admin().from("links").insert({ source_id: q, target_id: l, type_id: type!.id, status: "approved", origin: "text", owner_id: process.env.ALLOWED_USER_ID });
 
     await page.goto(`/node/${field}`);
     await expect(page.getByLabel("Overview")).toHaveText("1 hadron · 1 quark · 0 leptons · 0 neutrinos");
@@ -509,6 +509,63 @@ test("a hadron can hold neutrinos of its own", async ({ page }) => {
     await page.goto(`/node/${nu!.id}`);
     await expect(page).toHaveURL(new RegExp(`/node/${hadron}\\?peek=${nu!.id}`), { timeout: 15_000 });
     await expect(page.getByRole("dialog", { name: `identity ${s}` })).toBeVisible({ timeout: 15_000 });
+  } finally {
+    await cleanup(page, s);
+  }
+});
+
+test("dark theme: a particle page has no light surfaces", async ({ page }) => {
+  const s = stamp + 20;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Dark ${s}`, "field");
+    const hadron = await makeNode(`Groups ${s}`, "topic", field);
+    const other = await makeNode(`Cosets ${s}`, "concept", hadron);
+    const q = await makeNode(`Lagrange ${s}`, "concept", hadron);
+    const nu = await makeNode(`Index ${s}`, "detail", q);
+    const nl = (targetId: string, text: string) => ({ type: "nodeLink", props: { targetId, targetBlockId: "", label: text }, content: [{ type: "text", text, styles: {} }] });
+    await admin().from("notes").insert({
+      node_id: q,
+      owner_id: (await admin().from("nodes").select("owner_id").eq("id", q).single()).data!.owner_id,
+      plain_text: "",
+      content: [
+        { type: "paragraph", props: {}, content: [{ type: "text", text: "Order divides by ", styles: {} }, nl(other, "cosets"), { type: "text", text: " and the ", styles: {} }, nl(nu, "index"), { type: "text", text: " plain words here", styles: {} }], children: [] },
+        { type: "paragraph", props: {}, content: [{ type: "math", props: { tex: "|G| = [G:H]|H|" } }], children: [] },
+      ],
+    });
+    await setTheme(page, "dark");
+    await page.goto(`/node/${q}`);
+    await page.waitForLoadState("networkidle");
+    const editor = page.locator(".bn-editor").first();
+    expect(await groundLuminance(page.locator("main"))).toBeLessThan(0.3);
+    expect(await groundLuminance(editor)).toBeLessThan(0.3);
+    expect(await inkLuminance(editor)).toBeGreaterThan(0.6);
+    expect(await inkLuminance(page.locator(".bn-editor .gauge-link"))).toBeGreaterThan(0.45);
+
+    // Selection toolbar and the Interact picker
+    await page.getByText("plain words here").dblclick();
+    const toolbar = page.locator(".bn-formatting-toolbar");
+    await expect(toolbar).toBeVisible();
+    expect(await groundLuminance(toolbar)).toBeLessThan(0.3);
+    await page.getByRole("button", { name: /Interact/ }).click();
+    const picker = page.getByRole("dialog", { name: /Interact/ });
+    await expect(picker).toBeVisible();
+    expect(await groundLuminance(picker)).toBeLessThan(0.3);
+    await page.keyboard.press("Escape");
+
+    // Neutrino peek
+    await page.locator(".bn-editor .gauge-neutrino").click();
+    const peek = page.getByRole("dialog", { name: `Index ${s}` });
+    await expect(peek).toBeVisible();
+    expect(await groundLuminance(peek)).toBeLessThan(0.3);
+    if (process.env.SHOTS) await page.screenshot({ path: "docs/superpowers/screenshots/round5-dark.png" });
+
+    // Light theme still works
+    await setTheme(page, "light");
+    await page.goto(`/node/${q}`);
+    await page.waitForLoadState("networkidle");
+    expect(await groundLuminance(page.locator(".bn-editor").first())).toBeGreaterThan(0.8);
+    expect(await inkLuminance(page.locator(".bn-editor").first())).toBeLessThan(0.3);
   } finally {
     await cleanup(page, s);
   }
