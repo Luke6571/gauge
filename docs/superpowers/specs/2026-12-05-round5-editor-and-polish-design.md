@@ -171,8 +171,8 @@ that page corresponding to that interaction."
   selection is code.
 - Inline code reads well in both themes: monospace (`--font-mono`), a light `--chip` background,
   small padding, rounded.
-- **My call:** typing text between backticks (`` `x` ``) also makes it inline code, if BlockNote
-  doesn't already do this.
+- **Only the button makes inline code** (user's decision): select text, click the button. Typing
+  backticks does nothing special. If BlockNote turns `` `x` `` into code by itself, that is switched off.
 
 ### 10. The Interact button fits inside the toolbar (item 10)
 
