@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fakeSupabase } from "../../test/fakes/supabase";
-import { addInteraction, listInteractions, removeInteraction } from "./interactions";
+import { listInteractions } from "./interactions";
 
 const node = (id: string, title: string, level: string, parent_id: string | null) => ({ id, title, level, parent_id });
 const nodes = [
@@ -26,7 +26,7 @@ describe("listInteractions", () => {
       nodes,
       link_types: types,
       links: [
-        link("1", "A", "L", "text", { evidence: { text: "Planck's constant" } }),
+        link("1", "A", "L", "text", { evidence: { text: "Planck's constant", blockId: "b7" } }),
         link("2", "B", "A", "manual"),
         link("3", "A", "N", "ai"),
         link("4", "A", "GONE", "manual"),
@@ -34,40 +34,9 @@ describe("listInteractions", () => {
       ],
     });
     expect(await listInteractions(s as never, "A")).toEqual([
-      { id: "2", other: { id: "B", title: "Bloch", kind: "quark" }, direction: "in", origin: "manual", kind: "strong", text: null },
-      { id: "1", other: { id: "L", title: "Planck", kind: "lepton" }, direction: "out", origin: "text", kind: "em", text: "Planck's constant" },
-      { id: "3", other: { id: "N", title: "h value", kind: "neutrino" }, direction: "out", origin: "ai", kind: "weak", text: null },
+      { id: "2", other: { id: "B", title: "Bloch", kind: "quark" }, direction: "in", origin: "manual", kind: "strong", text: null, blockId: null },
+      { id: "1", other: { id: "L", title: "Planck", kind: "lepton" }, direction: "out", origin: "text", kind: "em", text: "Planck's constant", blockId: "b7" },
+      { id: "3", other: { id: "N", title: "h value", kind: "neutrino" }, direction: "out", origin: "ai", kind: "weak", text: null, blockId: null },
     ]);
-  });
-});
-
-describe("addInteraction", () => {
-  const fresh = (links: Record<string, unknown>[] = []) => fakeSupabase({ nodes, link_types: types, links });
-  it("adds a hand-made interaction", async () => {
-    const s = fresh();
-    await addInteraction(s as never, { sourceId: "F", targetId: "G" });
-    expect(s.db().links).toEqual([expect.objectContaining({ source_id: "F", target_id: "G", type_id: "R", status: "approved", origin: "manual" })]);
-  });
-  it("refuses a particle with itself", async () => {
-    await expect(addInteraction(fresh() as never, { sourceId: "A", targetId: "A" })).rejects.toThrow("A particle can’t interact with itself");
-  });
-  it("refuses two that already interact, either way round", async () => {
-    await expect(addInteraction(fresh([link("1", "B", "A", "text")]) as never, { sourceId: "A", targetId: "B" })).rejects.toThrow("These two already interact");
-  });
-  it("refuses a particle that is gone", async () => {
-    await expect(addInteraction(fresh() as never, { sourceId: "A", targetId: "GONE" })).rejects.toThrow("That particle no longer exists");
-  });
-});
-
-describe("removeInteraction", () => {
-  it("removes a hand-made one", async () => {
-    const s = fakeSupabase({ links: [link("1", "A", "B", "manual")] });
-    await removeInteraction(s as never, "1");
-    expect(s.db().links).toHaveLength(0);
-  });
-  it("leaves one that comes from the text", async () => {
-    const s = fakeSupabase({ links: [link("1", "A", "B", "text")] });
-    await expect(removeInteraction(s as never, "1")).rejects.toThrow("This one comes from the text — remove the link there");
-    expect(s.db().links).toHaveLength(1);
   });
 });

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { PdfBlock } from "./file-blocks";
 import { MathView } from "./math";
 import { NodeLink } from "./node-link";
+import { ParticlePage } from "./particle-page";
 
 /** Inline math: $…$ inside a paragraph. Click to edit its LaTeX. */
 const InlineMath = createReactInlineContentSpec(
@@ -64,7 +65,7 @@ const Equation = createReactBlockSpec(
 // `pdf` must come before the default `file` block: on drop/paste BlockNote uses the first block whose
 // fileBlockAccept matches the file.
 export const schema = BlockNoteSchema.create({
-  blockSpecs: { pdf: PdfBlock(), ...defaultBlockSpecs, equation: Equation() },
+  blockSpecs: { pdf: PdfBlock(), ...defaultBlockSpecs, equation: Equation(), particlePage: ParticlePage() },
   inlineContentSpecs: { ...defaultInlineContentSpecs, math: InlineMath, nodeLink: NodeLink },
 });
 

@@ -6,18 +6,22 @@ import "katex/dist/katex.min.css";
 
 import { filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from "@blocknote/core";
 import { BlockNoteView } from "@blocknote/mantine";
+import { Selection } from "@tiptap/pm/state";
 import { FormattingToolbarController, getDefaultReactSlashMenuItems, SuggestionMenuController, useCreateBlockNote } from "@blocknote/react";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { rejectLinkAction, saveNoteAction, searchLinkTargetsAction } from "@/app/actions";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { createForInteractAction, createParticleAction, rejectLinkAction, saveNoteAction, searchHadronsAction, searchLinkTargetsAction } from "@/app/actions";
+import { TREE_CHANGED } from "../Sidebar";
 import { INTERACTIONS_CHANGED } from "../Interactions";
 import type { LinkTarget } from "@/lib/notes";
 import { PAGE_CHANGED } from "@/lib/page-changed";
 import { uploadFile } from "@/lib/upload-client";
-import { LinkPicker } from "./link-picker";
+import { InteractPicker, type CreateRequest, type Here } from "./link-picker";
 import { GaugeFormattingToolbar, type SelectionForLink } from "./link-toolbar";
 import { groupItems } from "./menu-groups";
-import { ExistingPagesContext } from "./node-link";
+import { ExistingPagesContext, type ExistingTargets } from "./node-link";
+import { ensureNeutrinoLines, ensureQuarkBlocks, pageBlock } from "@/lib/note-blocks";
+import { ParticlesContext, type ParticleInfo } from "./particle-page";
 import { toPlainText } from "./plain-text";
 import { schema, type GaugeEditor } from "./schema";
 import { findSuggestionRange, setSuggestions, suggestionsPlugin, type OpenSuggestion, type PendingSuggestion } from "./suggestions";
@@ -48,6 +52,37 @@ function useScrollToHash() {
     }, 300);
     return () => clearTimeout(t);
   }, []);
+}
+
+/** Where the caret is on screen, to open a small box there. */
+function caretBox(editor: GaugeEditor) {
+  const view = editor.prosemirrorView!;
+  const c = view.coordsAtPos(view.state.selection.from);
+  return { top: c.bottom + 8, left: c.left };
+}
+
+type Naming = { kind: "neutrino" | "quark"; top: number; left: number };
+
+/** `/neutrino`: name it, and it is created here with its name as highlighted words. `/quark` (in a hadron): a new quark, as a block right here. */
+function particleItems(editor: GaugeEditor, inHadron: boolean, setNaming: (n: Naming) => void) {
+  const items = [
+    {
+      title: "Neutrino",
+      subtext: "A small fact, highlighted in the text; opens beside it",
+      aliases: ["neutrino", "nu", "fact"],
+      group: "Particles",
+      onItemClick: () => setNaming({ kind: "neutrino", ...caretBox(editor) }),
+    },
+  ];
+  if (inHadron)
+    items.push({
+      title: "Quark",
+      subtext: "A new quark of this hadron, as a page right here",
+      aliases: ["quark", "page", "subpage"],
+      group: "Particles",
+      onItemClick: () => setNaming({ kind: "quark", ...caretBox(editor) }),
+    });
+  return items;
 }
 
 function mathItems(editor: GaugeEditor) {
@@ -83,20 +118,34 @@ export function NoteEditor({
   noteId,
   nodeId,
   initialContent,
-  existingIds,
+  existing: existingAtLoad,
   suggestions = [],
   updatedAt,
+  here,
+  neutrinos = [],
+  quarks,
 }: {
+  /** A hadron's quarks: each has one block in its text (a missing one is added at the end when it opens). */
+  quarks?: { id: string; title: string; symbol: string | null }[];
+  here: Here;
+  /** This particle's neutrinos: any with no words in the note get a line at the end when it opens. */
+  neutrinos?: { id: string; title: string }[];
   updatedAt?: string;
   noteId: string;
   nodeId: string;
   initialContent: unknown[];
-  existingIds: string[];
+  existing: ExistingTargets;
   suggestions?: PendingSuggestion[];
 }) {
   // Pages known to exist: those linked when the page loaded, plus any linked since ("Link to page").
-  const [linked, setLinked] = useState<string[]>([]);
-  const existing = useMemo(() => new Set([...existingIds, ...linked]), [existingIds, linked]);
+  const [linked, setLinked] = useState<ExistingTargets>({});
+  const existing = useMemo(() => ({ ...existingAtLoad, ...linked }), [existingAtLoad, linked]);
+  const [naming, setNaming] = useState<Naming | null>(null);
+  const [madeQuarks, setMadeQuarks] = useState<Record<string, ParticleInfo>>({});
+  const particles = useMemo(
+    () => ({ ...Object.fromEntries((quarks ?? []).map((q) => [q.id, { title: q.title, symbol: q.symbol, kind: "quark" as const }])), ...madeQuarks }),
+    [quarks, madeQuarks],
+  );
   const [linking, setLinking] = useState<SelectionForLink | null>(null);
   useEffect(() => {
     if (!linking) return;
@@ -111,6 +160,19 @@ export function NoteEditor({
     },
     [nodeId],
   );
+  const searchHadrons = useCallback(async (q: string) => {
+    const res = await searchHadronsAction(q);
+    return res.ok ? res.data : [];
+  }, []);
+  const createTarget = useCallback(
+    async (req: CreateRequest) => {
+      const res = await createForInteractAction(here, req);
+      if (!res.ok) throw new Error(res.error);
+      window.dispatchEvent(new Event(TREE_CHANGED));
+      return res.data;
+    },
+    [here],
+  );
   useScrollToHash();
   const [doc, setDoc] = useState<unknown[]>(initialContent);
   const [state, setState] = useState<SaveState>("saved");
@@ -123,6 +185,22 @@ export function NoteEditor({
       return `/api/files/${stored.id}`;
     },
   });
+
+  // When it opens: a neutrino whose words were deleted gets a line at the end, and a hadron has exactly one
+  // block per quark (missing ones at the end), so neither is ever lost. Saved like any edit.
+  const repaired = useRef(false);
+  useEffect(() => {
+    if (repaired.current) return;
+    repaired.current = true;
+    const q = quarks ? ensureQuarkBlocks(editor.document as unknown[], quarks.map((x) => x.id)) : { content: editor.document as unknown[], changed: false };
+    const n = ensureNeutrinoLines(q.content, neutrinos);
+    if (!q.changed && !n.changed) return;
+    editor.replaceBlocks(editor.document, n.content as never);
+    // Replacing everything can leave a whole block selected, which pops up the toolbar: put a plain cursor in the text.
+    const view = editor.prosemirrorView;
+    const cursor = view && Selection.findFrom(view.state.doc.resolve(0), 1, true);
+    if (view && cursor) view.dispatch(view.state.tr.setSelection(cursor));
+  }, [editor, neutrinos, quarks]);
 
   // Saves run one at a time and carry the version this editor last saw, so a page changed elsewhere
   // (another tab, or a link accepted on Review) is never silently overwritten.
@@ -172,7 +250,7 @@ export function NoteEditor({
     setOpen(null);
     if (!range) return;
     const text = editor.prosemirrorView.state.doc.textBetween(range.from, range.to);
-    setLinked((prev) => [...prev, s.targetId]);
+    setLinked((prev) => ({ ...prev, [s.targetId]: prev[s.targetId] ?? { level: "concept" } })); // its kind shows correctly after the next load
     linkSelection(editor, { ...range, text, top: o.top, left: o.left }, {
       nodeId: s.targetId,
       blockId: s.targetBlockId,
@@ -205,6 +283,7 @@ export function NoteEditor({
         ) : state === "saving" ? "Saving…" : state === "unsaved" ? "Unsaved changes" : state === "error" ? "Not saved — retrying on next edit" : "Saved"}
       </span>
       <ExistingPagesContext.Provider value={existing}>
+      <ParticlesContext.Provider value={particles}>
       <BlockNoteView editor={editor} slashMenu={false} formattingToolbar={false} theme="light" onChange={() => {
           setState((st) => (st === "conflict" ? st : "unsaved"));
           setDoc(editor.document as unknown[]);
@@ -212,23 +291,66 @@ export function NoteEditor({
         <SuggestionMenuController
           triggerCharacter="/"
           getItems={async (query) =>
-            filterSuggestionItems(groupItems([...getDefaultReactSlashMenuItems(editor), ...mathItems(editor)]), query)
+            filterSuggestionItems(groupItems([...getDefaultReactSlashMenuItems(editor), ...mathItems(editor), ...particleItems(editor, here.kind === "hadron", setNaming)]), query)
           }
         />
         <FormattingToolbarController formattingToolbar={() => <GaugeFormattingToolbar onLink={setLinking} />} />
       </BlockNoteView>
+      </ParticlesContext.Provider>
       </ExistingPagesContext.Provider>
       {linking &&
         createPortal(
-          <LinkPicker
+          <InteractPicker
             initialQuery={linking.text}
+            here={here}
             search={search}
+            searchHadrons={searchHadrons}
+            create={createTarget}
             style={{ position: "fixed", top: linking.top, left: linking.left }}
             onClose={() => setLinking(null)}
             onPick={(t) => {
-              setLinked((prev) => [...prev, t.nodeId]);
+              setLinked((prev) => ({ ...prev, [t.nodeId]: { level: t.level } }));
               linkSelection(editor, linking, t);
               setLinking(null);
+            }}
+          />,
+          document.body,
+        )}
+      {naming &&
+        createPortal(
+          <NameBox
+            label={`New ${naming.kind} name`}
+            placeholder={`Name the ${naming.kind}…`}
+            style={{ position: "fixed", top: naming.top, left: naming.left }}
+            onClose={() => {
+              setNaming(null);
+              editor.focus();
+            }}
+            onSubmit={async (name) => {
+              if (naming.kind === "quark") {
+                const res = await createParticleAction({ title: name, parentId: here.id, kind: "quark" });
+                if (!res.ok) throw new Error(res.error);
+                const q = res.data;
+                setMadeQuarks((prev) => ({ ...prev, [q.id]: { title: q.title, symbol: q.symbol ?? null, kind: "quark" } }));
+                window.dispatchEvent(new Event(TREE_CHANGED));
+                setNaming(null);
+                editor.focus();
+                // Where "/quark" was typed: an empty line becomes the block; otherwise it goes just after.
+                const at = editor.getTextCursorPosition().block;
+                const empty = at.type === "paragraph" && Array.isArray(at.content) && at.content.length === 0;
+                if (empty) editor.replaceBlocks([at], [pageBlock(q.id) as never]);
+                else editor.insertBlocks([pageBlock(q.id) as never], at, "after");
+                return;
+              }
+              const t = await createTarget({ kind: "neutrino", name });
+              if (!t) return;
+              setLinked((prev) => ({ ...prev, [t.nodeId]: { level: t.level } }));
+              setNaming(null);
+              editor.focus();
+              editor.insertInlineContent([
+                { type: "nodeLink", props: { targetId: t.nodeId, targetBlockId: "", label: t.nodeTitle }, content: t.nodeTitle },
+                " ",
+              ]);
             }}
           />,
           document.body,
@@ -255,6 +377,39 @@ export function NoteEditor({
           </div>,
           document.body,
         )}
+    </div>
+  );
+}
+
+/** A one-line box for naming something made from the slash menu. */
+function NameBox({ label, placeholder, style, onSubmit, onClose }: { label: string; placeholder: string; style: CSSProperties; onSubmit: (name: string) => Promise<void>; onClose: () => void }) {
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="z-50 w-72 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2 text-sm text-[var(--ink)] shadow-lg" style={style} onMouseDown={(e) => e.stopPropagation()}>
+      <input
+        autoFocus
+        aria-label={label}
+        value={name}
+        placeholder={placeholder}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={async (e) => {
+          if (e.key === "Escape") onClose();
+          if (e.key !== "Enter" || !name.trim() || busy) return;
+          e.preventDefault();
+          setBusy(true);
+          try {
+            await onSubmit(name.trim());
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Couldn’t create it");
+          } finally {
+            setBusy(false);
+          }
+        }}
+        className="w-full rounded border border-[var(--border)] bg-transparent px-2 py-1 outline-none"
+      />
+      {error && <p role="alert" className="pt-1 text-red-600">{error}</p>}
     </div>
   );
 }

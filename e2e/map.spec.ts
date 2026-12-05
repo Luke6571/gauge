@@ -110,7 +110,7 @@ type Pt = { x: number; y: number } | null;
 const screenOf = (page: import("@playwright/test").Page, id: string) =>
   page.evaluate((i) => (window as unknown as { __gaugeMap?: { screenOf(id: string): Pt } }).__gaugeMap?.screenOf(i) ?? null, id);
 
-test("shift-drag makes an interaction", async ({ page }) => {
+test("shift-drag no longer makes an interaction", async ({ page }) => {
   const s = stamp + 10;
   await signIn(page);
   try {
@@ -128,28 +128,18 @@ test("shift-drag makes an interaction", async ({ page }) => {
     const to = (await screenOf(page, b))!;
     expect(from && to).toBeTruthy();
 
-    // Released on empty space: nothing happens
-    await page.keyboard.down("Shift");
-    await page.mouse.move(box.x + from.x, box.y + from.y);
-    await page.mouse.down();
-    await page.mouse.move(box.x + from.x + 5, box.y + 4, { steps: 8 });
-    await page.mouse.up();
-    await page.keyboard.up("Shift");
-    await expect(page.getByRole("status").filter({ hasText: /interaction|interact/i })).toHaveCount(0);
-
-    // Released on the other quark: a strong interaction
+    const edges = await map.getAttribute("data-edges");
     await page.keyboard.down("Shift");
     await page.mouse.move(box.x + from.x, box.y + from.y);
     await page.mouse.down();
     await page.mouse.move(box.x + to.x, box.y + to.y, { steps: 8 });
     await page.mouse.up();
     await page.keyboard.up("Shift");
-    await expect(page.getByRole("status").filter({ hasText: /interaction/ })).toHaveText("Strong interaction added");
-    // The quark didn't move
-    expect(await screenOf(page, a)).toEqual(from);
-
+    await page.waitForTimeout(800);
+    await expect(map).toHaveAttribute("data-edges", edges!);
+    await expect(page.getByRole("button", { name: /Interact/ })).toHaveCount(0);
     await page.goto(`/node/${a}`);
-    await expect(page.getByRole("region", { name: "Interactions" }).getByRole("listitem").filter({ hasText: `Drag Down ${s}` })).toContainText("by hand");
+    await expect(page.getByRole("region", { name: "Interactions" })).toContainText("No interactions yet");
   } finally {
     await cleanup(page, s);
   }

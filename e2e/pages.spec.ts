@@ -75,7 +75,10 @@ test("a field is a folder: a description and its particles, no editor", async ({
     const description = page.getByRole("textbox", { name: "Description" });
     await description.fill("Waves, operators and measurement.");
     await description.blur();
-    await page.waitForTimeout(800);
+    // Wait for the save itself, not a fixed time: the dev server can be slow.
+    await expect
+      .poll(async () => (await admin().from("nodes").select("description").eq("id", field).single()).data?.description, { timeout: 15_000 })
+      .toBe("Waves, operators and measurement.");
     await page.reload();
     await expect(page.getByRole("textbox", { name: "Description" })).toHaveValue("Waves, operators and measurement.");
 
@@ -151,34 +154,30 @@ test("home: a new field with a description and colour shows as a card", async ({
   }
 });
 
-test("interactions: add by hand, see both ends, remove", async ({ page }) => {
+test("interactions: the summary follows the text", async ({ page }) => {
   const s = stamp + 4;
   await signIn(page);
   try {
     const field = await makeNode(`E2E Links ${s}`, "field");
     const hadron = await makeNode(`Spin ${s}`, "topic", field);
-    const a = await makeNode(`Pauli ${s}`, "concept", hadron);
-    await makeNode(`Bloch ${s}`, "concept", hadron);
+    const b = await makeNode(`Bloch ${s}`, "concept", hadron);
+    const words = { type: "nodeLink", props: { targetId: b, targetBlockId: "", label: `Bloch ${s}` }, content: [{ type: "text", text: "the sphere", styles: {} }] };
+    const a = await makeNode(`Pauli ${s}`, "concept", hadron, [{ id: "blk1", type: "paragraph", props: {}, content: [{ type: "text", text: "See ", styles: {} }, words], children: [] }]);
+    const { data: type } = await admin().from("link_types").select("id").eq("name", "mentions").single();
+    await admin().from("links").insert({ source_id: a, target_id: b, type_id: type!.id, status: "approved", origin: "text", evidence: { text: "the sphere", blockId: "blk1", targetBlockId: "" }, owner_id: process.env.ALLOWED_USER_ID });
+
     await page.goto(`/node/${a}`);
     const list = page.getByRole("region", { name: "Interactions" });
-    await expect(list).toContainText("No interactions yet.");
-    await list.getByRole("button", { name: "+ Add" }).click();
-    await list.getByRole("searchbox").fill(`Bloch ${s}`);
-    await list.getByRole("option", { name: new RegExp(`Bloch ${s}`) }).click();
     const row = list.getByRole("listitem").filter({ hasText: `Bloch ${s}` });
     await expect(row).toContainText("→");
-    await expect(row).toContainText("by hand");
-    await expect(list).toContainText("Strong");
+    await expect(list).not.toContainText("by hand");
+    await expect(list).not.toContainText("in text");
+    await expect(list).not.toContainText("Strong");
+    await expect(list.getByRole("button", { name: "+ Add" })).toHaveCount(0);
+    await expect(list.getByRole("button", { name: /Remove interaction/ })).toHaveCount(0);
 
-    await row.getByRole("link", { name: `Bloch ${s}` }).click();
-    const back = page.getByRole("region", { name: "Interactions" }).getByRole("listitem").filter({ hasText: `Pauli ${s}` });
-    await expect(back).toContainText("←");
-
-    await page.goto(`/node/${a}`);
-    await page.getByRole("button", { name: `Remove interaction with Bloch ${s}` }).click();
-    await expect(page.getByRole("region", { name: "Interactions" })).toContainText("No interactions yet.");
-    await page.reload();
-    await expect(page.getByRole("region", { name: "Interactions" })).toContainText("No interactions yet.");
+    await page.goto(`/node/${b}`);
+    await expect(page.getByRole("region", { name: "Interactions" }).getByRole("listitem").filter({ hasText: `Pauli ${s}` })).toContainText("←");
   } finally {
     await cleanup(page, s);
   }
@@ -244,7 +243,8 @@ test("moves: hadronize, deconfine, tunnel", async ({ page }) => {
     await makeNode(`E2E Elsewhere ${s}`, "field");
     const hadron = await makeNode(`Spin ${s}`, "topic", field);
     const q = await makeNode(`Pauli ${s}`, "concept", hadron);
-    const nu = await makeNode(`Sigma x ${s}`, "detail", q);
+    await makeNode(`Sigma x ${s}`, "detail", q);
+    const q2 = await makeNode(`Bloch ${s}`, "concept", hadron);
     const kind = page.locator("main").getByText(/^(Hadron|Quark|Lepton|Neutrino)$/).first();
 
     await page.goto(`/node/${q}`);
@@ -252,7 +252,9 @@ test("moves: hadronize, deconfine, tunnel", async ({ page }) => {
     await page.waitForLoadState("networkidle"); // buttons only work once the screen's scripts have loaded
     await page.getByRole("button", { name: "Hadronize" }).click();
     await expect(kind).toHaveText("Hadron", { timeout: 15_000 }); // the screen refreshes after the move; slow in dev
-    await page.goto(`/node/${nu}`);
+    const { data: kept } = await admin().from("nodes").select("level, parent_id").eq("title", `Sigma x ${s}`).single();
+    expect(kept).toEqual({ level: "detail", parent_id: q }); // its neutrino stays a neutrino of the new hadron
+    await page.goto(`/node/${q2}`);
     await expect(kind).toHaveText("Quark");
     await page.waitForLoadState("networkidle");
 
@@ -262,7 +264,7 @@ test("moves: hadronize, deconfine, tunnel", async ({ page }) => {
     await page.getByRole("button", { name: "Tunnel to…" }).click();
     await page.getByLabel("Field to tunnel to").selectOption({ label: `E2E Elsewhere ${s}` });
     await page.getByRole("button", { name: "Tunnel", exact: true }).click();
-    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(`E2E Elsewhere ${s}`);
+    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(`E2E Elsewhere ${s}`, { timeout: 15_000 });
     await expect(kind).toHaveText("Lepton");
   } finally {
     await cleanup(page, s);
@@ -333,34 +335,180 @@ test("sidebar: reorder a field's particles", async ({ page }) => {
   }
 });
 
-test("quick neutrinos: jot one-liners, open later", async ({ page }) => {
-  const s = stamp + 10;
+test("tidy: turn a hand-made interaction into words", async ({ page }) => {
+  const s = stamp + 11;
   await signIn(page);
   try {
-    const field = await makeNode(`E2E Neutrinos ${s}`, "field");
-    const hadron = await makeNode(`Spin ${s}`, "topic", field);
-    const q = await makeNode(`Pauli ${s}`, "concept", hadron);
+    const field = await makeNode(`E2E Tidy ${s}`, "field");
+    const a = await makeNode(`Pauli ${s}`, "concept", field);
+    const b = await makeNode(`Born ${s}`, "concept", field);
+    const { data: type } = await admin().from("link_types").select("id").eq("name", "related").single();
+    await admin().from("links").insert({ source_id: a, target_id: b, type_id: type!.id, status: "approved", origin: "manual", owner_id: process.env.ALLOWED_USER_ID });
+
+    await page.goto("/");
+    await page.getByRole("note").getByRole("link", { name: "Tidy up" }).click();
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: `Turn Pauli ${s} → Born ${s} into words` }).click();
+    await expect(page.getByRole("button", { name: `Turn Pauli ${s} → Born ${s} into words` })).toHaveCount(0);
+
+    await page.goto(`/node/${a}`);
+    await expect(page.locator(".gauge-link", { hasText: `Born ${s}` })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Interactions" })).toContainText(`Born ${s}`);
+  } finally {
+    await cleanup(page, s);
+  }
+});
+
+test("neutrinos live in the text", async ({ page }) => {
+  const s = stamp + 12;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Nu ${s}`, "field");
+    const hadron = await makeNode(`Matrices ${s}`, "topic", field);
+    const q = await makeNode(`Characteristic polynomial ${s}`, "concept", hadron);
+    const gone = await makeNode(`Gone ${s}`, "concept", hadron);
     await page.goto(`/node/${q}`);
-    const box = page.getByRole("region", { name: "Neutrinos" });
-    const input = box.getByLabel("New neutrino");
-    await input.fill(`Spin up ${s}`);
-    await input.press("Enter");
-    await expect(box.getByRole("link", { name: /^Open / })).toHaveCount(1);
-    await expect(input).toBeFocused();
-    await expect(input).toHaveValue("");
-    await input.fill(`Spin down ${s}`);
-    await input.press("Enter");
-    await expect(box.getByRole("link", { name: /^Open / })).toHaveCount(2);
+    await page.waitForLoadState("networkidle");
+    const editor = page.locator(".bn-editor").first();
+    await editor.click();
+    await page.keyboard.type("Expand the ");
+    await page.keyboard.type("/neutrino");
+    await page.keyboard.press("Enter");
+    const nameBox = page.getByLabel("New neutrino name");
+    await nameBox.fill(`2x2 determinant ${s}`);
+    await nameBox.press("Enter");
+    const words = page.locator(".bn-editor .gauge-neutrino", { hasText: `2x2 determinant ${s}` });
+    await expect(words).toBeVisible();
+    await waitSaved(page);
 
-    const first = box.getByRole("textbox", { name: `Neutrino Spin up ${s}` });
-    await first.fill(`Spin +½ ${s}`);
-    await first.blur();
-    await expect(box.getByRole("textbox", { name: `Neutrino Spin +½ ${s}` })).toBeVisible();
+    // Click → side peek with its own note
+    await words.click();
+    const peek = page.getByRole("dialog", { name: `2x2 determinant ${s}` });
+    await expect(peek).toBeVisible();
+    await expect(page).toHaveURL(/\?peek=/);
+    await peek.locator(".bn-editor").click({ timeout: 15_000 }); // its note loads after the panel opens (slow in dev)
+    await page.keyboard.type("ad minus bc");
+    await expect(peek.getByText("Saved")).toBeVisible({ timeout: 15_000 });
+    await page.keyboard.press("Escape");
+    await expect(peek).toHaveCount(0);
+    await words.click();
+    await expect(page.getByRole("dialog", { name: `2x2 determinant ${s}` })).toContainText("ad minus bc", { timeout: 15_000 });
+
+    // A neutrino has no screen of its own
+    const { data: nu } = await admin().from("nodes").select("id").eq("title", `2x2 determinant ${s}`).single();
+    await page.goto(`/node/${nu!.id}`);
+    await expect(page).toHaveURL(new RegExp(`/node/${q}\\?peek=${nu!.id}`));
+    await expect(page.getByRole("dialog", { name: `2x2 determinant ${s}` })).toBeVisible({ timeout: 15_000 }); // named once its data loads
+
+    // Words deleted → the neutrino comes back as a line at the end
+    await page.goto(`/node/${q}`);
+    await page.waitForLoadState("networkidle");
+    await page.locator(".bn-editor").first().click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.press("Backspace");
+    await waitSaved(page);
     await page.reload();
-    await expect(page.getByRole("region", { name: "Neutrinos" }).getByRole("textbox", { name: `Neutrino Spin +½ ${s}` })).toBeVisible();
+    await expect(page.locator(".bn-editor .gauge-neutrino", { hasText: `2x2 determinant ${s}` })).toBeVisible();
 
-    await page.getByRole("link", { name: `Open Spin down ${s}` }).click();
-    await expect(page.locator("main").getByText("Neutrino", { exact: true })).toBeVisible();
+    // A highlight to a deleted particle is struck through
+    const { data: other } = await admin().from("nodes").select("id").eq("id", gone).single();
+    expect(other).toBeTruthy();
+    const words2 = { type: "nodeLink", props: { targetId: gone, targetBlockId: "", label: "x" }, content: [{ type: "text", text: "old idea", styles: {} }] };
+    const holder = await makeNode(`Holder ${s}`, "concept", hadron, [{ type: "paragraph", props: {}, content: [words2], children: [] }]);
+    await admin().from("nodes").delete().eq("id", gone);
+    await page.goto(`/node/${holder}`);
+    await expect(page.locator(".bn-editor .line-through", { hasText: "old idea" })).toBeVisible();
+  } finally {
+    await cleanup(page, s);
+  }
+});
+
+test("a hadron holds its quarks as blocks", async ({ page }) => {
+  const s = stamp + 20;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Blocks ${s}`, "field");
+    const hadron = await makeNode(`Vectors ${s}`, "topic", field);
+    const a = await makeNode(`Span ${s}`, "concept", hadron);
+    await makeNode(`Basis ${s}`, "concept", hadron);
+    const block = (title: string) => page.locator(".bn-editor [data-content-type='particlePage']", { hasText: title });
+
+    await page.goto(`/node/${hadron}`);
+    await page.waitForLoadState("networkidle");
+    await expect(block(`Span ${s}`)).toBeVisible();
+    await expect(block(`Basis ${s}`)).toBeVisible();
+    await waitSaved(page); // the blocks added on open are saved
+    // Adding them leaves nothing selected (no toolbar), and they read as the app's own text, not browser links.
+    await expect(page.locator(".bn-formatting-toolbar")).toHaveCount(0);
+    const ink = await page.locator(".bn-editor").first().evaluate((e) => getComputedStyle(e).color);
+    await expect(block(`Span ${s}`).locator("a")).toHaveCSS("color", ink);
+    await expect(block(`Span ${s}`).locator("a")).toHaveCSS("text-decoration-line", "none");
+
+    // /quark makes a new quark right where it was typed
+    await page.locator(".bn-editor").first().click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/quark");
+    await page.keyboard.press("Enter");
+    const nameBox = page.getByLabel("New quark name");
+    await nameBox.fill(`Dimension ${s}`);
+    await nameBox.press("Enter");
+    await expect(block(`Dimension ${s}`)).toBeVisible();
+    const { data: c } = await admin().from("nodes").select("level, parent_id").eq("title", `Dimension ${s}`).single();
+    expect(c).toEqual({ level: "concept", parent_id: hadron });
+    await expect(page.getByRole("complementary", { name: "Particles" }).getByText(`Dimension ${s}`)).toBeVisible({ timeout: 15_000 });
+    await waitSaved(page);
+
+    // A deleted block comes back at the end
+    await block(`Basis ${s}`).hover();
+    await page.locator(".bn-side-menu [draggable='true']").click(); // the block's handle opens its menu
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await expect(block(`Basis ${s}`)).toHaveCount(0);
+    await waitSaved(page);
+    await page.reload();
+    await expect(page.locator(".bn-editor [data-content-type='particlePage']").last()).toContainText(`Basis ${s}`);
+    await waitSaved(page);
+
+    // Clicking a block opens the quark
+    await block(`Span ${s}`).getByRole("link").click();
+    await expect(page).toHaveURL(new RegExp(`/node/${a}$`), { timeout: 15_000 });
+
+    // A quark that leaves the hadron leaves its text too
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: "Deconfine" }).click();
+    await expect(page.locator("main").getByText("Lepton", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await page.goto(`/node/${hadron}`);
+    await expect(block(`Basis ${s}`)).toBeVisible();
+    await expect(block(`Span ${s}`)).toHaveCount(0);
+  } finally {
+    await cleanup(page, s);
+  }
+});
+
+test("a hadron can hold neutrinos of its own", async ({ page }) => {
+  const s = stamp + 30;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E HadNu ${s}`, "field");
+    const hadron = await makeNode(`Groups ${s}`, "topic", field);
+    await page.goto(`/node/${hadron}`);
+    await page.waitForLoadState("networkidle");
+    await page.locator(".bn-editor").first().click();
+    await page.keyboard.type("Every group has an ");
+    await page.keyboard.type("/neutrino");
+    await page.keyboard.press("Enter");
+    const nameBox = page.getByLabel("New neutrino name");
+    await nameBox.fill(`identity ${s}`);
+    await nameBox.press("Enter");
+    await expect(page.locator(".bn-editor .gauge-neutrino", { hasText: `identity ${s}` })).toBeVisible({ timeout: 15_000 });
+    await waitSaved(page);
+    const { data: nu } = await admin().from("nodes").select("id, level, parent_id").eq("title", `identity ${s}`).single();
+    expect(nu).toMatchObject({ level: "detail", parent_id: hadron });
+
+    // Opening the neutrino directly lands on the hadron with its peek open.
+    await page.goto(`/node/${nu!.id}`);
+    await expect(page).toHaveURL(new RegExp(`/node/${hadron}\\?peek=${nu!.id}`), { timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: `identity ${s}` })).toBeVisible({ timeout: 15_000 });
   } finally {
     await cleanup(page, s);
   }

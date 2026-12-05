@@ -7,6 +7,8 @@ import type { NodeLevel } from "@/lib/types";
 import * as fields from "@/lib/fields";
 import * as halflife from "@/lib/halflife";
 import * as moves from "@/lib/moves";
+import * as tidy from "@/lib/tidy";
+import { existingTargets } from "@/lib/links";
 import * as interactions from "@/lib/interactions";
 import * as notes from "@/lib/notes";
 import * as samples from "@/lib/samples";
@@ -114,18 +116,6 @@ export async function removeSamplesAction() {
   return run(async () => samples.removeSamples((await requireOwner()).supabase), "/");
 }
 
-export async function addInteractionAction(sourceId: string, targetId: string) {
-  return run(async () => {
-    await interactions.addInteraction((await requireOwner()).supabase, { sourceId, targetId });
-    revalidatePath(`/node/${sourceId}`);
-    revalidatePath(`/node/${targetId}`);
-  }, "/map");
-}
-
-export async function removeInteractionAction(id: string) {
-  return run(async () => interactions.removeInteraction((await requireOwner()).supabase, id), "/map");
-}
-
 export async function listInteractionsAction(nodeId: string) {
   return run(async () => interactions.listInteractions((await requireOwner()).supabase, nodeId));
 }
@@ -163,4 +153,78 @@ export async function reorderAction(parentId: string, ids: string[]) {
     revalidatePath("/map");
     revalidatePath(`/node/${parentId}`);
   }, "/");
+}
+
+// One-off tidy-up: every interaction comes from words.
+export async function turnIntoWordsAction(ids: string[]) {
+  return run(async () => tidy.turnIntoWords((await requireOwner()).supabase, ids), "/");
+}
+
+export async function deleteHandMadeAction(ids: string[]) {
+  return run(async () => tidy.deleteHandMade((await requireOwner()).supabase, ids), "/");
+}
+
+export async function tidyTextAction() {
+  return run(async () => {
+    const { supabase } = await requireOwner();
+    await tidy.unlinkFieldWords(supabase);
+    await tidy.attachWordlessNeutrinos(supabase);
+  }, "/");
+}
+
+export async function searchHadronsAction(query: string) {
+  return run(async () => {
+    const { supabase } = await requireOwner();
+    let q = supabase.from("nodes").select("id, title, parent_id").eq("level", "topic").order("title").limit(20);
+    const clean = query.trim().replace(/[%_]/g, "");
+    if (clean) q = q.ilike("title", `%${clean}%`);
+    const { data, error } = await q;
+    if (error) throw error;
+    const list = (data ?? []) as { id: string; title: string; parent_id: string | null }[];
+    // Which field each is in, so a same-name hadron elsewhere isn't picked by mistake.
+    const parents = [...new Set(list.map((h) => h.parent_id).filter((p): p is string => !!p))];
+    const { data: fields, error: e2 } = parents.length ? await supabase.from("nodes").select("id, title").in("id", parents) : { data: [], error: null };
+    if (e2) throw e2;
+    const title = new Map(((fields ?? []) as { id: string; title: string }[]).map((f) => [f.id, f.title]));
+    return list.map((h) => ({ id: h.id, title: h.title, field: (h.parent_id && title.get(h.parent_id)) || "" }));
+  });
+}
+
+/** Interact → Create: make the particle the highlighted words will point at (a quark may need a new hadron first). */
+export async function createForInteractAction(here: import("@/components/editor/link-picker").Here, req: import("@/components/editor/link-picker").CreateRequest) {
+  return run(async () => {
+    const { supabase } = await requireOwner();
+    let made;
+    if (req.kind === "quark") {
+      const hadronId =
+        "id" in req.hadron ? req.hadron.id : (await nodes.createParticle(supabase, { title: req.hadron.newTitle, parentId: here.fieldId, kind: "hadron" })).id;
+      made = await nodes.createParticle(supabase, { title: req.name, parentId: hadronId, kind: "quark" });
+    } else if (req.kind === "neutrino") {
+      made = await nodes.createParticle(supabase, { title: req.name, parentId: here.neutrinoParentId, kind: "neutrino" });
+    } else {
+      made = await nodes.createParticle(supabase, { title: req.name, parentId: here.fieldId, kind: "lepton" });
+    }
+    revalidatePath("/map");
+    return { nodeId: made.id, nodeTitle: made.title, level: made.level, blockId: "", heading: "" };
+  }, "/");
+}
+
+/** Everything the side peek shows for a neutrino: its name, symbol, note and interactions. */
+export async function peekAction(id: string) {
+  return run(async () => {
+    const { supabase } = await requireOwner();
+    const { node, ancestors } = await nodes.getNodeWithAncestors(supabase, id);
+    if (node.level !== "detail") throw new Error("Only neutrinos open beside the text");
+    const parent = ancestors.at(-1);
+    const [page, list] = await Promise.all([notes.getPage(supabase, id), interactions.listInteractions(supabase, id)]);
+    const existing = await existingTargets(supabase, page.content);
+    const here: import("@/components/editor/link-picker").Here = {
+      id,
+      kind: "neutrino",
+      fieldId: ancestors[0]?.id ?? id,
+      hadronId: parent?.level === "topic" ? parent.id : (ancestors.find((a) => a.level === "topic")?.id ?? null),
+      neutrinoParentId: node.parent_id ?? id,
+    };
+    return { node: { id: node.id, title: node.title, symbol: node.symbol ?? null, parentTitle: parent?.title ?? "" }, page, interactions: list, existing, here };
+  });
 }

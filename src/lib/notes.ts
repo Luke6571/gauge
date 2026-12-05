@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { toPlainText } from "@/components/editor/plain-text";
 import { releaseFiles } from "@/lib/files";
 import { extractLinks, syncTextLinks } from "@/lib/links";
 import { PAGE_CHANGED } from "@/lib/page-changed";
@@ -24,7 +25,8 @@ export async function getPage(sb: SupabaseClient, nodeId: string): Promise<Note>
 /** For "Link to page": pages whose title matches, then headings (sections) whose text matches. */
 export async function searchLinkTargets(sb: SupabaseClient, query: string, excludeId?: string, limit = 12): Promise<LinkTarget[]> {
   const q = query.trim().replace(/[%_]/g, "");
-  let pageQuery = sb.from("nodes").select("id, title, level").order("title").limit(limit);
+  // Fields connect only through their particles, so they are never something words point at.
+  let pageQuery = sb.from("nodes").select("id, title, level").neq("level", "field").order("title").limit(limit);
   if (q) pageQuery = pageQuery.ilike("title", `%${q}%`);
   if (excludeId) pageQuery = pageQuery.neq("id", excludeId);
   const { data: pageRows, error } = await pageQuery;
@@ -48,7 +50,7 @@ export async function searchLinkTargets(sb: SupabaseClient, query: string, exclu
   if (oErr) throw oErr;
   const byId = new Map(((owners ?? []) as GraphNode[]).map((n) => [n.id, n]));
   const sections: LinkTarget[] = headingRows
-    .filter((r) => byId.has(r.node_id))
+    .filter((r) => byId.has(r.node_id) && byId.get(r.node_id)!.level !== "field")
     .map((r) => ({ nodeId: r.node_id, nodeTitle: byId.get(r.node_id)!.title, level: byId.get(r.node_id)!.level, blockId: r.block_id, heading: r.heading }));
   return [...pages, ...sections].slice(0, limit);
 }
@@ -109,4 +111,10 @@ export async function deleteNote(sb: SupabaseClient, id: string): Promise<void> 
   await releaseFiles(sb, (files ?? []) as StoredFile[], id);
   const { error } = await sb.from("notes").delete().eq("id", id);
   if (error) throw error;
+}
+
+/** Replace a particle's note from the server (tidy-ups, repairs): plain text and interactions follow. */
+export async function writeNote(sb: SupabaseClient, nodeId: string, content: unknown[]): Promise<void> {
+  const page = await getPage(sb, nodeId);
+  await saveNote(sb, page.id, content, toPlainText(content as never));
 }

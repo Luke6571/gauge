@@ -5,12 +5,10 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { deleteLegacyFieldNoteAction, updateNodeAction } from "@/app/actions";
 import type { ConnectedField, FieldContents, LegacyFieldNote } from "@/lib/fields";
-import type { Interaction } from "@/lib/interactions";
 import type { ParticleKind } from "@/lib/particles";
 import { fieldColour } from "@/lib/theme";
 import type { GraphNode } from "@/lib/types";
 import { CreateParticleBox } from "./CreateParticleBox";
-import { Interactions } from "./Interactions";
 import { DeleteNodeButton, NodeTitle } from "./NodeControls";
 import { ParticleGlyph } from "./ParticleGlyph";
 import { TREE_CHANGED } from "./Sidebar";
@@ -27,7 +25,6 @@ export function FieldView({
   colourIndex,
   contents,
   legacy,
-  interactions,
   connected,
   fieldOrder,
 }: {
@@ -37,7 +34,6 @@ export function FieldView({
   colourIndex: number;
   contents: FieldContents;
   legacy: LegacyFieldNote | null;
-  interactions: Interaction[];
 }) {
   const router = useRouter();
   const theme = useSurfaceTheme();
@@ -262,7 +258,6 @@ export function FieldView({
         )}
       </section>
 
-      <Interactions key={field.id} nodeId={field.id} initial={interactions} />
 
       <Link href={`/map?focus=${field.id}`} className="inline-block text-sm text-[var(--muted)] underline-offset-4 hover:underline">
         Show on map →

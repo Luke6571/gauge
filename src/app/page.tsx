@@ -3,18 +3,26 @@ import { AppShell } from "@/components/AppShell";
 import { FieldCards, NewFieldForm, SampleControls } from "@/components/FieldCards";
 import { requireOwner } from "@/lib/auth";
 import { universe } from "@/lib/fields";
-import { hasSamples } from "@/lib/samples";
+import { hasOldSamples, hasSamples } from "@/lib/samples";
 import { listDecaying } from "@/lib/halflife";
+import { tidyState } from "@/lib/tidy";
+import Link from "next/link";
 import { DecayingList } from "@/components/DecayingList";
 
 async function Universe() {
   const { supabase } = await requireOwner();
-  const [fields, samples, decaying] = await Promise.all([universe(supabase), hasSamples(supabase), listDecaying(supabase)]);
+  const [fields, samples, oldSamples, decaying, tidy] = await Promise.all([universe(supabase), hasSamples(supabase), hasOldSamples(supabase), listDecaying(supabase), tidyState(supabase)]);
+  const untidy = tidy.handMade.length + tidy.fieldWords.length + tidy.wordlessNeutrinos;
   return (
     <>
+      {untidy > 0 && (
+        <p role="note" className="rounded border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
+          Some interactions have no words yet. <Link href="/tidy" className="font-medium underline">Tidy up</Link>
+        </p>
+      )}
       <FieldCards fields={fields} />
       <DecayingList items={decaying} fieldOrder={fields.map((f) => f.id)} />
-      <SampleControls loaded={samples} />
+      <SampleControls loaded={samples} old={oldSamples} />
     </>
   );
 }

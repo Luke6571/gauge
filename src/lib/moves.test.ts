@@ -29,13 +29,6 @@ describe("movesFor", () => {
   ] as const)("a %s can %j", (kind, moves) => expect(movesFor(kind)).toEqual(moves));
 });
 
-describe("movesFor a hadron left with neutrinos", () => {
-  it("offers Hadronize again so a half-done one can be finished", () => {
-    expect(movesFor("hadron", { hasNeutrinos: true })).toEqual(["hadronize", "tunnel"]);
-    expect(movesFor("hadron", { hasNeutrinos: false })).toEqual(["tunnel"]);
-  });
-});
-
 describe("deconfine", () => {
   it("turns a quark into a lepton of its field and lets the map place it and its neutrinos afresh", async () => {
     const s = universe();
@@ -67,22 +60,14 @@ describe("confine", () => {
 });
 
 describe("hadronize", () => {
-  it("makes a quark its own hadron, and its neutrinos that hadron's quarks", async () => {
+  it("makes a quark its own hadron; its neutrinos stay neutrinos of the new hadron", async () => {
     const s = universe();
     await hadronize(s as never, "pauli");
     expect(row(s, "pauli")).toMatchObject({ level: "topic", parent_id: "phys", ...unplaced });
-    expect(row(s, "up")).toMatchObject({ level: "concept", parent_id: "pauli", ...unplaced });
-    expect(row(s, "down")).toMatchObject({ level: "concept", parent_id: "pauli" });
+    expect(row(s, "up")).toMatchObject({ level: "detail", parent_id: "pauli", ...unplaced });
+    expect(row(s, "down")).toMatchObject({ level: "detail", parent_id: "pauli" });
   });
-  it("finishes a hadronize that stopped halfway", async () => {
-    const s = universe();
-    Object.assign(row(s, "pauli"), { level: "topic", parent_id: "phys" });
-    Object.assign(row(s, "up"), { level: "concept" });
-    await hadronize(s as never, "pauli");
-    expect(row(s, "down")).toMatchObject({ level: "concept", parent_id: "pauli" });
-    expect(row(s, "pauli")).toMatchObject({ level: "topic", parent_id: "phys" });
-  });
-  it("refuses a lepton and a hadron with nothing left to do", async () => {
+  it("refuses a lepton and a hadron", async () => {
     await expect(hadronize(universe() as never, "planck")).rejects.toThrow("That move doesn't fit a lepton");
     await expect(hadronize(universe() as never, "spin")).rejects.toThrow("That move doesn't fit a hadron");
   });

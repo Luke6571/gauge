@@ -46,19 +46,23 @@ export async function makeNode(
   return data.id as string;
 }
 
-/** Remove everything whose title contains `stamp`: stored files first (through the app), then nodes deepest-first. */
+/** Remove everything whose title contains `stamp`: stored files first (through the app), then each stamped row with everything under it, leaves first. */
 export async function cleanup(page: Page, stamp: number) {
   const sb = admin();
-  const { data: nodes } = await sb
-    .from("nodes")
-    .select("id")
-    .like("title", `%${stamp}%`);
-  const ids = (nodes ?? []).map((n) => n.id);
+  const { data: stamped } = await sb.from("nodes").select("id, parent_id").like("title", `%${stamp}%`);
+  // Children made during a test (a neutrino named from words, say) may not carry the stamp, and a parent
+  // can't be deleted while it has children: take each stamped row's whole family, then delete leaves first.
+  const parentOf = new Map<string, string | null>();
+  let next = (stamped ?? []).map((n) => n.id);
+  for (const n of stamped ?? []) parentOf.set(n.id, n.parent_id);
+  while (next.length) {
+    const { data: kids } = await sb.from("nodes").select("id, parent_id").in("parent_id", next);
+    next = (kids ?? []).filter((k) => !parentOf.has(k.id)).map((k) => k.id);
+    for (const k of kids ?? []) parentOf.set(k.id, k.parent_id);
+  }
+  const ids = [...parentOf.keys()];
   if (ids.length) {
-    const { data: notes } = await sb
-      .from("notes")
-      .select("id")
-      .in("node_id", ids);
+    const { data: notes } = await sb.from("notes").select("id").in("node_id", ids);
     const { data: files } = await sb
       .from("files")
       .select("id")
@@ -66,15 +70,15 @@ export async function cleanup(page: Page, stamp: number) {
         "note_id",
         (notes ?? []).map((n) => n.id),
       );
-    for (const f of files ?? [])
-      await page.request.delete(`/api/files/${f.id}`);
+    for (const f of files ?? []) await page.request.delete(`/api/files/${f.id}`);
   }
-  for (const level of ["detail", "concept", "topic", "field"]) {
-    await sb
-      .from("nodes")
-      .delete()
-      .like("title", `%${stamp}%`)
-      .eq("level", level);
+  const left = new Set(ids);
+  while (left.size) {
+    const parents = new Set([...left].map((id) => parentOf.get(id)).filter((p): p is string => !!p && left.has(p)));
+    const leaves = [...left].filter((id) => !parents.has(id));
+    const { error } = await sb.from("nodes").delete().in("id", leaves);
+    if (error) throw new Error(`cleanup ${stamp}: ${error.message}`);
+    leaves.forEach((id) => left.delete(id));
   }
 }
 

@@ -19,7 +19,7 @@ describe("childLevel", () => {
 describe("allowedChildLevels", () => {
   it("lets a field hold topics and concepts (leptons)", () => expect(allowedChildLevels("field")).toEqual(["topic", "concept"]));
   it("keeps one level down elsewhere", () => {
-    expect(allowedChildLevels("topic")).toEqual(["concept"]);
+    expect(allowedChildLevels("topic")).toEqual(["concept", "detail"]);
     expect(allowedChildLevels("concept")).toEqual(["detail"]);
     expect(allowedChildLevels("detail")).toEqual([]);
   });
@@ -146,5 +146,13 @@ describe("updateNode", () => {
     expect(f.db().nodes[0].colour).toBe("#a1B2c3");
     await updateNode(f as never, "f", { colour: null });
     expect(f.db().nodes[0].colour).toBeNull();
+  });
+});
+
+describe("a neutrino under a hadron", () => {
+  it("can be created", async () => {
+    const f = fakeSupabase({ nodes: [{ id: "h", level: "topic", title: "Spin", parent_id: "f" }] });
+    const n = await createParticle(f as never, { title: "Up", parentId: "h", kind: "neutrino" });
+    expect(n).toMatchObject({ level: "detail", parent_id: "h" });
   });
 });

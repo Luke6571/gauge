@@ -131,3 +131,13 @@ describe("half-life on the map", () => {
     expect(f("q2")).toBe(1);
   });
 });
+
+describe("a neutrino under a hadron", () => {
+  it("is drawn as a neutrino", () => {
+    const withNu = [...nodes, node("n1", "detail", "T1")];
+    const byId = new Map(withNu.map((n) => [n.id, n]));
+    expect(particleOf(byId.get("n1")!, byId)).toBe("neutrino");
+    const s = buildScene({ nodes: withNu, links, positions: layoutGraph(withNu), radii: new Map(), depth: 3, expanded: new Set(), fields: null, kinds: null });
+    expect(s.nodes.find((n) => n.id === "n1")?.particle).toBe("neutrino");
+  });
+});
