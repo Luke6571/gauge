@@ -2,11 +2,11 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { addInteractionAction, savePositionsAction } from "@/app/actions";
+import { savePositionsAction } from "@/app/actions";
 import { depthForRatio, type Depth, type MapLink, type MapNode } from "@/lib/map/collapse";
 import { hadronRadii, layoutGraph, mergePositions } from "@/lib/map/layout";
-import { buildScene, interactionKind, neighboursOf, particleOf, type InteractionKind, type Particle } from "@/lib/map/physics";
-import { INTERACTION_LABEL, KIND_LABEL, kindsUnder } from "@/lib/particles";
+import { buildScene, neighboursOf, particleOf, type InteractionKind, type Particle } from "@/lib/map/physics";
+import { KIND_LABEL, kindsUnder } from "@/lib/particles";
 import { placeAt, type Placement } from "@/lib/map/place";
 import { CreateParticleBox } from "../CreateParticleBox";
 import { TREE_CHANGED } from "../Sidebar";
@@ -131,7 +131,6 @@ export function MapView({ nodes, links }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusId]);
 
-  const [interactMode, setInteractMode] = useState(false);
   const [creating, setCreating] = useState<(Placement & { at: { x: number; y: number } }) | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -141,14 +140,6 @@ export function MapView({ nodes, links }: Props) {
     noticeTimer.current = setTimeout(() => setNotice(null), 3000);
   };
 
-  const interact = async (sourceId: string, targetId: string) => {
-    const a = scene.nodes.find((n) => n.id === sourceId) ?? scene.regions.find((n) => n.id === sourceId);
-    const b = scene.nodes.find((n) => n.id === targetId) ?? scene.regions.find((n) => n.id === targetId);
-    const res = await addInteractionAction(sourceId, targetId);
-    if (!res.ok) return say(res.error);
-    say(a && b ? `${INTERACTION_LABEL[interactionKind(a, b)]} interaction added` : "Interaction added");
-    router.refresh();
-  };
 
   const latestScene = useRef(scene);
   useLayoutEffect(() => {
@@ -260,8 +251,6 @@ export function MapView({ nodes, links }: Props) {
           onSelect={setSelected}
           onOpen={(id) => router.push(`/node/${id}`)}
           onDrag={onDrag}
-          interactMode={interactMode}
-          onInteract={interact}
           onCreateAt={(x, y) => setCreating({ ...placeAt(scene, x, y), at: { x, y } })}
         />
       </div>
@@ -373,17 +362,6 @@ export function MapView({ nodes, links }: Props) {
         >
           Reset view
         </button>
-        <button
-          type="button"
-          aria-pressed={interactMode}
-          title="Drag from one particle to another to make an interaction (or hold Shift while dragging)"
-          onClick={() => setInteractMode((v) => !v)}
-          className={`mt-2 w-full rounded-md border px-2 py-1.5 text-left text-sm ${
-            interactMode ? "border-[var(--accent)] bg-[var(--chip)] text-[var(--ink)]" : "border-[var(--border)] text-[var(--muted)]"
-          }`}
-        >
-          ⤳ Interact
-        </button>
       </nav>
       {creating && (
         <CreateParticleBox
@@ -466,7 +444,7 @@ export function MapView({ nodes, links }: Props) {
               ))}
             </div>
           )}
-          <p className="text-[11px] text-[var(--muted)]">Drag to move it (it stays put). Shift-drag to another particle to make an interaction. Double-click a particle to open it, or empty space to make one.</p>
+          <p className="text-[11px] text-[var(--muted)]">Drag to move it (it stays put). Double-click a particle to open it, or empty space to make one.</p>
         </div>
       )}
     </div>

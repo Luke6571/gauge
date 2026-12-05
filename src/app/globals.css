@@ -84,3 +84,12 @@ body {
 .light-surface .swatch {
   background: var(--swatch-light);
 }
+
+/* The words behind an interaction, flashed when its summary line is clicked. */
+.gauge-flash {
+  animation: gauge-flash 1.4s ease-out;
+}
+@keyframes gauge-flash {
+  0%, 30% { background: color-mix(in srgb, #E8833A 28%, transparent); }
+  100% { background: transparent; }
+}

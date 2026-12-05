@@ -1,14 +1,12 @@
 import { toScreen, toWorld, type Camera } from "@/lib/map/camera";
 import { feynPoints, SHAPE_OF } from "@/lib/map/feynman";
-import { interactionKind, type Scene, type SceneInteraction, type SceneNode } from "@/lib/map/physics";
+import type { Scene, SceneInteraction, SceneNode } from "@/lib/map/physics";
 import { gridLevels, rippleSources, warp, type RippleSource } from "@/lib/map/vacuum";
 import { symbolText } from "@/lib/symbol";
 import { fieldColour, type MapTokens, type Theme } from "@/lib/theme";
 
 export type Look = { theme: Theme; tokens: MapTokens; fonts: { serif: string; sans: string; mono: string } };
-/** An interaction being drawn: from a particle to the pointer, or snapped to the particle under it. */
-export type Pending = { from: string; sx: number; sy: number; to: string | null };
-export type DrawState = { focus: string | null; neighbours: Set<string> | null; time: number; pending?: Pending | null };
+export type DrawState = { focus: string | null; neighbours: Set<string> | null; time: number };
 export type View = { w: number; h: number; dpr: number };
 
 const PHASE_SPEED = 3.7; // rad/s
@@ -115,7 +113,6 @@ export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look:
   // ── Interactions
   ctx.globalAlpha = 1;
   for (const i of scene.interactions) drawInteraction(ctx, i, at, cam, view, look, state, col, onScreen);
-  if (state.pending) drawPending(ctx, state.pending, at, col);
 
   // ── Ripple rings round the page under the pointer
   if (focusPt) {
@@ -246,33 +243,6 @@ function drawVacuum(ctx: Ctx, cam: Camera, view: View, colour: string, sources: 
     ctx.stroke();
   });
   ctx.globalAlpha = 1;
-}
-
-/** The line being drawn by Shift-drag: dashed to the pointer, or the real kind's line once over a particle. */
-function drawPending(ctx: Ctx, p: Pending, at: Map<string, Pt & { n: SceneNode }>, col: (n: SceneNode) => string) {
-  const a = at.get(p.from);
-  if (!a) return;
-  const b = p.to ? at.get(p.to) : undefined;
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = col(a.n);
-  ctx.lineWidth = 1.8;
-  ctx.lineJoin = "round";
-  if (b) {
-    const kind = interactionKind(a.n, b.n);
-    ctx.setLineDash(kind === "higgs" ? [6, 5] : []);
-    ctx.beginPath();
-    feynPoints(SHAPE_OF[kind], a.sx, a.sy, b.sx, b.sy, 8).forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    ctx.stroke();
-    circle(ctx, b.sx, b.sy, 14);
-    ctx.stroke();
-  } else {
-    ctx.setLineDash([3, 4]);
-    ctx.beginPath();
-    ctx.moveTo(a.sx, a.sy);
-    ctx.lineTo(p.sx, p.sy);
-    ctx.stroke();
-  }
-  ctx.setLineDash([]);
 }
 
 function drawInteraction(

@@ -52,3 +52,6 @@ export function interactionOf(a: End, b: End): InteractionKind {
   if (a.kind === "quark" && b.kind === "quark" && a.parent_id === b.parent_id) return "strong";
   return "em";
 }
+
+/** The colour a particle's interaction summary draws each kind in (no names are shown, only the colour). */
+export const INTERACTION_COLOUR: Record<InteractionKind, string> = { strong: "#E8833A", em: "#4FA3E0", weak: "#A884E0", higgs: "#8A8F98" };

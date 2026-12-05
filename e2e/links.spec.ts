@@ -69,18 +69,12 @@ test("selecting a phrase links it to a section of another particle; interactions
     // The list follows the text without a reload
     await expect(
       page.getByRole("region", { name: "Interactions" }).getByRole("listitem").filter({ hasText: `Quantum Tunneling ${stamp}` }),
-    ).toContainText("in text");
+    ).toContainText("→");
 
     await link.click();
     await expect(page).toHaveURL(new RegExp(`/node/${qt}#h-stellar$`));
     const list = page.getByRole("region", { name: "Interactions" });
-    await expect(list.getByRole("listitem").filter({ hasText: `Stellar nuclear fusion ${stamp}` })).toContainText("in text");
-
-    // A hand-made interaction survives the text losing its link
-    await list.getByRole("button", { name: "+ Add" }).click();
-    await list.getByRole("searchbox").fill(`Astrophysics ${stamp}`);
-    await list.getByRole("option", { name: new RegExp(`Astrophysics ${stamp}`) }).click();
-    await expect(list.getByRole("listitem").filter({ hasText: "by hand" })).toHaveCount(1);
+    await expect(list.getByRole("listitem").filter({ hasText: `Stellar nuclear fusion ${stamp}` })).toContainText("←");
 
     // Remove the phrase → the connection disappears
     await page.goto(`/node/${sf}`);
@@ -92,10 +86,7 @@ test("selecting a phrase links it to a section of another particle; interactions
       .poll(async () => (await admin().from("links").select("id").eq("source_id", sf)).data, { timeout: 10_000 })
       .toEqual([]);
     await page.goto(`/node/${qt}`);
-    const after = page.getByRole("region", { name: "Interactions" }).getByRole("listitem");
-    await expect(after).toHaveCount(1);
-    await expect(after).toContainText(`Astrophysics ${stamp}`);
-    await expect(after).toContainText("by hand");
+    await expect(page.getByRole("region", { name: "Interactions" })).toContainText("No interactions yet");
   } finally {
     await cleanup(page, stamp);
   }

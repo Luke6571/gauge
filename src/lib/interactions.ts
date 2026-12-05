@@ -9,9 +9,11 @@ export type Interaction = {
   origin: "text" | "manual" | "ai";
   kind: InteractionKind;
   text: string | null;
+  /** The block holding the words (out interactions), to jump to them. */
+  blockId: string | null;
 };
 
-type LinkRow = { id: string; source_id: string; target_id: string; origin: Interaction["origin"] | null; evidence: { text?: string } | null };
+type LinkRow = { id: string; source_id: string; target_id: string; origin: Interaction["origin"] | null; evidence: { text?: string; blockId?: string } | null };
 type NodeRow = { id: string; title: string; level: NodeLevel; parent_id: string | null };
 
 const ORDER: InteractionKind[] = ["strong", "em", "weak", "higgs"];
@@ -54,39 +56,9 @@ export async function listInteractions(sb: SupabaseClient, nodeId: string): Prom
         origin: r.origin ?? "manual",
         kind: interactionOf(self, other),
         text: r.evidence?.text || null,
+        blockId: r.evidence?.blockId || null,
       },
     ];
   });
   return list.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || a.other.title.localeCompare(b.other.title));
-}
-
-/** Join two particles by hand. */
-export async function addInteraction(sb: SupabaseClient, { sourceId, targetId }: { sourceId: string; targetId: string }): Promise<void> {
-  if (sourceId === targetId) throw new Error("A particle can’t interact with itself");
-  const ends = await nodesWithParents(sb, [sourceId, targetId]);
-  if (!ends.has(sourceId) || !ends.has(targetId)) throw new Error("That particle no longer exists");
-  const [ab, ba] = await Promise.all([
-    sb.from("links").select("id").eq("source_id", sourceId).eq("target_id", targetId).eq("status", "approved"),
-    sb.from("links").select("id").eq("source_id", targetId).eq("target_id", sourceId).eq("status", "approved"),
-  ]);
-  if (ab.error) throw ab.error;
-  if (ba.error) throw ba.error;
-  if ((ab.data ?? []).length || (ba.data ?? []).length) throw new Error("These two already interact");
-  const { data: type, error: tErr } = await sb.from("link_types").select("id").eq("name", "related").maybeSingle();
-  if (tErr) throw tErr;
-  if (!type) throw new Error("Link type 'related' is missing; run migrations");
-  const { error } = await sb
-    .from("links")
-    .insert({ source_id: sourceId, target_id: targetId, type_id: (type as { id: string }).id, status: "approved", origin: "manual" });
-  if (error) throw error;
-}
-
-/** Remove a hand-made (or accepted AI) interaction; text ones go by removing the link in the text. */
-export async function removeInteraction(sb: SupabaseClient, id: string): Promise<void> {
-  const { data, error } = await sb.from("links").select("origin").eq("id", id).maybeSingle();
-  if (error) throw error;
-  if (!data) return;
-  if ((data as { origin: string | null }).origin === "text") throw new Error("This one comes from the text — remove the link there");
-  const { error: dErr } = await sb.from("links").delete().eq("id", id);
-  if (dErr) throw dErr;
 }
