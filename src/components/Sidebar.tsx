@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { listAllNodesAction, reorderAction } from "@/app/actions";
-import { moveInList } from "@/lib/reorder";
+import { moveInList, oneAtATime } from "@/lib/reorder";
 import { kindOf, kindsUnder, kindWord, type ParticleKind } from "@/lib/particles";
 import { fieldColour } from "@/lib/theme";
 import type { GraphNode } from "@/lib/types";
@@ -36,7 +36,7 @@ export function Sidebar() {
   const [creating, setCreating] = useState<{ parent: CreateParent | null; kinds: ParticleKind[]; fieldOptions?: boolean } | null>(null);
   const theme = useSurfaceTheme();
   // Dragging one of a field's hadrons or leptons: which one, and the row it would land before.
-  const saves = useRef<Promise<void>>(Promise.resolve());
+  const saves = useRef(oneAtATime());
   const [saving, setSaving] = useState(0);
   const [drag, setDrag] = useState<{ id: string; parent: string; before: string | null } | null>(null);
 
@@ -85,12 +85,13 @@ export function Sidebar() {
     setNodes((prev) => prev.map((n) => (ids.includes(n.id) ? { ...n, sort_order: ids.indexOf(n.id) } : n)));
     // One save at a time, in order: two quick moves must not land out of order.
     setSaving((n) => n + 1);
-    saves.current = saves.current
-      .then(() => reorderAction(parent, ids))
+    saves
+      .current(() => reorderAction(parent, ids))
       .then((res) => {
         if (!res.ok) load();
         else router.refresh();
       })
+      .catch(() => load()) // not saved (e.g. offline): show what is stored
       .finally(() => setSaving((n) => n - 1));
   }
 

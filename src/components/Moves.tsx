@@ -18,14 +18,14 @@ function explain(move: Move, field: string): string {
 }
 
 /** Deconfine, Hadronize, Confine into…, Tunnel to…: change where a particle sits, in physics terms. */
-export function Moves({ id, kind, field }: { id: string; kind: ParticleKind; field: string }) {
+export function Moves({ id, kind, field, hasNeutrinos = false }: { id: string; kind: ParticleKind; field: string; hasNeutrinos?: boolean }) {
   const router = useRouter();
   const [choosing, setChoosing] = useState<{ move: "confine" | "tunnel"; targets: MoveTarget[] } | null>(null);
   const [target, setTarget] = useState("");
   const [help, setHelp] = useState<Move | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const list = movesFor(kind);
+  const list = movesFor(kind, { hasNeutrinos });
   if (!list.length) return null;
 
   const go = (move: Move, targetId?: string) =>

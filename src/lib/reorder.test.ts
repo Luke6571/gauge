@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fakeSupabase } from "../../test/fakes/supabase";
 import { setOrder } from "./nodes";
-import { moveInList } from "./reorder";
+import { moveInList, oneAtATime } from "./reorder";
 
 describe("moveInList", () => {
   const ids = ["a", "b", "c", "d"];
@@ -36,5 +36,21 @@ describe("setOrder", () => {
     const s = db();
     await expect(setOrder(s as never, "f", ["a", "c"])).rejects.toThrow("Those aren’t all in one field");
     expect(s.db().nodes.every((n) => n.sort_order === undefined)).toBe(true);
+  });
+});
+
+describe("oneAtATime", () => {
+  it("runs saves in order, and a failed one doesn't stop the next", async () => {
+    const run = oneAtATime();
+    const done: string[] = [];
+    const failed = run(async () => {
+      throw new Error("offline");
+    });
+    const next = run(async () => {
+      done.push("second");
+    });
+    await expect(failed).rejects.toThrow("offline");
+    await next;
+    expect(done).toEqual(["second"]);
   });
 });

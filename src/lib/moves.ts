@@ -11,8 +11,9 @@ const MOVES: Record<ParticleKind, Move[]> = {
   field: [],
   neutrino: [],
 };
-/** The moves a particle of this kind can make. */
-export const movesFor = (kind: ParticleKind): Move[] => MOVES[kind];
+/** The moves a particle of this kind can make; a hadron still holding neutrinos (a Hadronize that stopped halfway) can Hadronize again to finish. */
+export const movesFor = (kind: ParticleKind, opts: { hasNeutrinos?: boolean } = {}): Move[] =>
+  kind === "hadron" && opts.hasNeutrinos ? ["hadronize", ...MOVES.hadron] : MOVES[kind];
 
 type Row = { id: string; title: string; level: NodeLevel; parent_id: string | null };
 
@@ -89,7 +90,7 @@ export async function hadronize(sb: SupabaseClient, id: string): Promise<void> {
     refuse(kind);
   }
   const neutrinos = (await childrenOf(sb, [id])).filter((c) => c.level === "detail");
-  for (const n of neutrinos) await update(sb, [n.id], { level: "concept" });
+  await update(sb, neutrinos.map((n) => n.id), { level: "concept" });
   await unplace(sb, id);
 }
 

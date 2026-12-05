@@ -29,6 +29,13 @@ describe("movesFor", () => {
   ] as const)("a %s can %j", (kind, moves) => expect(movesFor(kind)).toEqual(moves));
 });
 
+describe("movesFor a hadron left with neutrinos", () => {
+  it("offers Hadronize again so a half-done one can be finished", () => {
+    expect(movesFor("hadron", { hasNeutrinos: true })).toEqual(["hadronize", "tunnel"]);
+    expect(movesFor("hadron", { hasNeutrinos: false })).toEqual(["tunnel"]);
+  });
+});
+
 describe("deconfine", () => {
   it("turns a quark into a lepton of its field and lets the map place it and its neutrinos afresh", async () => {
     const s = universe();
