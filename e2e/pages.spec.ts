@@ -150,3 +150,36 @@ test("home: a new field with a description and colour shows as a card", async ({
     await cleanup(page, s);
   }
 });
+
+test("interactions: add by hand, see both ends, remove", async ({ page }) => {
+  const s = stamp + 4;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Links ${s}`, "field");
+    const hadron = await makeNode(`Spin ${s}`, "topic", field);
+    const a = await makeNode(`Pauli ${s}`, "concept", hadron);
+    await makeNode(`Bloch ${s}`, "concept", hadron);
+    await page.goto(`/node/${a}`);
+    const list = page.getByRole("region", { name: "Interactions" });
+    await expect(list).toContainText("No interactions yet.");
+    await list.getByRole("button", { name: "+ Add" }).click();
+    await list.getByRole("searchbox").fill(`Bloch ${s}`);
+    await list.getByRole("option", { name: new RegExp(`Bloch ${s}`) }).click();
+    const row = list.getByRole("listitem").filter({ hasText: `Bloch ${s}` });
+    await expect(row).toContainText("→");
+    await expect(row).toContainText("by hand");
+    await expect(list).toContainText("Strong");
+
+    await row.getByRole("link", { name: `Bloch ${s}` }).click();
+    const back = page.getByRole("region", { name: "Interactions" }).getByRole("listitem").filter({ hasText: `Pauli ${s}` });
+    await expect(back).toContainText("←");
+
+    await page.goto(`/node/${a}`);
+    await page.getByRole("button", { name: `Remove interaction with Bloch ${s}` }).click();
+    await expect(page.getByRole("region", { name: "Interactions" })).toContainText("No interactions yet.");
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Interactions" })).toContainText("No interactions yet.");
+  } finally {
+    await cleanup(page, s);
+  }
+});

@@ -6,7 +6,7 @@ vi.mock("@/lib/storage", () => ({
   deleteObject: async (bucket: string, key: string) => void h.order.push(`object:${bucket}:${key}`),
 }));
 
-import { createNote, deleteNote, getNotes, getPage, listBacklinks, PAGE_CHANGED, saveNote, searchLinkTargets } from "./notes";
+import { createNote, deleteNote, getNotes, getPage, PAGE_CHANGED, saveNote, searchLinkTargets } from "./notes";
 
 describe("notes", () => {
   it("never makes a note for a field", async () => {
@@ -84,16 +84,6 @@ describe("pages", () => {
     expect(s.db().links).toEqual([expect.objectContaining({ source_id: "S", target_id: "T", status: "approved" })]);
   });
 
-  it("listBacklinks returns approved links into a page with their source titles", async () => {
-    const s = fakeSupabase({
-      nodes: [{ id: "S", title: "Stellar nuclear fusion" }, { id: "X", title: "Other" }],
-      links: [
-        { id: "1", source_id: "S", target_id: "T", status: "approved", evidence: { text: "quantum tunneling" } },
-        { id: "2", source_id: "X", target_id: "T", status: "suggested", evidence: { text: "x" } },
-      ],
-    });
-    expect(await listBacklinks(s as never, "T")).toEqual([{ id: "S", title: "Stellar nuclear fusion", text: "quantum tunneling" }]);
-  });
 
   it("searchLinkTargets returns matching pages and headings, excluding the current page", async () => {
     const s = fakeSupabase(

@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { deleteLegacyFieldNoteAction, updateNodeAction } from "@/app/actions";
 import type { FieldContents, LegacyFieldNote } from "@/lib/fields";
+import type { Interaction } from "@/lib/interactions";
 import type { ParticleKind } from "@/lib/particles";
 import { fieldColour } from "@/lib/theme";
 import type { GraphNode } from "@/lib/types";
 import { CreateParticleBox } from "./CreateParticleBox";
+import { Interactions } from "./Interactions";
 import { DeleteNodeButton, NodeTitle } from "./NodeControls";
 import { ParticleGlyph } from "./ParticleGlyph";
 import { TREE_CHANGED } from "./Sidebar";
@@ -22,11 +24,13 @@ export function FieldView({
   colourIndex,
   contents,
   legacy,
+  interactions,
 }: {
   field: Pick<GraphNode, "id" | "title" | "parent_id" | "description" | "colour">;
   colourIndex: number;
   contents: FieldContents;
   legacy: LegacyFieldNote | null;
+  interactions: Interaction[];
 }) {
   const router = useRouter();
   const colour = fieldColour(field.colour, colourIndex, useSurfaceTheme());
@@ -163,6 +167,8 @@ export function FieldView({
           <p className="text-sm text-[var(--muted)]">No leptons yet. A lepton is an idea that stands on its own in this field.</p>
         )}
       </section>
+
+      <Interactions key={field.id} nodeId={field.id} initial={interactions} />
 
       <Link href={`/map?focus=${field.id}`} className="inline-block text-sm text-[var(--muted)] underline-offset-4 hover:underline">
         Show on map →

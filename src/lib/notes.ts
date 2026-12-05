@@ -17,20 +17,6 @@ export async function getPage(sb: SupabaseClient, nodeId: string): Promise<Note>
   return createNote(sb, nodeId);
 }
 
-/** Pages that link here (approved in-text links only), with the phrase they used. */
-export async function listBacklinks(sb: SupabaseClient, nodeId: string): Promise<{ id: string; title: string; text: string }[]> {
-  const { data, error } = await sb.from("links").select("source_id, evidence").eq("target_id", nodeId).eq("status", "approved");
-  if (error) throw error;
-  const rows = (data ?? []) as { source_id: string; evidence: { text?: string } | null }[];
-  if (!rows.length) return [];
-  const { data: sources, error: srcErr } = await sb.from("nodes").select("id, title").in("id", rows.map((r) => r.source_id));
-  if (srcErr) throw srcErr;
-  const titles = new Map(((sources ?? []) as { id: string; title: string }[]).map((n) => [n.id, n.title]));
-  return rows
-    .filter((r) => titles.has(r.source_id))
-    .map((r) => ({ id: r.source_id, title: titles.get(r.source_id)!, text: r.evidence?.text ?? "" }));
-}
-
 /** For "Link to page": pages whose title matches, then headings (sections) whose text matches. */
 export async function searchLinkTargets(sb: SupabaseClient, query: string, excludeId?: string, limit = 12): Promise<LinkTarget[]> {
   const q = query.trim().replace(/[%_]/g, "");

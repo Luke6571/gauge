@@ -2,9 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AppShell } from "@/components/AppShell";
-import { Backlinks } from "@/components/Backlinks";
 import { NoteEditor } from "@/components/client-only";
 import { FieldView } from "@/components/FieldView";
+import { Interactions } from "@/components/Interactions";
+import { listInteractions } from "@/lib/interactions";
 import { DeleteNodeButton, NodeTitle } from "@/components/NodeControls";
 import { byOrder, fieldContents, legacyFieldNote } from "@/lib/fields";
 import { listPending } from "@/lib/ai/suggest";
@@ -12,7 +13,7 @@ import { requireOwner } from "@/lib/auth";
 import { existingTargetIds } from "@/lib/links";
 import { getNodeWithAncestors } from "@/lib/nodes";
 import { KIND_LABEL, kindOf } from "@/lib/particles";
-import { getPage, listBacklinks } from "@/lib/notes";
+import { getPage } from "@/lib/notes";
 
 async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -21,7 +22,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   if (!found) notFound();
   const { node, ancestors } = found;
   if (node.level === "field") return <FieldScreen node={node} />;
-  const [page, backlinks] = await Promise.all([getPage(supabase, id), listBacklinks(supabase, id)]);
+  const [page, interactions] = await Promise.all([getPage(supabase, id), listInteractions(supabase, id)]);
   const pending = await listPending(supabase, id);
   const suggestions = pending.links
     .filter((l) => l.stillThere)
@@ -43,7 +44,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
         <DeleteNodeButton id={node.id} parentId={node.parent_id} />
       </div>
       <NodeTitle id={node.id} title={node.title} />
-      <Backlinks links={backlinks} />
+      <Interactions key={node.id} nodeId={node.id} initial={interactions} />
       <div className="-mx-12 pt-4">
         <NoteEditor key={page.id} noteId={page.id} nodeId={node.id} initialContent={page.content} existingIds={existingIds} suggestions={suggestions} updatedAt={page.updated_at} />
       </div>
@@ -53,16 +54,17 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
 
 async function FieldScreen({ node }: { node: Awaited<ReturnType<typeof getNodeWithAncestors>>["node"] }) {
   const { supabase } = await requireOwner();
-  const [contents, legacy, allFields] = await Promise.all([
+  const [contents, legacy, allFields, interactions] = await Promise.all([
     fieldContents(supabase, node.id),
     legacyFieldNote(supabase, node.id),
     supabase.from("nodes").select("id, title, sort_order").eq("level", "field"),
+    listInteractions(supabase, node.id),
   ]);
   const order = ((allFields.data ?? []) as { id: string; title: string; sort_order: number | null }[]).sort(byOrder);
   const index = Math.max(0, order.findIndex((f) => f.id === node.id));
   return (
     <main className="mx-auto max-w-3xl px-12 py-8">
-      <FieldView field={node} colourIndex={index} contents={contents} legacy={legacy} />
+      <FieldView field={node} colourIndex={index} contents={contents} legacy={legacy} interactions={interactions} />
     </main>
   );
 }

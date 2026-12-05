@@ -4,7 +4,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { savePositionsAction } from "@/app/actions";
 import { depthForRatio, type Depth, type MapLink, type MapNode } from "@/lib/map/collapse";
-import { feynPoints, SHAPE_OF } from "@/lib/map/feynman";
 import { hadronRadii, layoutGraph } from "@/lib/map/layout";
 import { buildScene, neighboursOf, particleOf, type InteractionKind, type Particle } from "@/lib/map/physics";
 import { ancestorsOf, descendantCounts, dragGroup, searchNodes } from "@/lib/map/view";
@@ -12,6 +11,7 @@ import { byOrder } from "@/lib/order";
 import { colourForField, fieldColour as colourOfField } from "@/lib/theme";
 import { useTheme } from "../use-theme";
 import { FieldCanvas, type FieldCanvasHandle } from "./FieldCanvas";
+import { LineSample } from "./LineSample";
 
 type Props = { nodes: MapNode[]; links: MapLink[]; types: { name: string; colour: string }[] };
 
@@ -37,15 +37,6 @@ const KIND_OF: Record<Particle, string> = {
 const panel = "rounded-[10px] border border-[var(--border)] bg-[var(--panel)] p-3.5 text-[var(--ink)] backdrop-blur-md";
 const heading = "mb-2 font-mono text-[11px] font-semibold uppercase tracking-[.12em] text-[var(--muted)]";
 
-/** Small inline drawing of an interaction's line, for the key. */
-function LineSample({ kind, colour }: { kind: InteractionKind; colour: string }) {
-  const d = feynPoints(SHAPE_OF[kind], 4, 10, 52, 10, 0).map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
-  return (
-    <svg width="56" height="20" viewBox="0 0 56 20" aria-hidden="true">
-      <path d={d} fill="none" stroke={colour} strokeWidth="1.4" strokeDasharray={kind === "higgs" ? "6 5" : undefined} />
-    </svg>
-  );
-}
 
 export function MapView({ nodes, links }: Props) {
   const router = useRouter();

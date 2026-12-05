@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import type { LinkTarget } from "@/lib/notes";
+import { kindOfLevel, kindWord } from "@/lib/particles";
 
 const label = (t: LinkTarget) => (t.heading ? `${t.nodeTitle} › ${t.heading}` : t.nodeTitle);
 
@@ -71,7 +72,7 @@ export function LinkPicker({
             className="cursor-pointer rounded px-2 py-1 hover:bg-blue-50"
           >
             <span>{t.heading ? <>{t.nodeTitle} <span className="text-neutral-400">›</span> {t.heading}</> : t.nodeTitle}</span>
-            <span className="ml-2 text-xs text-neutral-400">{t.heading ? "section" : t.level}</span>
+            <span className="ml-2 text-xs text-neutral-400">{t.heading ? "section" : kindWord(kindOfLevel(t.level))}</span>
           </li>
         ))}
         {results && !results.length && <li className="px-2 py-1 text-neutral-400">No matching particles</li>}

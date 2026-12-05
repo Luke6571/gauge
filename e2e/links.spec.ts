@@ -3,7 +3,7 @@ import { admin, cleanup, makeNode, signIn, waitSaved } from "./helpers";
 
 const stamp = Date.now();
 
-test("selecting a phrase links it to a section of another page; backlinks follow the text", async ({
+test("selecting a phrase links it to a section of another particle; interactions follow the text", async ({
   page,
 }) => {
   await signIn(page);
@@ -68,9 +68,14 @@ test("selecting a phrase links it to a section of another page; backlinks follow
 
     await link.click();
     await expect(page).toHaveURL(new RegExp(`/node/${qt}#h-stellar$`));
-    await expect(page.getByTestId("backlinks")).toContainText(
-      `Stellar nuclear fusion ${stamp}`,
-    );
+    const list = page.getByRole("region", { name: "Interactions" });
+    await expect(list.getByRole("listitem").filter({ hasText: `Stellar nuclear fusion ${stamp}` })).toContainText("in text");
+
+    // A hand-made interaction survives the text losing its link
+    await list.getByRole("button", { name: "+ Add" }).click();
+    await list.getByRole("searchbox").fill(`Astrophysics ${stamp}`);
+    await list.getByRole("option", { name: new RegExp(`Astrophysics ${stamp}`) }).click();
+    await expect(list.getByRole("listitem").filter({ hasText: "by hand" })).toHaveCount(1);
 
     // Remove the phrase → the connection disappears
     await page.goto(`/node/${sf}`);
@@ -82,7 +87,10 @@ test("selecting a phrase links it to a section of another page; backlinks follow
       .poll(async () => (await admin().from("links").select("id").eq("source_id", sf)).data, { timeout: 10_000 })
       .toEqual([]);
     await page.goto(`/node/${qt}`);
-    await expect(page.getByTestId("backlinks")).toHaveCount(0);
+    const after = page.getByRole("region", { name: "Interactions" }).getByRole("listitem");
+    await expect(after).toHaveCount(1);
+    await expect(after).toContainText(`Astrophysics ${stamp}`);
+    await expect(after).toContainText("by hand");
   } finally {
     await cleanup(page, stamp);
   }
