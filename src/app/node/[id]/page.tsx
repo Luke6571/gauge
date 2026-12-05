@@ -11,12 +11,13 @@ import { byOrder, connectedFields, fieldContents, legacyFieldNote } from "@/lib/
 import { listPending } from "@/lib/ai/suggest";
 import { requireOwner } from "@/lib/auth";
 import { existingTargetIds } from "@/lib/links";
-import { getNodeWithAncestors } from "@/lib/nodes";
+import { getNodeWithAncestors, listChildren } from "@/lib/nodes";
 import { KIND_LABEL, kindOf } from "@/lib/particles";
 import { getPage } from "@/lib/notes";
 import { exciteState, touchParticle } from "@/lib/halflife";
 import { Excite } from "@/components/Excite";
 import { Moves } from "@/components/Moves";
+import { QuickNeutrinos } from "@/components/QuickNeutrinos";
 
 async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -30,7 +31,8 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   const now = new Date();
   const before = exciteState({ level: node.level, excited_at: node.excited_at ?? now.toISOString(), excite_pending_at: node.excite_pending_at ?? null }, now);
   const halflife = before.decaying ? before : exciteState({ level: node.level, excited_at: now.toISOString(), excite_pending_at: null }, now);
-  const [page, interactions] = await Promise.all([getPage(supabase, id), listInteractions(supabase, id)]);
+  const kind = kindOf(node.level, ancestors.at(-1)?.level ?? null);
+  const [page, interactions, children] = await Promise.all([getPage(supabase, id), listInteractions(supabase, id), listChildren(supabase, id)]);
   const pending = await listPending(supabase, id);
   const suggestions = pending.links
     .filter((l) => l.stillThere)
@@ -53,8 +55,11 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
         <Excite key={node.id} id={node.id} initial={halflife} />
       </div>
       <NodeTitle key={node.id} id={node.id} title={node.title} symbol={node.symbol ?? null} />
-      <Moves key={`moves-${node.id}`} id={node.id} kind={kindOf(node.level, ancestors.at(-1)?.level ?? null)} field={ancestors[0]?.title ?? ""} />
+      <Moves key={`moves-${node.id}`} id={node.id} kind={kind} field={ancestors[0]?.title ?? ""} />
       <Interactions key={node.id} nodeId={node.id} initial={interactions} />
+      {(kind === "quark" || kind === "lepton") && (
+        <QuickNeutrinos key={`nu-${node.id}`} parentId={node.id} initial={children.map((c) => ({ id: c.id, title: c.title, symbol: c.symbol ?? null }))} />
+      )}
       <div className="-mx-12 pt-4">
         <NoteEditor key={page.id} noteId={page.id} nodeId={node.id} initialContent={page.content} existingIds={existingIds} suggestions={suggestions} updatedAt={page.updated_at} />
       </div>

@@ -327,3 +327,36 @@ test("sidebar: reorder a field's particles", async ({ page }) => {
     await cleanup(page, s);
   }
 });
+
+test("quick neutrinos: jot one-liners, open later", async ({ page }) => {
+  const s = stamp + 10;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Neutrinos ${s}`, "field");
+    const hadron = await makeNode(`Spin ${s}`, "topic", field);
+    const q = await makeNode(`Pauli ${s}`, "concept", hadron);
+    await page.goto(`/node/${q}`);
+    const box = page.getByRole("region", { name: "Neutrinos" });
+    const input = box.getByLabel("New neutrino");
+    await input.fill(`Spin up ${s}`);
+    await input.press("Enter");
+    await expect(box.getByRole("link", { name: /^Open / })).toHaveCount(1);
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue("");
+    await input.fill(`Spin down ${s}`);
+    await input.press("Enter");
+    await expect(box.getByRole("link", { name: /^Open / })).toHaveCount(2);
+
+    const first = box.getByRole("textbox", { name: `Neutrino Spin up ${s}` });
+    await first.fill(`Spin +½ ${s}`);
+    await first.blur();
+    await expect(box.getByRole("textbox", { name: `Neutrino Spin +½ ${s}` })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("region", { name: "Neutrinos" }).getByRole("textbox", { name: `Neutrino Spin +½ ${s}` })).toBeVisible();
+
+    await page.getByRole("link", { name: `Open Spin down ${s}` }).click();
+    await expect(page.locator("main").getByText("Neutrino", { exact: true })).toBeVisible();
+  } finally {
+    await cleanup(page, s);
+  }
+});
