@@ -80,8 +80,7 @@ The user approved this split.
 - New: no glyph. The block is a grey, Notion-like page link: a light grey background (`--chip`)
   sized to its content, rounded corners, the title in medium weight, then the symbol. It is
   slightly darker on hover. Clicking still opens the quark. It reads well in both themes.
-- **My call:** a small page outline icon in muted grey goes before the title, as in Notion. It is
-  square, so it does not read as a bullet. Drop it if it still looks like a bullet.
+- **No icon at all** (user's decision): just the grey box with the title and symbol.
 
 ### 6. Tabs inside a note (item 6)
 
