@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { createNodeAction, deleteNodeAction, renameNodeAction, updateNodeAction } from "@/app/actions";
-import { Symbol } from "./Symbol";
+import { SymbolTex } from "./SymbolTex";
 import { TREE_CHANGED } from "./Sidebar";
 
 function useAction() {
@@ -71,7 +71,7 @@ export function NodeTitle({ id, title, symbol = null }: { id: string; title: str
           onBlur={() => value.trim() && value !== title && run(() => renameNodeAction(id, value))}
           className="min-w-0 flex-1 bg-transparent text-3xl font-semibold outline-none"
         />
-        <Symbol tex={shown} className="shrink-0 text-2xl" />
+        <SymbolTex tex={shown} className="shrink-0 text-2xl" />
       </div>
       <label className="flex items-center gap-2 text-xs text-[var(--muted)]">
         Symbol

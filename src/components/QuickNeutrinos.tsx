@@ -5,7 +5,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { createParticleAction, renameNodeAction } from "@/app/actions";
 import { ParticleGlyph } from "./ParticleGlyph";
 import { TREE_CHANGED } from "./Sidebar";
-import { Symbol } from "./Symbol";
+import { SymbolTex } from "./SymbolTex";
 
 type Row = { id: string; title: string; symbol: string | null };
 
@@ -53,7 +53,7 @@ export function QuickNeutrinos({ parentId, initial }: { parentId: string; initia
               onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
               className="min-w-0 flex-1 rounded bg-transparent px-1 py-0.5 italic outline-none focus:bg-[var(--chip)]"
             />
-            <Symbol tex={row.symbol} className="text-sm" />
+            <SymbolTex tex={row.symbol} className="text-sm" />
             <Link href={`/node/${row.id}`} aria-label={`Open ${row.title}`} className="text-xs text-[var(--muted)] hover:text-[var(--ink)]">
               Open →
             </Link>

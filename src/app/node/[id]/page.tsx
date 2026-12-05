@@ -54,7 +54,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
         <DeleteNodeButton id={node.id} parentId={node.parent_id} />
         <Excite key={node.id} id={node.id} initial={halflife} />
       </div>
-      <NodeTitle key={node.id} id={node.id} title={node.title} symbol={node.symbol ?? null} />
+      <NodeTitle key={`title-${node.id}`} id={node.id} title={node.title} symbol={node.symbol ?? null} />
       <Moves key={`moves-${node.id}`} id={node.id} kind={kind} field={ancestors[0]?.title ?? ""} />
       <Interactions key={node.id} nodeId={node.id} initial={interactions} />
       {(kind === "quark" || kind === "lepton") && (

@@ -22,6 +22,7 @@ export function Moves({ id, kind, field }: { id: string; kind: ParticleKind; fie
   const router = useRouter();
   const [choosing, setChoosing] = useState<{ move: "confine" | "tunnel"; targets: MoveTarget[] } | null>(null);
   const [target, setTarget] = useState("");
+  const [help, setHelp] = useState<Move | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const list = movesFor(kind);
@@ -46,7 +47,7 @@ export function Moves({ id, kind, field }: { id: string; kind: ParticleKind; fie
     });
 
   return (
-    <section aria-label="Moves" className="space-y-2 rounded border border-[var(--border)] p-3 text-sm normal-case tracking-normal">
+    <section aria-label="Moves" className="space-y-1.5 text-sm normal-case tracking-normal" onMouseLeave={() => setHelp(null)}>
       <div className="flex flex-wrap gap-2">
         {list.map((m) => (
           <button
@@ -54,6 +55,8 @@ export function Moves({ id, kind, field }: { id: string; kind: ParticleKind; fie
             type="button"
             disabled={pending}
             title={explain(m, field)}
+            onMouseEnter={() => setHelp(m)}
+            onFocus={() => setHelp(m)}
             onClick={() => (m === "confine" || m === "tunnel" ? choose(m) : go(m))}
             className={`rounded border px-2.5 py-1 disabled:opacity-50 ${choosing?.move === m ? "border-[var(--ink)]" : "border-[var(--border)] hover:bg-[var(--chip)]"}`}
           >
@@ -87,7 +90,7 @@ export function Moves({ id, kind, field }: { id: string; kind: ParticleKind; fie
           <p className="text-[var(--muted)]">{choosing.move === "confine" ? "There are no hadrons yet." : "There is no other field yet."}</p>
         )
       ) : (
-        <p className="text-xs text-[var(--muted)]">{list.map((m) => `${LABEL[m].replace("…", "")}: ${explain(m, field)}`).join(" ")}</p>
+        <p className="text-xs text-[var(--muted)]">{explain(help ?? list[0], field)}</p>
       )}
       {error && (
         <p role="alert" className="text-red-600">

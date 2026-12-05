@@ -90,7 +90,7 @@ export function FieldView({
         </span>
         <DeleteNodeButton id={field.id} parentId={field.parent_id} />
       </div>
-      <NodeTitle key={field.id} id={field.id} title={field.title} symbol={field.symbol ?? null} />
+      <NodeTitle key={`title-${field.id}`} id={field.id} title={field.title} symbol={field.symbol ?? null} />
 
       <label className="block space-y-1">
         <span className="sr-only">Description</span>

@@ -24,7 +24,7 @@ export function DecayingList({ items, fieldOrder }: { items: Decaying[]; fieldOr
                   {d.title}
                 </Link>
                 <span className="text-xs text-[var(--muted)]">{d.field.title}</span>
-                <span className="w-10 text-right font-mono text-xs text-[var(--muted)]">{Math.round(d.state.freshness * 100)}%</span>
+                <span className="w-10 text-right font-mono text-xs text-[var(--muted)]">{Math.floor(d.state.freshness * 100)}%</span>
                 <Excite id={d.id} initial={d.state} compact />
               </li>
             );

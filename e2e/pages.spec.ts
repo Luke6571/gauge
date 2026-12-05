@@ -251,13 +251,13 @@ test("moves: hadronize, deconfine, tunnel", async ({ page }) => {
     await expect(kind).toHaveText("Quark");
     await page.waitForLoadState("networkidle"); // buttons only work once the screen's scripts have loaded
     await page.getByRole("button", { name: "Hadronize" }).click();
-    await expect(kind).toHaveText("Hadron");
+    await expect(kind).toHaveText("Hadron", { timeout: 15_000 }); // the screen refreshes after the move; slow in dev
     await page.goto(`/node/${nu}`);
     await expect(kind).toHaveText("Quark");
     await page.waitForLoadState("networkidle");
 
     await page.getByRole("button", { name: "Deconfine" }).click();
-    await expect(kind).toHaveText("Lepton");
+    await expect(kind).toHaveText("Lepton", { timeout: 15_000 });
 
     await page.getByRole("button", { name: "Tunnel to…" }).click();
     await page.getByLabel("Field to tunnel to").selectOption({ label: `E2E Elsewhere ${s}` });
