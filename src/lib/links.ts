@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { kindOf, type ParticleKind } from "./particles";
 import type { NodeLevel } from "./types";
 
 export type ExtractedLink = { targetId: string; targetBlockId: string; text: string; blockId: string };
@@ -48,7 +49,8 @@ export function extractLinks(content: unknown[]): ExtractedLink[] {
 }
 
 /**
- * Make the interactions this particle's text makes match its text. Only rows that came from the text
+ * Make the interactions this particle's text makes match its text. Words always get their own text row,
+ * even where a hand-made or AI interaction joins the pair. Only rows that came from the text
  * are ever removed: hand-made and AI interactions stay. An AI suggestion the user links by hand is
  * approved and becomes a text link.
  */
@@ -82,23 +84,7 @@ export async function syncTextLinks(sb: SupabaseClient, sourceId: string, links:
     if (delErr) throw delErr;
   }
 
-  // Particles this one already interacts with by hand or through AI (any direction): the text adds nothing there.
-  const others = [...wanted.keys()];
-  const [outRows, inRows] = others.length
-    ? await Promise.all([
-        sb.from("links").select("target_id, origin").eq("source_id", sourceId).eq("status", "approved").in("target_id", others),
-        sb.from("links").select("source_id, origin").eq("target_id", sourceId).eq("status", "approved").in("source_id", others),
-      ])
-    : [{ data: [], error: null }, { data: [], error: null }];
-  if (outRows.error) throw outRows.error;
-  if (inRows.error) throw inRows.error;
-  const joined = new Set([
-    ...((outRows.data ?? []) as { target_id: string; origin: string | null }[]).filter((r) => r.origin !== "text").map((r) => r.target_id),
-    ...((inRows.data ?? []) as { source_id: string; origin: string | null }[]).filter((r) => r.origin !== "text").map((r) => r.source_id),
-  ]);
-
   for (const [targetId, l] of wanted) {
-    if (joined.has(targetId)) continue;
     const evidence = { text: l.text, blockId: l.blockId, targetBlockId: l.targetBlockId };
     const row = existing.find((r) => r.target_id === targetId);
     const { error: writeErr } = row
@@ -108,11 +94,36 @@ export async function syncTextLinks(sb: SupabaseClient, sourceId: string, links:
   }
 }
 
-/** Which of this document's link targets still exist (others render struck through), and what level each is. */
-export async function existingTargets(sb: SupabaseClient, content: unknown[]): Promise<Record<string, { level: NodeLevel }>> {
+export type TargetInfo = { level: NodeLevel; kind?: ParticleKind; title?: string; symbol?: string | null; path?: string[] };
+
+type TargetRow = { id: string; level: NodeLevel; title: string; parent_id: string | null; symbol?: string | null };
+
+/**
+ * Which of this document's link targets still exist (others render struck through), with what the hover card
+ * shows: level, kind, title, symbol, and the titles of the particles it sits in, field first.
+ */
+export async function existingTargets(sb: SupabaseClient, content: unknown[]): Promise<Record<string, TargetInfo>> {
   const ids = [...new Set(extractLinks(content).map((l) => l.targetId))];
   if (!ids.length) return {};
-  const { data, error } = await sb.from("nodes").select("id, level").in("id", ids);
+  const cols = "id, level, title, parent_id, symbol";
+  const { data, error } = await sb.from("nodes").select(cols).in("id", ids);
   if (error) throw error;
-  return Object.fromEntries(((data ?? []) as { id: string; level: NodeLevel }[]).map((n) => [n.id, { level: n.level }]));
+  const targets = (data ?? []) as TargetRow[];
+  // Ancestors, one level at a time (a particle is at most four deep).
+  const known = new Map(targets.map((t) => [t.id, t]));
+  let next = [...new Set(targets.map((t) => t.parent_id).filter((p): p is string => !!p && !known.has(p)))];
+  for (let depth = 0; next.length && depth < 4; depth++) {
+    const { data: up, error: upErr } = await sb.from("nodes").select(cols).in("id", next);
+    if (upErr) throw upErr;
+    for (const r of (up ?? []) as TargetRow[]) known.set(r.id, r);
+    next = [...new Set(((up ?? []) as TargetRow[]).map((r) => r.parent_id).filter((p): p is string => !!p && !known.has(p)))];
+  }
+  return Object.fromEntries(
+    targets.map((t) => {
+      const path: string[] = [];
+      for (let cur = t.parent_id ? known.get(t.parent_id) : undefined; cur; cur = cur.parent_id ? known.get(cur.parent_id) : undefined) path.unshift(cur.title);
+      const parentLevel = t.parent_id ? (known.get(t.parent_id)?.level ?? null) : null;
+      return [t.id, { level: t.level, kind: kindOf(t.level, parentLevel), title: t.title, symbol: t.symbol ?? null, path }];
+    }),
+  );
 }

@@ -18,12 +18,12 @@ export default function PdfViewer({ fileId }: { fileId: string }) {
   if (error) return <p role="alert" className="text-sm text-red-600">Could not open this PDF: {error}</p>;
 
   return (
-    <div className="max-h-[80vh] overflow-y-auto rounded border bg-neutral-50 p-2">
+    <div className="max-h-[80vh] overflow-y-auto rounded border bg-[var(--chip)] p-2">
       <Document
         file={`/api/files/${fileId}`}
         onLoadSuccess={({ numPages }) => setPages(numPages)}
         onLoadError={(e) => setError(e.message)}
-        loading={<p className="p-4 text-sm text-neutral-500">Loading PDF…</p>}
+        loading={<p className="p-4 text-sm text-[var(--muted)]">Loading PDF…</p>}
       >
         {Array.from({ length: Math.min(shown, pages) }, (_, i) => (
           <Page key={i} pageNumber={i + 1} width={720} className="mx-auto mb-2 shadow" />

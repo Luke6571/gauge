@@ -63,7 +63,7 @@ export function LoginForm({ initialError }: { initialError?: string }) {
           {status === "sending" ? "Sending…" : "Email me a sign-in link"}
         </button>
       </form>
-      {message && <p className="mt-4 text-sm text-neutral-600">{message}</p>}
+      {message && <p className="mt-4 text-sm text-[var(--muted)]">{message}</p>}
     </main>
   );
 }

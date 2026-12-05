@@ -185,3 +185,19 @@ export async function removeSamples(sb: SupabaseClient): Promise<{ removed: numb
   }
   return { removed: rows.length };
 }
+
+/**
+ * Samples loaded before every interaction came from words are swapped for the current ones (the user's
+ * choice: what was written in them goes too). Kept when the user's own particles sit inside them.
+ */
+export async function replaceOldSamples(sb: SupabaseClient): Promise<"replaced" | "kept" | "none"> {
+  if (!(await hasOldSamples(sb))) return "none";
+  try {
+    await removeSamples(sb);
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith("Move your own particles out")) return "kept";
+    throw e;
+  }
+  await loadSamples(sb);
+  return "replaced";
+}

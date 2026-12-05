@@ -5,6 +5,7 @@ import "@blocknote/mantine/style.css";
 import "katex/dist/katex.min.css";
 
 import { filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from "@blocknote/core";
+import { en } from "@blocknote/core/locales";
 import { BlockNoteView } from "@blocknote/mantine";
 import { Selection } from "@tiptap/pm/state";
 import { FormattingToolbarController, getDefaultReactSlashMenuItems, SuggestionMenuController, useCreateBlockNote } from "@blocknote/react";
@@ -21,12 +22,16 @@ import { GaugeFormattingToolbar, type SelectionForLink } from "./link-toolbar";
 import { groupItems } from "./menu-groups";
 import { ExistingPagesContext, type ExistingTargets } from "./node-link";
 import { ensureNeutrinoLines, ensureQuarkBlocks, pageBlock } from "@/lib/note-blocks";
+import { ensureTabsShape, tabsBlock } from "@/lib/tabs-shape";
 import { ParticlesContext, type ParticleInfo } from "./particle-page";
 import { toPlainText } from "./plain-text";
 import { schema, type GaugeEditor } from "./schema";
 import { findSuggestionRange, setSuggestions, suggestionsPlugin, type OpenSuggestion, type PendingSuggestion } from "./suggestions";
 import { useAutosave } from "./use-autosave";
 import { useUnsavedGuard } from "./use-unsaved-guard";
+import { useTheme } from "../use-theme";
+import { ContentsStrip } from "./contents-strip";
+import { TabsKeys } from "./tabs";
 
 type SaveState = "saved" | "unsaved" | "saving" | "error" | "conflict";
 
@@ -95,21 +100,32 @@ function mathItems(editor: GaugeEditor) {
       onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type: "pdf" }),
     },
     {
+      title: "Tabs",
+      subtext: "Tabs inside the note, e.g. Definition / Example / Proof",
+      aliases: ["tab", "tabs"],
+      group: "Basic blocks",
+      onItemClick: () => {
+        const b = tabsBlock(["Definition", "Example", "Proof"]) as { id: string; children: { children: { id: string }[] }[] };
+        const here = editor.getTextCursorPosition().block;
+        const empty = here.type === "paragraph" && Array.isArray(here.content) && here.content.length === 0;
+        if (empty) editor.replaceBlocks([here], [b as never]);
+        else editor.insertBlocks([b as never], here, "after");
+        editor.setTextCursorPosition(b.children[0].children[0].id, "start");
+      },
+    },
+    {
       title: "Equation",
-      subtext: "Display LaTeX ($$…$$)",
-      aliases: ["latex", "math", "$$", "formula"],
+      subtext: "A LaTeX equation on its own line",
+      aliases: ["latex", "math", "formula", "equation"],
       group: "Math",
       onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type: "equation" }),
     },
     {
       title: "Inline math",
-      subtext: "LaTeX inside the line ($…$)",
-      aliases: ["$", "inline latex"],
+      subtext: "LaTeX inside the line, with a live preview",
+      aliases: ["inline latex", "inline equation"],
       group: "Math",
-      onItemClick: () => {
-        const tex = window.prompt("Inline LaTeX", "");
-        if (tex) editor.insertInlineContent([{ type: "math", props: { tex } }, " "]);
-      },
+      onItemClick: () => editor.insertInlineContent([{ type: "math", props: { tex: "" } }]),
     },
   ];
 }
@@ -124,7 +140,10 @@ export function NoteEditor({
   here,
   neutrinos = [],
   quarks,
+  contents = false,
 }: {
+  /** Show the side contents strip (the particle's own screen, not a side peek). */
+  contents?: boolean;
   /** A hadron's quarks: each has one block in its text (a missing one is added at the end when it opens). */
   quarks?: { id: string; title: string; symbol: string | null }[];
   here: Here;
@@ -177,8 +196,12 @@ export function NoteEditor({
   const [doc, setDoc] = useState<unknown[]>(initialContent);
   const [state, setState] = useState<SaveState>("saved");
 
+  const theme = useTheme();
   const editor = useCreateBlockNote({
     schema,
+    _tiptapOptions: { extensions: [TabsKeys] },
+    // "Code" reads like a code block: the button makes inline code.
+    dictionary: { ...en, formatting_toolbar: { ...en.formatting_toolbar, code: { ...en.formatting_toolbar.code, tooltip: "Inline code" } } },
     initialContent: initialContent.length ? (initialContent as never) : undefined,
     uploadFile: async (file: File) => {
       const stored = await uploadFile(file, { noteId, nodeId });
@@ -192,9 +215,10 @@ export function NoteEditor({
   useEffect(() => {
     if (repaired.current) return;
     repaired.current = true;
-    const q = quarks ? ensureQuarkBlocks(editor.document as unknown[], quarks.map((x) => x.id)) : { content: editor.document as unknown[], changed: false };
+    const t = ensureTabsShape(editor.document as unknown[]);
+    const q = quarks ? ensureQuarkBlocks(t.content, quarks.map((x) => x.id)) : { content: t.content, changed: false };
     const n = ensureNeutrinoLines(q.content, neutrinos);
-    if (!q.changed && !n.changed) return;
+    if (!t.changed && !q.changed && !n.changed) return;
     editor.replaceBlocks(editor.document, n.content as never);
     // Replacing everything can leave a whole block selected, which pops up the toolbar: put a plain cursor in the text.
     const view = editor.prosemirrorView;
@@ -272,9 +296,10 @@ export function NoteEditor({
 
   return (
     <div className="relative">
-      <span className="absolute -top-6 right-0 text-xs text-neutral-400" aria-live="polite">
+      {contents && <ContentsStrip doc={doc} />}
+      <span className="absolute -top-6 right-0 text-xs text-[var(--muted)]" aria-live="polite">
         {state === "conflict" ? (
-          <span className="text-amber-700">
+          <span className="text-amber-500">
             {PAGE_CHANGED}{" "}
             <button className="underline" onClick={() => window.location.reload()}>
               Reload
@@ -284,9 +309,19 @@ export function NoteEditor({
       </span>
       <ExistingPagesContext.Provider value={existing}>
       <ParticlesContext.Provider value={particles}>
-      <BlockNoteView editor={editor} slashMenu={false} formattingToolbar={false} theme="light" onChange={() => {
+      <BlockNoteView editor={editor} slashMenu={false} formattingToolbar={false} theme={theme} onChange={() => {
           setState((st) => (st === "conflict" ? st : "unsaved"));
           setDoc(editor.document as unknown[]);
+          // An indent, paste or delete that bent a tabs block's shape is put right at once.
+          const t = ensureTabsShape(editor.document as unknown[]);
+          // Kept out of undo history, so ⌘Z steps over it instead of undoing it and having it redone.
+          if (t.changed)
+            queueMicrotask(() =>
+              editor.transact((tr) => {
+                tr.setMeta("addToHistory", false);
+                editor.replaceBlocks(editor.document, t.content as never);
+              }),
+            );
         }}>
         <SuggestionMenuController
           triggerCharacter="/"
@@ -309,7 +344,7 @@ export function NoteEditor({
             style={{ position: "fixed", top: linking.top, left: linking.left }}
             onClose={() => setLinking(null)}
             onPick={(t) => {
-              setLinked((prev) => ({ ...prev, [t.nodeId]: { level: t.level } }));
+              setLinked((prev) => ({ ...prev, [t.nodeId]: { level: t.level, title: t.nodeTitle } }));
               linkSelection(editor, linking, t);
               setLinking(null);
             }}
@@ -344,7 +379,7 @@ export function NoteEditor({
               }
               const t = await createTarget({ kind: "neutrino", name });
               if (!t) return;
-              setLinked((prev) => ({ ...prev, [t.nodeId]: { level: t.level } }));
+              setLinked((prev) => ({ ...prev, [t.nodeId]: { level: t.level, title: t.nodeTitle } }));
               setNaming(null);
               editor.focus();
               editor.insertInlineContent([
@@ -360,17 +395,17 @@ export function NoteEditor({
           <div
             role="dialog"
             aria-label="Suggested link"
-            className="z-50 w-72 rounded-lg border border-neutral-200 bg-white p-3 text-sm shadow-lg"
+            className="z-50 w-72 rounded-lg border border-[var(--border)] bg-[var(--menu)] p-3 text-sm shadow-lg"
             style={{ position: "fixed", top: open.top, left: open.left }}
             onMouseDown={(e) => e.stopPropagation()}
           >
             <p className="font-medium">Link to {open.suggestion.targetTitle}</p>
-            {open.suggestion.rationale && <p className="mt-1 text-neutral-500">{open.suggestion.rationale}</p>}
+            {open.suggestion.rationale && <p className="mt-1 text-[var(--muted)]">{open.suggestion.rationale}</p>}
             <div className="mt-3 flex gap-2">
               <button className="rounded bg-violet-600 px-3 py-1 text-white" onClick={() => acceptSuggestion(open)}>
                 ✓ Accept
               </button>
-              <button className="rounded border border-neutral-300 px-3 py-1" onClick={() => rejectSuggestion(open)}>
+              <button className="rounded border border-[var(--border)] px-3 py-1" onClick={() => rejectSuggestion(open)}>
                 ✕ Reject
               </button>
             </div>

@@ -3,7 +3,7 @@ import { fakeSupabase } from "../../../test/fakes/supabase";
 import { loadGraph } from "./load";
 
 describe("loadGraph", () => {
-  it("returns nodes, approved links with their type, and the link types", async () => {
+  it("returns nodes, approved links backed by words with their type, and the link types", async () => {
     const s = fakeSupabase({
       nodes: [
         { id: "a", title: "A", level: "field", parent_id: null, x: 1, y: 2, pinned: true },
@@ -11,9 +11,10 @@ describe("loadGraph", () => {
       ],
       link_types: [{ id: "M", name: "mentions", colour: "#2563eb" }, { id: "U", name: "uses", colour: "#4f8cff" }],
       links: [
-        { source_id: "a", target_id: "b", type_id: "M", status: "approved" },
+        { source_id: "a", target_id: "b", type_id: "M", status: "approved", origin: "text" },
+        { source_id: "b", target_id: "a", type_id: "U", status: "approved", origin: "manual" },
         { source_id: "b", target_id: "a", type_id: "U", status: "suggested" },
-        { source_id: "a", target_id: "gone", type_id: "M", status: "approved" },
+        { source_id: "a", target_id: "gone", type_id: "M", status: "approved", origin: "text" },
       ],
     });
     const g = await loadGraph(s as never);

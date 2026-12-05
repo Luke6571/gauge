@@ -114,11 +114,11 @@ describe("connectedFields", () => {
     { id: "eig", title: "Eigen", level: "concept", parent_id: "maths" },
     { id: "bond", title: "Bond", level: "concept", parent_id: "chem" },
   ];
-  const link = (source_id: string, target_id: string, status = "approved") => ({ id: `${source_id}-${target_id}`, source_id, target_id, status });
-  it("counts interactions with each other field, most first, inside ones and suggestions ignored", async () => {
+  const link = (source_id: string, target_id: string, status = "approved", origin = "text") => ({ id: `${source_id}-${target_id}-${origin}`, source_id, target_id, status, origin });
+  it("counts interactions backed by words with each other field, most first, inside ones, suggestions and hand-made ignored", async () => {
     const s = fakeSupabase({
       nodes,
-      links: [link("pauli", "eig"), link("maths", "phys"), link("bond", "bloch"), link("pauli", "bloch"), link("pauli", "bond", "suggested")],
+      links: [link("pauli", "eig"), link("maths", "phys"), link("bond", "bloch"), link("pauli", "bloch"), link("pauli", "bond", "suggested"), link("bloch", "bond", "approved", "manual")],
     });
     expect(await connectedFields(s as never, "phys")).toEqual([
       { id: "maths", title: "Maths", colour: "#F0A43A", count: 2 },

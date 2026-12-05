@@ -21,22 +21,37 @@ const link = (id: string, source_id: string, target_id: string, origin: string, 
 });
 
 describe("listInteractions", () => {
+  it("lists only interactions backed by words, once per particle and direction", async () => {
+    const s = fakeSupabase({
+      nodes,
+      link_types: types,
+      links: [
+        link("1", "A", "L", "text"),
+        link("2", "A", "L", "ai"),
+        link("3", "A", "N", "manual"),
+        link("4", "B", "A", "ai"),
+        link("5", "B", "A", "text"),
+        link("6", "L", "A", "manual"),
+      ],
+    });
+    expect((await listInteractions(s as never, "A")).map((i) => `${i.direction}:${i.other.id}:${i.origin}`)).toEqual(["in:B:text", "out:L:text"]);
+  });
   it("lists both directions with kind, origin and the words that made it", async () => {
     const s = fakeSupabase({
       nodes,
       link_types: types,
       links: [
         link("1", "A", "L", "text", { evidence: { text: "Planck's constant", blockId: "b7" } }),
-        link("2", "B", "A", "manual"),
-        link("3", "A", "N", "ai"),
-        link("4", "A", "GONE", "manual"),
+        link("2", "B", "A", "text"),
+        link("3", "A", "N", "text"),
+        link("4", "A", "GONE", "text"),
         link("5", "A", "B", "ai", { status: "suggested" }),
       ],
     });
     expect(await listInteractions(s as never, "A")).toEqual([
-      { id: "2", other: { id: "B", title: "Bloch", kind: "quark" }, direction: "in", origin: "manual", kind: "strong", text: null, blockId: null },
+      { id: "2", other: { id: "B", title: "Bloch", kind: "quark" }, direction: "in", origin: "text", kind: "strong", text: null, blockId: null },
       { id: "1", other: { id: "L", title: "Planck", kind: "lepton" }, direction: "out", origin: "text", kind: "em", text: "Planck's constant", blockId: "b7" },
-      { id: "3", other: { id: "N", title: "h value", kind: "neutrino" }, direction: "out", origin: "ai", kind: "weak", text: null, blockId: null },
+      { id: "3", other: { id: "N", title: "h value", kind: "neutrino" }, direction: "out", origin: "text", kind: "weak", text: null, blockId: null },
     ]);
   });
 });

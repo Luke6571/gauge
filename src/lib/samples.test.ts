@@ -9,7 +9,7 @@ import { buildScene } from "./map/physics";
 import { kindsUnder, levelOf } from "./particles";
 import { extractLinks } from "./links";
 import { highlightedIds, pageBlockIds } from "./note-blocks";
-import { hasOldSamples, hasSamples, loadSamples, removeSamples, SAMPLE, sampleLinks } from "./samples";
+import { hasOldSamples, hasSamples, loadSamples, removeSamples, replaceOldSamples, SAMPLE, sampleLinks } from "./samples";
 
 const keys = new Map(SAMPLE.nodes.map((n) => [n.key, n]));
 
@@ -107,5 +107,32 @@ describe("loading and removing samples", () => {
     const before = { nodes: s.db().nodes.length, notes: s.db().notes.length };
     await expect(removeSamples(s as never)).rejects.toThrow("Move your own particles out of the samples first: My quark");
     expect({ nodes: s.db().nodes.length, notes: s.db().notes.length }).toEqual(before);
+  });
+  const oldWorld = async () => {
+    const s = fakeSupabase({ nodes: [], notes: [], links: [], files: [], link_types: types });
+    await loadSamples(s as never);
+    const [a, b] = s.db().nodes;
+    s.db().links.push({ id: "old", source_id: a.id, target_id: b.id, origin: "manual", status: "approved" });
+    return { s, oldIds: s.db().nodes.map((n) => n.id) };
+  };
+  it("replaces old samples with the current ones", async () => {
+    const { s, oldIds } = await oldWorld();
+    expect(await replaceOldSamples(s as never)).toBe("replaced");
+    expect(s.db().nodes).toHaveLength(SAMPLE.nodes.length);
+    expect(s.db().nodes.some((n) => oldIds.includes(n.id))).toBe(false);
+    expect(await hasOldSamples(s as never)).toBe(false);
+  });
+  it("keeps old samples while your own particle sits inside one", async () => {
+    const { s } = await oldWorld();
+    const spin = s.db().nodes.find((n) => n.title === "Spin")!;
+    s.db().nodes.push({ id: "mine", title: "My quark", level: "concept", parent_id: spin.id, is_sample: false });
+    const before = s.db().nodes.length;
+    expect(await replaceOldSamples(s as never)).toBe("kept");
+    expect(s.db().nodes).toHaveLength(before);
+  });
+  it("does nothing without old samples", async () => {
+    const s = fakeSupabase({ nodes: [], notes: [], links: [], files: [], link_types: types });
+    await loadSamples(s as never);
+    expect(await replaceOldSamples(s as never)).toBe("none");
   });
 });

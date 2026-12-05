@@ -6,8 +6,8 @@ import { createServerSupabase } from "@/lib/supabase/server";
 /** "Review (n)" in the header: how many of Claude's suggestions are waiting for a yes or no. */
 export async function ReviewCount() {
   const sb = await createServerSupabase();
-  const { data } = await sb.auth.getUser();
-  if (!isOwner(data.user?.id, serverEnv().ALLOWED_USER_ID)) return null;
+  const { data } = await sb.auth.getClaims();
+  if (!isOwner(data?.claims?.sub, serverEnv().ALLOWED_USER_ID)) return null;
   const [links, pages] = await Promise.all([
     sb.from("links").select("id", { count: "exact", head: true }).eq("status", "suggested"),
     sb.from("suggestions").select("id", { count: "exact", head: true }).eq("kind", "new_page").eq("status", "pending"),

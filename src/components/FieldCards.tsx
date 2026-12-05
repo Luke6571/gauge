@@ -9,7 +9,7 @@ import { fieldColour } from "@/lib/theme";
 import { CreateParticleBox } from "./CreateParticleBox";
 import { ParticleGlyph } from "./ParticleGlyph";
 import { TREE_CHANGED } from "./Sidebar";
-import { useSurfaceTheme } from "./use-theme";
+import { useTheme } from "./use-theme";
 
 const refreshTree = () => window.dispatchEvent(new Event(TREE_CHANGED));
 
@@ -35,7 +35,7 @@ export function NewFieldForm() {
 
 /** The user's fields as cards: colour, name, description, and what each holds. */
 export function FieldCards({ fields }: { fields: FieldCard[] }) {
-  const theme = useSurfaceTheme();
+  const theme = useTheme();
   if (!fields.length) return <p className="text-sm text-[var(--muted)]">No fields yet. Make one above, or load the sample universe below to look around.</p>;
   return (
     <ul className="grid gap-4 sm:grid-cols-2">
@@ -92,7 +92,7 @@ export function SampleControls({ loaded, old = false }: { loaded: boolean; old?:
         interactions, to show how it all fits. Your own particles are never touched.
       </p>
       {loaded && old && (
-        <p role="note" className="mb-3 text-amber-700">
+        <p role="note" className="mb-3 text-amber-500">
           The samples have changed: Remove samples, then Load samples to get the new ones.
         </p>
       )}

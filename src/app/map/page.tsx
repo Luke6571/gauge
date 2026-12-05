@@ -11,7 +11,7 @@ async function MapData() {
 
 export default function MapPage() {
   return (
-    <Suspense fallback={<p className="p-8 text-neutral-400">Loading map…</p>}>
+    <Suspense fallback={<p className="p-8 text-[var(--muted)]">Loading map…</p>}>
       <MapData />
     </Suspense>
   );

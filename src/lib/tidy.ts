@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { extractLinks } from "./links";
 import { ensureNeutrinoLines, highlightedIds, highlightLine, notHighlightedIn, type Block } from "./note-blocks";
 import { getPage, writeNote } from "./notes";
 import type { NodeLevel } from "./types";
@@ -32,8 +33,11 @@ function neutrinosByParent(nodes: Map<string, NodeRow>) {
   return byParent;
 }
 
+/** What still needs tidying. Adds any text rows the words are missing first (one read of every note). */
 export async function tidyState(sb: SupabaseClient): Promise<Tidy> {
-  const { nodes, links, notes } = await load(sb);
+  const loaded = await load(sb);
+  const { nodes, notes } = loaded;
+  const links = [...loaded.links, ...(await backfillFrom(sb, loaded.links, notes))];
   const words = (id: string) => highlightedIds(notes.get(id) ?? []);
   const handMade: HandMade[] = [];
   const fieldWords: Tidy["fieldWords"] = [];
@@ -44,7 +48,7 @@ export async function tidyState(sb: SupabaseClient): Promise<Tidy> {
       if (target.level === "field") fieldWords.push({ sourceId: source.id, sourceTitle: source.title, fieldTitle: target.title });
       continue;
     }
-    if (l.origin === "ai" && words(source.id).has(target.id)) continue;
+    if (words(source.id).has(target.id)) continue;
     handMade.push({ id: l.id, source: { id: source.id, title: source.title }, target: { id: target.id, title: target.title }, fieldSource: source.level === "field" });
   }
   handMade.sort((a, b) => Number(a.fieldSource) - Number(b.fieldSource) || a.source.title.localeCompare(b.source.title));
@@ -70,7 +74,7 @@ export async function turnIntoWords(sb: SupabaseClient, ids: string[]): Promise<
   for (const r of list) {
     const target = nodes.get(r.target_id);
     if (!target) continue;
-    // The hand-made row goes first: while it exists the text adds no row of its own for the same pair.
+    // The hand-made row goes first; the words written below get their own text row.
     const { error } = await sb.from("links").delete().eq("id", r.id);
     if (error) throw error;
     const page = await getPage(sb, r.source_id);
@@ -127,4 +131,37 @@ export async function neutrinosNeedingLines<T extends { id: string }>(sb: Supaba
   const { data, error } = await sb.from("notes").select("content").in("node_id", neutrinos.map((n) => n.id));
   if (error) throw error;
   return notHighlightedIn(neutrinos, ((data ?? []) as { content: unknown[] | null }[]).map((r) => r.content ?? []));
+}
+
+/**
+ * Words written where a hand-made or AI interaction already joined the pair (either way round) got no text
+ * row before round 5: add the missing ones. Works on data already loaded, so the home page reads notes once.
+ */
+async function backfillFrom(sb: SupabaseClient, links: LinkRow[], notes: Map<string, unknown[]>): Promise<LinkRow[]> {
+  const has = new Set(links.filter((l) => l.origin === "text").map((l) => `${l.source_id}>${l.target_id}`));
+  const missing = new Map<string, { source_id: string; target_id: string; text: string; blockId: string; targetBlockId: string }>();
+  for (const l of links) {
+    if (l.origin === "text") continue;
+    for (const [from, to] of [[l.source_id, l.target_id], [l.target_id, l.source_id]]) {
+      const key = `${from}>${to}`;
+      if (has.has(key) || missing.has(key)) continue;
+      const words = extractLinks(notes.get(from) ?? []).find((w) => w.targetId === to);
+      if (words) missing.set(key, { source_id: from, target_id: to, text: words.text, blockId: words.blockId, targetBlockId: words.targetBlockId });
+    }
+  }
+  if (!missing.size) return [];
+  const { data: type, error: typeErr } = await sb.from("link_types").select("id").eq("name", "mentions").maybeSingle();
+  if (typeErr) throw typeErr;
+  if (!type) throw new Error("Link type 'mentions' is missing; run migrations");
+  const rows = [...missing.values()].map(({ source_id, target_id, text, blockId, targetBlockId }) => ({
+    source_id, target_id, type_id: (type as { id: string }).id, status: "approved", origin: "text", evidence: { text, blockId, targetBlockId },
+  }));
+  const { error } = await sb.from("links").insert(rows);
+  if (error) throw error;
+  return rows.map((r, i) => ({ id: `backfilled-${i}`, source_id: r.source_id, target_id: r.target_id, status: "approved", origin: "text" }));
+}
+
+export async function backfillTextLinks(sb: SupabaseClient): Promise<{ added: number }> {
+  const { links, notes } = await load(sb);
+  return { added: (await backfillFrom(sb, links, notes)).length };
 }

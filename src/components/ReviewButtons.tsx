@@ -35,7 +35,7 @@ export function ReviewButtons({ kind, id, canAccept = true }: { kind: Kind; id: 
           ✓ Accept
         </button>
       )}
-      <button disabled={busy} className="rounded border border-neutral-300 px-2 py-0.5 disabled:opacity-50" onClick={() => act(reject[kind])}>
+      <button disabled={busy} className="rounded border border-[var(--border)] px-2 py-0.5 disabled:opacity-50" onClick={() => act(reject[kind])}>
         ✕ Reject
       </button>
       {error && <span className="text-xs text-red-600">{error}</span>}

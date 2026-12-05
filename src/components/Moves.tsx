@@ -47,16 +47,17 @@ export function Moves({ id, kind, field }: { id: string; kind: ParticleKind; fie
     });
 
   return (
-    <section aria-label="Moves" className="space-y-1.5 text-sm normal-case tracking-normal" onMouseLeave={() => setHelp(null)}>
+    <section aria-label="Moves" className="space-y-1.5 text-sm normal-case tracking-normal">
       <div className="flex flex-wrap gap-2">
         {list.map((m) => (
           <button
             key={m}
             type="button"
             disabled={pending}
-            title={explain(m, field)}
             onMouseEnter={() => setHelp(m)}
+            onMouseLeave={() => setHelp((h) => (h === m ? null : h))}
             onFocus={() => setHelp(m)}
+            onBlur={() => setHelp((h) => (h === m ? null : h))}
             onClick={() => (m === "confine" || m === "tunnel" ? choose(m) : go(m))}
             className={`rounded border px-2.5 py-1 disabled:opacity-50 ${choosing?.move === m ? "border-[var(--ink)]" : "border-[var(--border)] hover:bg-[var(--chip)]"}`}
           >
@@ -90,7 +91,7 @@ export function Moves({ id, kind, field }: { id: string; kind: ParticleKind; fie
           <p className="text-[var(--muted)]">{choosing.move === "confine" ? "There are no hadrons yet." : "There is no other field yet."}</p>
         )
       ) : (
-        <p className="text-xs text-[var(--muted)]">{explain(help ?? list[0], field)}</p>
+        <p className="min-h-4 text-xs text-[var(--muted)]">{help ? explain(help, field) : ""}</p>
       )}
       {error && (
         <p role="alert" className="text-red-600">

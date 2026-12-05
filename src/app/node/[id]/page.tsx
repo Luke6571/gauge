@@ -57,7 +57,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   return (
     <PeekHost>
     <main className="mx-auto max-w-3xl space-y-3 px-12 py-8">
-      <nav className="text-sm text-neutral-500" aria-label="Breadcrumb">
+      <nav className="text-sm text-[var(--muted)]" aria-label="Breadcrumb">
         {ancestors.map((a, i) => (
           <span key={a.id}>
             {i > 0 && " / "}
@@ -65,7 +65,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
           </span>
         ))}
       </nav>
-      <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-neutral-400">
+      <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-[var(--muted)]">
         <span>{KIND_LABEL[kindOf(node.level, ancestors.at(-1)?.level ?? null)]}</span>
         <DeleteNodeButton id={node.id} parentId={node.parent_id} />
         <Excite key={node.id} id={node.id} initial={halflife} />
@@ -74,7 +74,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
       <Moves key={`moves-${node.id}`} id={node.id} kind={kind} field={ancestors[0]?.title ?? ""} />
       <Interactions key={node.id} nodeId={node.id} initial={interactions} />
       <div className="-mx-12 pt-4">
-        <NoteEditor key={page.id} here={here} noteId={page.id} nodeId={node.id} initialContent={page.content} existing={existing} neutrinos={needLines} quarks={quarks} suggestions={suggestions} updatedAt={page.updated_at} />
+        <NoteEditor key={page.id} here={here} noteId={page.id} nodeId={node.id} initialContent={page.content} existing={existing} neutrinos={needLines} quarks={quarks} suggestions={suggestions} updatedAt={page.updated_at} contents />
       </div>
     </main>
     </PeekHost>
@@ -101,7 +101,7 @@ async function FieldScreen({ node }: { node: Awaited<ReturnType<typeof getNodeWi
 export default function NodePage({ params }: { params: Promise<{ id: string }> }) {
   return (
     <AppShell>
-      <Suspense fallback={<p className="p-8 text-neutral-400">Loading…</p>}>
+      <Suspense fallback={<p className="p-8 text-[var(--muted)]">Loading…</p>}>
         <NodeView params={params} />
       </Suspense>
     </AppShell>

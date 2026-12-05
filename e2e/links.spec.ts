@@ -121,3 +121,26 @@ test("interact can create a quark in a new hadron", async ({ page }) => {
     await cleanup(page, s);
   }
 });
+
+test("hovering highlighted words shows where the particle lives", async ({ page }) => {
+  const s = stamp + 40;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Where ${s}`, "field");
+    const hadron = await makeNode(`Matrices ${s}`, "topic", field);
+    const eig = await makeNode(`Eigenvalues ${s}`, "concept", hadron);
+    const nl = { type: "nodeLink", props: { targetId: eig, targetBlockId: "", label: "x" }, content: [{ type: "text", text: "the spectrum", styles: {} }] };
+    const q = await makeNode(`Trace ${s}`, "concept", hadron, [{ type: "paragraph", props: {}, content: [{ type: "text", text: "Sum of ", styles: {} }, nl], children: [] }]);
+    await page.goto(`/node/${q}`);
+    await page.waitForLoadState("networkidle");
+    await page.locator(".bn-editor .gauge-link", { hasText: "the spectrum" }).hover();
+    const card = page.getByRole("tooltip");
+    await expect(card).toContainText(`Eigenvalues ${s}`);
+    await expect(card).toContainText(`E2E Where ${s} › Matrices ${s}`);
+    await expect(card).toContainText("Quark");
+    await page.mouse.move(5, 5);
+    await expect(card).toHaveCount(0);
+  } finally {
+    await cleanup(page, s);
+  }
+});

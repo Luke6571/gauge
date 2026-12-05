@@ -119,7 +119,7 @@ export type ConnectedField = { id: string; title: string; colour: string | null;
 export async function connectedFields(sb: SupabaseClient, fieldId: string, limit = 3): Promise<ConnectedField[]> {
   const [n, l] = await Promise.all([
     sb.from("nodes").select("id, title, level, parent_id, colour"),
-    sb.from("links").select("source_id, target_id, status").eq("status", "approved"),
+    sb.from("links").select("source_id, target_id, status").eq("status", "approved").eq("origin", "text"),
   ]);
   if (n.error) throw n.error;
   if (l.error) throw l.error;
