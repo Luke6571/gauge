@@ -235,3 +235,34 @@ test("a symbol shows after the name", async ({ page }) => {
     await cleanup(page, s);
   }
 });
+
+test("moves: hadronize, deconfine, tunnel", async ({ page }) => {
+  const s = stamp + 7;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Moves ${s}`, "field");
+    await makeNode(`E2E Elsewhere ${s}`, "field");
+    const hadron = await makeNode(`Spin ${s}`, "topic", field);
+    const q = await makeNode(`Pauli ${s}`, "concept", hadron);
+    const nu = await makeNode(`Sigma x ${s}`, "detail", q);
+    const kind = page.locator("main").getByText(/^(Hadron|Quark|Lepton|Neutrino)$/).first();
+
+    await page.goto(`/node/${q}`);
+    await expect(kind).toHaveText("Quark");
+    await page.getByRole("button", { name: "Hadronize" }).click();
+    await expect(kind).toHaveText("Hadron");
+    await page.goto(`/node/${nu}`);
+    await expect(kind).toHaveText("Quark");
+
+    await page.getByRole("button", { name: "Deconfine" }).click();
+    await expect(kind).toHaveText("Lepton");
+
+    await page.getByRole("button", { name: "Tunnel to…" }).click();
+    await page.getByLabel("Field to tunnel to").selectOption({ label: `E2E Elsewhere ${s}` });
+    await page.getByRole("button", { name: "Tunnel", exact: true }).click();
+    await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(`E2E Elsewhere ${s}`);
+    await expect(kind).toHaveText("Lepton");
+  } finally {
+    await cleanup(page, s);
+  }
+});

@@ -16,6 +16,7 @@ import { KIND_LABEL, kindOf } from "@/lib/particles";
 import { getPage } from "@/lib/notes";
 import { exciteState, touchParticle } from "@/lib/halflife";
 import { Excite } from "@/components/Excite";
+import { Moves } from "@/components/Moves";
 
 async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -52,6 +53,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
         <Excite key={node.id} id={node.id} initial={halflife} />
       </div>
       <NodeTitle key={node.id} id={node.id} title={node.title} symbol={node.symbol ?? null} />
+      <Moves key={`moves-${node.id}`} id={node.id} kind={kindOf(node.level, ancestors.at(-1)?.level ?? null)} field={ancestors[0]?.title ?? ""} />
       <Interactions key={node.id} nodeId={node.id} initial={interactions} />
       <div className="-mx-12 pt-4">
         <NoteEditor key={page.id} noteId={page.id} nodeId={node.id} initialContent={page.content} existingIds={existingIds} suggestions={suggestions} updatedAt={page.updated_at} />

@@ -6,6 +6,7 @@ import * as nodes from "@/lib/nodes";
 import type { NodeLevel } from "@/lib/types";
 import * as fields from "@/lib/fields";
 import * as halflife from "@/lib/halflife";
+import * as moves from "@/lib/moves";
 import * as interactions from "@/lib/interactions";
 import * as notes from "@/lib/notes";
 import * as samples from "@/lib/samples";
@@ -136,4 +137,22 @@ export async function exciteAction(id: string) {
     revalidatePath(`/node/${id}`);
     return state;
   }, "/");
+}
+
+export async function moveAction(id: string, move: moves.Move, targetId?: string) {
+  return run(async () => {
+    const { supabase } = await requireOwner();
+    if (move === "deconfine") await moves.deconfine(supabase, id);
+    else if (move === "hadronize") await moves.hadronize(supabase, id);
+    else if (!targetId) throw new Error("Pick where it goes");
+    else if (move === "confine") await moves.confine(supabase, id, targetId);
+    else await moves.tunnel(supabase, id, targetId);
+    revalidatePath("/map");
+    revalidatePath(`/node/${id}`);
+    if (targetId) revalidatePath(`/node/${targetId}`);
+  }, "/");
+}
+
+export async function moveTargetsAction(id: string, move: "confine" | "tunnel") {
+  return run(async () => moves.moveTargets((await requireOwner()).supabase, id, move));
 }
