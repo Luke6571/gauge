@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fakeSupabase } from "../../test/fakes/supabase";
-import { existingTargetIds, extractLinks, syncMentionLinks } from "./links";
+import { existingTargetIds, extractLinks, syncTextLinks } from "./links";
 
 const link = (targetId: string, text: string, targetBlockId = "") => ({
   type: "nodeLink",
@@ -43,34 +43,51 @@ describe("extractLinks", () => {
 function db(links: Record<string, unknown>[], nodes = ["S", "T1", "T2", "T3", "T4", "T5"]) {
   return fakeSupabase({ link_types: [{ id: "M", name: "mentions" }], links, nodes: nodes.map((id) => ({ id })) });
 }
-const L = (targetId: string, status: string) => ({ id: `l-${targetId}`, source_id: "S", target_id: targetId, type_id: "M", status });
+const L = (targetId: string, status: string, origin = status === "suggested" || status === "rejected" ? "ai" : "text") => ({
+  id: `l-${targetId}`, source_id: "S", target_id: targetId, type_id: "M", status, origin,
+});
 const ex = (targetId: string) => ({ targetId, targetBlockId: "", text: targetId.toLowerCase(), blockId: "b" });
 
-describe("syncMentionLinks", () => {
+describe("syncTextLinks", () => {
   it("inserts new, deletes removed approved, and leaves suggested alone", async () => {
     const s = db([L("T1", "approved"), L("T2", "approved"), L("T3", "suggested")]);
-    await syncMentionLinks(s as never, "S", [ex("T1"), ex("T4")]);
+    await syncTextLinks(s as never, "S", [ex("T1"), ex("T4")]);
     const rows = s.db().links.map((r) => `${r.target_id}:${r.status}`).sort();
     expect(rows).toEqual(["T1:approved", "T3:suggested", "T4:approved"]);
   });
   it("promotes a suggested or rejected row when the user links that target by hand", async () => {
     const s = db([L("T3", "suggested"), L("T5", "rejected")]);
-    await syncMentionLinks(s as never, "S", [ex("T3"), ex("T5")]);
+    await syncTextLinks(s as never, "S", [ex("T3"), ex("T5")]);
     expect(s.db().links.map((r) => r.status)).toEqual(["approved", "approved"]);
+  });
+  it("marks what it writes as coming from the text", async () => {
+    const s = db([L("T3", "suggested")]);
+    await syncTextLinks(s as never, "S", [ex("T1"), ex("T3")]);
+    expect(s.db().links.map((r) => `${r.target_id}:${r.origin}`).sort()).toEqual(["T1:text", "T3:text"]);
+  });
+  it("never deletes a hand-made or AI interaction, even when the text no longer links it", async () => {
+    const s = db([L("T1", "approved", "manual"), L("T2", "approved", "ai"), L("T3", "approved", "text")]);
+    await syncTextLinks(s as never, "S", []);
+    expect(s.db().links.map((r) => r.target_id).sort()).toEqual(["T1", "T2"]);
+  });
+  it("leaves a hand-made row to the same particle alone and adds no duplicate", async () => {
+    const s = db([L("T1", "approved", "manual")]);
+    await syncTextLinks(s as never, "S", [ex("T1")]);
+    expect(s.db().links).toEqual([expect.objectContaining({ target_id: "T1", origin: "manual" })]);
   });
   it("stores the phrase as evidence", async () => {
     const s = db([]);
-    await syncMentionLinks(s as never, "S", [{ targetId: "T1", targetBlockId: "h1", text: "tunneling", blockId: "b7" }]);
+    await syncTextLinks(s as never, "S", [{ targetId: "T1", targetBlockId: "h1", text: "tunneling", blockId: "b7" }]);
     expect(s.db().links[0]).toMatchObject({ source_id: "S", target_id: "T1", type_id: "M", status: "approved", evidence: { text: "tunneling", blockId: "b7", targetBlockId: "h1" } });
   });
   it("skips links whose target page was deleted instead of failing the save", async () => {
     const s = db([], ["S", "T1"]);
-    await syncMentionLinks(s as never, "S", [ex("T1"), ex("GONE")]);
+    await syncTextLinks(s as never, "S", [ex("T1"), ex("GONE")]);
     expect(s.db().links.map((r) => r.target_id)).toEqual(["T1"]);
   });
   it("skips self-links", async () => {
     const s = db([]);
-    await syncMentionLinks(s as never, "S", [ex("S")]);
+    await syncTextLinks(s as never, "S", [ex("S")]);
     expect(s.db().links).toHaveLength(0);
   });
 });

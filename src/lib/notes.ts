@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { releaseFiles } from "@/lib/files";
-import { extractLinks, syncMentionLinks } from "@/lib/links";
+import { extractLinks, syncTextLinks } from "@/lib/links";
 import { PAGE_CHANGED } from "@/lib/page-changed";
 import type { GraphNode, NodeLevel, Note, StoredFile } from "@/lib/types";
 
@@ -99,7 +99,7 @@ export async function saveNote(
   if (error) throw error;
   if (expectedUpdatedAt && !saved?.length) throw new Error(PAGE_CHANGED);
   const { data: note } = await sb.from("notes").select("node_id").eq("id", id).maybeSingle();
-  if (note) await syncMentionLinks(sb, (note as { node_id: string }).node_id, extractLinks(content));
+  if (note) await syncTextLinks(sb, (note as { node_id: string }).node_id, extractLinks(content));
   await purgeUnreferenced(sb, id, content);
   return { updatedAt };
 }

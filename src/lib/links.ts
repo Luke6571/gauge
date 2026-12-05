@@ -47,10 +47,11 @@ export function extractLinks(content: unknown[]): ExtractedLink[] {
 }
 
 /**
- * Make this page's approved `mentions` links match its text.
- * AI suggestions stay untouched unless the user links the same target by hand (then they're approved).
+ * Make the interactions this particle's text makes match its text. Only rows that came from the text
+ * are ever removed: hand-made and AI interactions stay. An AI suggestion the user links by hand is
+ * approved and becomes a text link.
  */
-export async function syncMentionLinks(sb: SupabaseClient, sourceId: string, links: ExtractedLink[]): Promise<void> {
+export async function syncTextLinks(sb: SupabaseClient, sourceId: string, links: ExtractedLink[]): Promise<void> {
   const { data: type, error: typeErr } = await sb.from("link_types").select("id").eq("name", "mentions").maybeSingle();
   if (typeErr) throw typeErr;
   if (!type) throw new Error("Link type 'mentions' is missing; run migrations");
@@ -58,11 +59,11 @@ export async function syncMentionLinks(sb: SupabaseClient, sourceId: string, lin
 
   const { data: existingRows, error } = await sb
     .from("links")
-    .select("id, target_id, status")
+    .select("id, target_id, status, origin")
     .eq("source_id", sourceId)
     .eq("type_id", typeId);
   if (error) throw error;
-  const existing = (existingRows ?? []) as { id: string; target_id: string; status: string }[];
+  const existing = (existingRows ?? []) as { id: string; target_id: string; status: string; origin: string | null }[];
 
   // Links to pages that were deleted stay visible in the text (struck through) but get no row.
   const candidates = links.filter((l) => l.targetId !== sourceId);
@@ -73,7 +74,8 @@ export async function syncMentionLinks(sb: SupabaseClient, sourceId: string, lin
   const aliveIds = new Set(((alive ?? []) as { id: string }[]).map((n) => n.id));
   const wanted = new Map(candidates.filter((l) => aliveIds.has(l.targetId)).map((l) => [l.targetId, l]));
 
-  const stale = existing.filter((r) => r.status === "approved" && !wanted.has(r.target_id)).map((r) => r.id);
+  const fromText = (r: (typeof existing)[number]) => r.status === "approved" && r.origin === "text";
+  const stale = existing.filter((r) => fromText(r) && !wanted.has(r.target_id)).map((r) => r.id);
   if (stale.length) {
     const { error: delErr } = await sb.from("links").delete().in("id", stale);
     if (delErr) throw delErr;
@@ -82,9 +84,11 @@ export async function syncMentionLinks(sb: SupabaseClient, sourceId: string, lin
   for (const [targetId, l] of wanted) {
     const evidence = { text: l.text, blockId: l.blockId, targetBlockId: l.targetBlockId };
     const row = existing.find((r) => r.target_id === targetId);
+    // An approved hand-made or AI row already joins these two: leave it as it is.
+    if (row && row.status === "approved" && row.origin !== "text") continue;
     const { error: writeErr } = row
-      ? await sb.from("links").update({ status: "approved", evidence }).eq("id", row.id)
-      : await sb.from("links").insert({ source_id: sourceId, target_id: targetId, type_id: typeId, status: "approved", evidence });
+      ? await sb.from("links").update({ status: "approved", origin: "text", evidence }).eq("id", row.id)
+      : await sb.from("links").insert({ source_id: sourceId, target_id: targetId, type_id: typeId, status: "approved", origin: "text", evidence });
     if (writeErr) throw writeErr;
   }
 }

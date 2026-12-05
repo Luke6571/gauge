@@ -88,9 +88,9 @@ describe("deleteLegacyFieldNote", () => {
         files: [],
         link_types: [{ id: "M", name: "mentions" }, { id: "R", name: "related" }],
         links: [
-          { id: "text", source_id: "F", target_id: "G", type_id: "M", status: "approved" },
+          { id: "text", source_id: "F", target_id: "G", type_id: "M", status: "approved", origin: "text" },
           { id: "idea", source_id: "F", target_id: "G", type_id: "R", status: "suggested" },
-          { id: "hand", source_id: "F", target_id: "G", type_id: "R", status: "approved" },
+          { id: "hand", source_id: "F", target_id: "G", type_id: "R", status: "approved", origin: "manual" },
           { id: "in", source_id: "G", target_id: "F", type_id: "M", status: "approved" },
         ],
       },

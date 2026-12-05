@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { syncMentionLinks } from "./links";
+import { syncTextLinks } from "./links";
 import { deleteNote } from "./notes";
 import { byOrder } from "./order";
 
@@ -108,7 +108,7 @@ export async function deleteLegacyFieldNote(sb: SupabaseClient, fieldId: string)
   const legacy = await legacyFieldNote(sb, fieldId);
   if (!legacy) return;
   await deleteNote(sb, legacy.noteId);
-  await syncMentionLinks(sb, fieldId, []);
+  await syncTextLinks(sb, fieldId, []);
   const { error } = await sb.from("links").delete().eq("source_id", fieldId).eq("status", "suggested");
   if (error) throw error;
 }
