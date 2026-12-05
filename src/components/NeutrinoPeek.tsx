@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { peekAction } from "@/app/actions";
 import { NoteEditor } from "./client-only";
@@ -11,7 +11,7 @@ import { NodeTitle } from "./NodeControls";
 type Peeked = Extract<Awaited<ReturnType<typeof peekAction>>, { ok: true }>["data"];
 
 /** A neutrino opened beside the text it belongs to (like a side peek): its name, symbol, interactions and own note. */
-export function NeutrinoPeek({ id, onClose }: { id: string; onClose: () => void }) {
+export function NeutrinoPeek({ id, title, onClose }: { id: string; title?: string; onClose: () => void }) {
   const [data, setData] = useState<Peeked | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,7 +37,7 @@ export function NeutrinoPeek({ id, onClose }: { id: string; onClose: () => void 
   return (
     <aside
       role="dialog"
-      aria-label={data?.node.title ?? "Neutrino"}
+      aria-label={data?.node.title ?? title ?? "Neutrino"}
       className="fixed bottom-0 right-0 top-14 z-40 flex w-[min(560px,92vw)] flex-col border-l border-[var(--border)] bg-[var(--bg)] text-[var(--ink)] shadow-2xl"
     >
       <div className="flex items-center justify-between border-b border-[var(--border)] px-6 py-2 font-mono text-xs uppercase tracking-wide text-[var(--muted)]">
@@ -48,7 +48,12 @@ export function NeutrinoPeek({ id, onClose }: { id: string; onClose: () => void 
       </div>
       <div className="flex-1 space-y-3 overflow-y-auto px-6 py-4">
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        {!data && !error && <p className="text-sm text-[var(--muted)]">Loading…</p>}
+        {!data && !error && (
+          <>
+            {title && <p className="text-3xl font-semibold">{title}</p>}
+            <p className="text-sm text-[var(--muted)]">Loading…</p>
+          </>
+        )}
         {data && (
           <>
             <NodeTitle key={`peek-title-${id}`} id={id} title={data.node.title} symbol={data.node.symbol} />
@@ -65,16 +70,19 @@ export function NeutrinoPeek({ id, onClose }: { id: string; onClose: () => void 
 
 /** Gives a particle's screen its side peek: `?peek={neutrino}` opens it; highlighted neutrino words open it too. */
 export function PeekHost({ children }: { children: ReactNode }) {
-  const router = useRouter();
-  const pathname = usePathname();
   const peekId = useSearchParams().get("peek");
-  const open = useCallback((id: string) => router.replace(`${pathname}?peek=${id}`, { scroll: false }), [router, pathname]);
-  const close = useCallback(() => router.replace(pathname, { scroll: false }), [router, pathname]);
+  // Only the address bar changes (no reload of the screen): Next keeps useSearchParams in step.
+  const [titles, setTitles] = useState<Record<string, string>>({});
+  const open = useCallback((id: string, title?: string) => {
+    if (title) setTitles((t) => ({ ...t, [id]: title }));
+    window.history.replaceState(null, "", `${window.location.pathname}?peek=${id}`);
+  }, []);
+  const close = useCallback(() => window.history.replaceState(null, "", window.location.pathname), []);
   const value = useMemo(() => ({ open }), [open]);
   return (
     <PeekContext.Provider value={value}>
       {children}
-      {peekId && <NeutrinoPeek key={peekId} id={peekId} onClose={close} />}
+      {peekId && <NeutrinoPeek key={peekId} id={peekId} title={titles[peekId]} onClose={close} />}
     </PeekContext.Provider>
   );
 }

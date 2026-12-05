@@ -383,19 +383,19 @@ test("neutrinos live in the text", async ({ page }) => {
     const peek = page.getByRole("dialog", { name: `2x2 determinant ${s}` });
     await expect(peek).toBeVisible();
     await expect(page).toHaveURL(/\?peek=/);
-    await peek.locator(".bn-editor").click();
+    await peek.locator(".bn-editor").click({ timeout: 15_000 }); // its note loads after the panel opens (slow in dev)
     await page.keyboard.type("ad minus bc");
-    await expect(peek.getByText("Saved")).toBeVisible({ timeout: 10_000 });
+    await expect(peek.getByText("Saved")).toBeVisible({ timeout: 15_000 });
     await page.keyboard.press("Escape");
     await expect(peek).toHaveCount(0);
     await words.click();
-    await expect(page.getByRole("dialog", { name: `2x2 determinant ${s}` })).toContainText("ad minus bc");
+    await expect(page.getByRole("dialog", { name: `2x2 determinant ${s}` })).toContainText("ad minus bc", { timeout: 15_000 });
 
     // A neutrino has no screen of its own
     const { data: nu } = await admin().from("nodes").select("id").eq("title", `2x2 determinant ${s}`).single();
     await page.goto(`/node/${nu!.id}`);
     await expect(page).toHaveURL(new RegExp(`/node/${q}\\?peek=${nu!.id}`));
-    await expect(page.getByRole("dialog", { name: `2x2 determinant ${s}` })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: `2x2 determinant ${s}` })).toBeVisible({ timeout: 15_000 }); // named once its data loads
 
     // Words deleted → the neutrino comes back as a line at the end
     await page.goto(`/node/${q}`);

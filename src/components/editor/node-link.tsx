@@ -10,7 +10,7 @@ export type ExistingTargets = Record<string, { level: NodeLevel }>;
 export const ExistingPagesContext = createContext<ExistingTargets | null>(null);
 
 /** Opens a neutrino in the side peek of the screen showing this note. */
-export const PeekContext = createContext<{ open(id: string): void } | null>(null);
+export const PeekContext = createContext<{ open(id: string, title?: string): void } | null>(null);
 
 export function linkHref(targetId: string, targetBlockId: string): string {
   return `/node/${targetId}${targetBlockId ? `#${targetBlockId}` : ""}`;
@@ -67,7 +67,7 @@ export function NodeLinkView({ targetId, targetBlockId, missing, text, children,
   );
 }
 
-function NodeLinkInEditor(props: { targetId: string; targetBlockId: string; contentRef: Ref<HTMLSpanElement> }) {
+function NodeLinkInEditor(props: { targetId: string; targetBlockId: string; label: string; contentRef: Ref<HTMLSpanElement> }) {
   const router = useRouter();
   const existing = useContext(ExistingPagesContext);
   const peek = useContext(PeekContext);
@@ -79,7 +79,7 @@ function NodeLinkInEditor(props: { targetId: string; targetBlockId: string; cont
       missing={!!existing && !target}
       contentRef={props.contentRef}
       onNavigate={(href) => router.push(href)}
-      onPeek={target?.level === "detail" && peek ? () => peek.open(props.targetId) : undefined}
+      onPeek={target?.level === "detail" && peek ? () => peek.open(props.targetId, props.label) : undefined}
     />
   );
 }
@@ -96,6 +96,7 @@ export const NodeLink = createReactInlineContentSpec(
       <NodeLinkInEditor
         targetId={inlineContent.props.targetId}
         targetBlockId={inlineContent.props.targetBlockId}
+        label={inlineContent.props.label}
         contentRef={contentRef}
       />
     ),
