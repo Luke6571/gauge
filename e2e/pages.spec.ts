@@ -453,6 +453,12 @@ test("a hadron holds its quarks as blocks", async ({ page }) => {
     const ink = await page.locator(".bn-editor").first().evaluate((e) => getComputedStyle(e).color);
     await expect(block(`Span ${s}`).locator("a")).toHaveCSS("color", ink);
     await expect(block(`Span ${s}`).locator("a")).toHaveCSS("text-decoration-line", "none");
+    // A grey chip sized to its content, with no particle dot that reads as a bullet
+    await expect(block(`Span ${s}`).locator("svg[data-kind]")).toHaveCount(0);
+    expect(await block(`Span ${s}`).locator("a").evaluate((e) => getComputedStyle(e).backgroundColor)).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+    const chipWidth = (await block(`Span ${s}`).locator("a").boundingBox())!.width;
+    const editorWidth = (await page.locator(".bn-editor").first().boundingBox())!.width;
+    expect(chipWidth).toBeLessThan(editorWidth / 2);
 
     // /quark makes a new quark right where it was typed
     await page.locator(".bn-editor").first().click();
