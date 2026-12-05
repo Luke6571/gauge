@@ -6,7 +6,8 @@ vi.mock("@/lib/storage", () => ({
   deleteObject: async (bucket: string, key: string) => void h.order.push(`object:${bucket}:${key}`),
 }));
 
-import { createNote, deleteNote, getNotes, getPage, PAGE_CHANGED, saveNote, searchLinkTargets } from "./notes";
+import { createNote, deleteNote, getNotes, getPage, PAGE_CHANGED, saveNote, searchLinkTargets, writeNote } from "./notes";
+import { highlightLine } from "./note-blocks";
 
 describe("notes", () => {
   it("never makes a note for a field", async () => {
@@ -160,5 +161,19 @@ describe("opening a particle twice at once", () => {
     const [a, b] = await Promise.all([getPage(s as never, "q"), getPage(s as never, "q")]);
     expect(a.id).toBe(b.id);
     expect(s.db().notes).toHaveLength(1);
+  });
+});
+
+describe("writeNote", () => {
+  it("replaces a particle's note, its plain text, and the interactions its words make", async () => {
+    const s = fakeSupabase({
+      nodes: [{ id: "q", level: "concept" }, { id: "x", level: "concept" }],
+      notes: [{ id: "n", node_id: "q", content: [], plain_text: "" }],
+      links: [],
+      link_types: [{ id: "M", name: "mentions" }],
+    });
+    await writeNote(s as never, "q", [highlightLine("See also: ", { id: "x", title: "Born rule" })]);
+    expect(s.db().notes[0]).toMatchObject({ plain_text: "See also: Born rule" });
+    expect(s.db().links).toEqual([expect.objectContaining({ source_id: "q", target_id: "x", origin: "text", status: "approved" })]);
   });
 });

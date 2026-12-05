@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { toPlainText } from "@/components/editor/plain-text";
 import { releaseFiles } from "@/lib/files";
 import { extractLinks, syncTextLinks } from "@/lib/links";
 import { PAGE_CHANGED } from "@/lib/page-changed";
@@ -109,4 +110,10 @@ export async function deleteNote(sb: SupabaseClient, id: string): Promise<void> 
   await releaseFiles(sb, (files ?? []) as StoredFile[], id);
   const { error } = await sb.from("notes").delete().eq("id", id);
   if (error) throw error;
+}
+
+/** Replace a particle's note from the server (tidy-ups, repairs): plain text and interactions follow. */
+export async function writeNote(sb: SupabaseClient, nodeId: string, content: unknown[]): Promise<void> {
+  const page = await getPage(sb, nodeId);
+  await saveNote(sb, page.id, content, toPlainText(content as never));
 }
