@@ -43,7 +43,7 @@ export function Interactions({ nodeId, initial }: { nodeId: string; initial: Int
               <span className="w-10 shrink-0" aria-hidden="true">
                 <LineSample kind={i.kind} colour={INTERACTION_COLOUR[i.kind]} />
               </span>
-              <span className="w-3 text-[var(--muted)]">{i.direction === "out" ? "→" : "←"}</span>
+              <span className="ml-2 w-3 text-[var(--muted)]">{i.direction === "out" ? "→" : "←"}</span>
               <ParticleGlyph kind={i.other.kind} size={12} />
               {i.direction === "out" && i.blockId ? (
                 <button type="button" onClick={() => showWords(i.blockId!)} title={i.text ? `“${i.text}”` : undefined} className="truncate text-left hover:underline">

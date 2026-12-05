@@ -258,6 +258,16 @@ test("moves: hadronize, deconfine, tunnel", async ({ page }) => {
     await expect(kind).toHaveText("Quark");
     await page.waitForLoadState("networkidle");
 
+    // A move's description shows only while its button is hovered
+    const deconfine = page.getByRole("button", { name: "Deconfine" });
+    const moves = page.getByRole("region", { name: "Moves" });
+    await expect(deconfine).not.toHaveAttribute("title");
+    await expect(moves.getByText(/Leaves its hadron/)).toHaveCount(0);
+    await deconfine.hover();
+    await expect(moves.getByText(/Leaves its hadron/)).toBeVisible();
+    await page.getByRole("navigation", { name: "Breadcrumb" }).hover();
+    await expect(moves.getByText(/Leaves its hadron/)).toHaveCount(0);
+
     await page.getByRole("button", { name: "Deconfine" }).click();
     await expect(kind).toHaveText("Lepton", { timeout: 15_000 });
 
