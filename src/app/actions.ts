@@ -156,3 +156,11 @@ export async function moveAction(id: string, move: moves.Move, targetId?: string
 export async function moveTargetsAction(id: string, move: "confine" | "tunnel") {
   return run(async () => moves.moveTargets((await requireOwner()).supabase, id, move));
 }
+
+export async function reorderAction(parentId: string, ids: string[]) {
+  return run(async () => {
+    await nodes.setOrder((await requireOwner()).supabase, parentId, ids);
+    revalidatePath("/map");
+    revalidatePath(`/node/${parentId}`);
+  }, "/");
+}

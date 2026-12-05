@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { listAllNodesAction } from "@/app/actions";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { listAllNodesAction, reorderAction } from "@/app/actions";
+import { moveInList } from "@/lib/reorder";
 import { kindOf, kindsUnder, kindWord, type ParticleKind } from "@/lib/particles";
 import { fieldColour } from "@/lib/theme";
 import type { GraphNode } from "@/lib/types";
@@ -34,6 +35,10 @@ export function Sidebar() {
   const [version, setVersion] = useState(0);
   const [creating, setCreating] = useState<{ parent: CreateParent | null; kinds: ParticleKind[]; fieldOptions?: boolean } | null>(null);
   const theme = useSurfaceTheme();
+  // Dragging one of a field's hadrons or leptons: which one, and the row it would land before.
+  const saves = useRef<Promise<void>>(Promise.resolve());
+  const [saving, setSaving] = useState(0);
+  const [drag, setDrag] = useState<{ id: string; parent: string; before: string | null } | null>(null);
 
   const load = () => setVersion((v) => v + 1);
 
@@ -75,9 +80,28 @@ export function Sidebar() {
     router.push(`/node/${node.id}`);
   }
 
-  const renderItem = (item: TreeItem, depth: number, parentLevel: GraphNode["level"] | null, colour: string) => {
+  /** Put a field's particles in a new order: at once here, then saved (reloaded if saving fails). */
+  function reorder(parent: string, ids: string[]) {
+    setNodes((prev) => prev.map((n) => (ids.includes(n.id) ? { ...n, sort_order: ids.indexOf(n.id) } : n)));
+    // One save at a time, in order: two quick moves must not land out of order.
+    setSaving((n) => n + 1);
+    saves.current = saves.current
+      .then(() => reorderAction(parent, ids))
+      .then((res) => {
+        if (!res.ok) load();
+        else router.refresh();
+      })
+      .finally(() => setSaving((n) => n - 1));
+  }
+
+  const renderItem = (item: TreeItem, depth: number, parentLevel: GraphNode["level"] | null, colour: string, siblings: TreeItem[] = []) => {
     const isOpen = shown.has(item.id);
     const kind = kindOf(item.level, parentLevel);
+    // Only a field's own hadrons and leptons can be reordered, and only among themselves.
+    const movable = parentLevel === "field" && !!item.parent_id;
+    const ids = siblings.map((x) => x.id);
+    const at = ids.indexOf(item.id);
+    const dropHere = drag && movable && drag.parent === item.parent_id && drag.before === item.id && drag.id !== item.id;
     const childKinds = kindsUnder(kind);
     const hasToggle = item.children.length > 0 || kind === "field";
     return (
@@ -86,7 +110,27 @@ export function Sidebar() {
           className={`group flex items-center gap-1.5 rounded px-1 py-0.5 text-sm hover:bg-[var(--chip)] ${
             item.id === currentId ? "bg-[var(--chip)] font-medium" : ""
           }`}
-          style={{ paddingLeft: depth * 12 + 4 }}
+          style={{ paddingLeft: depth * 12 + 4, boxShadow: dropHere ? "inset 0 2px 0 var(--ink)" : undefined }}
+          draggable={movable}
+          onDragStart={(e) => {
+            if (!movable) return;
+            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.setData("text/plain", item.id);
+            setDrag({ id: item.id, parent: item.parent_id!, before: null });
+          }}
+          onDragOver={(e) => {
+            if (!drag || !movable || drag.parent !== item.parent_id) return;
+            e.preventDefault();
+            if (drag.before !== item.id) setDrag({ ...drag, before: item.id });
+          }}
+          onDrop={(e) => {
+            if (!drag || !movable || drag.parent !== item.parent_id) return;
+            e.preventDefault();
+            const next = moveInList(ids, drag.id, item.id);
+            setDrag(null);
+            if (next !== ids) reorder(drag.parent, next);
+          }}
+          onDragEnd={() => setDrag(null)}
         >
           <button
             aria-label={`${isOpen ? "Collapse" : "Expand"} ${item.title}`}
@@ -100,6 +144,26 @@ export function Sidebar() {
           <Link href={`/node/${item.id}`} className="flex-1 truncate">
             {item.title}
           </Link>
+          {movable && (
+            <span className="invisible flex group-hover:visible group-focus-within:visible">
+              <button
+                aria-label={`Move ${item.title} up`}
+                disabled={at <= 0}
+                onClick={() => reorder(item.parent_id!, moveInList(ids, item.id, ids[at - 1]))}
+                className="px-0.5 text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-30"
+              >
+                ↑
+              </button>
+              <button
+                aria-label={`Move ${item.title} down`}
+                disabled={at < 0 || at >= ids.length - 1}
+                onClick={() => reorder(item.parent_id!, moveInList(ids, item.id, ids[at + 2] ?? null))}
+                className="px-0.5 text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-30"
+              >
+                ↓
+              </button>
+            </span>
+          )}
           {childKinds.length > 0 && (
             <button
               aria-label={`Add ${childKinds.map(kindWord).join(" or ")} to ${item.title}`}
@@ -111,7 +175,7 @@ export function Sidebar() {
           )}
         </div>
         {isOpen && item.children.length > 0 && (
-          <ul>{item.children.map((c) => renderItem(c, depth + 1, item.level, colour))}</ul>
+          <ul>{item.children.map((c) => renderItem(c, depth + 1, item.level, colour, item.children))}</ul>
         )}
         {isOpen && kind === "field" && item.children.length === 0 && (
           <p className="py-0.5 text-xs italic text-[var(--muted)]" style={{ paddingLeft: (depth + 1) * 12 + 26 }}>
@@ -124,7 +188,7 @@ export function Sidebar() {
 
   const tree = buildTree(nodes);
   return (
-    <aside className="w-64 shrink-0 overflow-y-auto border-r border-[var(--border)] bg-[var(--panel)] p-2" aria-label="Particles">
+    <aside className="w-64 shrink-0 overflow-y-auto border-r border-[var(--border)] bg-[var(--panel)] p-2" aria-label="Particles" aria-busy={saving > 0}>
       <ul>{tree.map((t, i) => renderItem(t, 0, null, fieldColour(t.colour, i, theme)))}</ul>
       <button
         onClick={() => setCreating({ parent: null, kinds: ["field"], fieldOptions: true })}

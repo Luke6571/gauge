@@ -133,3 +133,15 @@ export async function deleteNode(sb: SupabaseClient, id: string): Promise<void> 
   const { error } = await sb.from("nodes").delete().eq("id", id);
   if (error) throw error;
 }
+
+/** Put a field's hadrons and leptons in the order given (sort_order 0, 1, 2, …). */
+export async function setOrder(sb: SupabaseClient, parentId: string, ids: string[]): Promise<void> {
+  const { data, error } = await sb.from("nodes").select("id").eq("parent_id", parentId);
+  if (error) throw error;
+  const mine = new Set(((data ?? []) as { id: string }[]).map((r) => r.id));
+  if (!ids.every((id) => mine.has(id))) throw new Error("Those aren’t all in one field");
+  for (const [i, id] of ids.entries()) {
+    const { error: e } = await sb.from("nodes").update({ sort_order: i }).eq("id", id);
+    if (e) throw e;
+  }
+}

@@ -301,3 +301,29 @@ test("field: colour, hide, overview", async ({ page }) => {
     await cleanup(page, s);
   }
 });
+
+test("sidebar: reorder a field's particles", async ({ page }) => {
+  const s = stamp + 9;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Order ${s}`, "field");
+    for (const t of ["A", "B", "C"]) await makeNode(`${t} hadron ${s}`, "topic", field);
+    await page.goto(`/node/${field}`);
+    const bar = page.getByRole("complementary", { name: "Particles" });
+    const names = () => bar.getByRole("link", { name: new RegExp(`hadron ${s}`) }).allTextContents();
+    await expect.poll(names).toEqual([`A hadron ${s}`, `B hadron ${s}`, `C hadron ${s}`]);
+    for (let i = 0; i < 2; i++) {
+      await bar.getByRole("link", { name: `C hadron ${s}` }).hover();
+      await bar.getByRole("button", { name: `Move C hadron ${s} up` }).click();
+    }
+    await expect.poll(names).toEqual([`C hadron ${s}`, `A hadron ${s}`, `B hadron ${s}`]);
+    await expect(bar).toHaveAttribute("aria-busy", "false");
+    await page.reload();
+    await expect.poll(names).toEqual([`C hadron ${s}`, `A hadron ${s}`, `B hadron ${s}`]);
+    const list = page.getByRole("region", { name: "Hadrons" }).getByRole("link");
+    await expect(list.first()).toContainText(`C hadron ${s}`);
+    await expect(list.last()).toContainText(`B hadron ${s}`);
+  } finally {
+    await cleanup(page, s);
+  }
+});
