@@ -311,7 +311,7 @@ export function NoteEditor({
             style={{ position: "fixed", top: linking.top, left: linking.left }}
             onClose={() => setLinking(null)}
             onPick={(t) => {
-              setLinked((prev) => ({ ...prev, [t.nodeId]: { level: t.level } }));
+              setLinked((prev) => ({ ...prev, [t.nodeId]: { level: t.level, title: t.nodeTitle } }));
               linkSelection(editor, linking, t);
               setLinking(null);
             }}
@@ -346,7 +346,7 @@ export function NoteEditor({
               }
               const t = await createTarget({ kind: "neutrino", name });
               if (!t) return;
-              setLinked((prev) => ({ ...prev, [t.nodeId]: { level: t.level } }));
+              setLinked((prev) => ({ ...prev, [t.nodeId]: { level: t.level, title: t.nodeTitle } }));
               setNaming(null);
               editor.focus();
               editor.insertInlineContent([

@@ -4,9 +4,11 @@ import { createReactInlineContentSpec } from "@blocknote/react";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, type ReactNode, type Ref } from "react";
 import type { NodeLevel } from "@/lib/types";
+import { kindOfLevel, type ParticleKind } from "@/lib/particles";
+import { useHoverCard, type CardInfo } from "./hover-card";
 
 /** Targets that still exist (others show as struck through), with their level: a neutrino opens in the side peek. */
-export type ExistingTargets = Record<string, { level: NodeLevel }>;
+export type ExistingTargets = Record<string, { level: NodeLevel; kind?: ParticleKind; title?: string; symbol?: string | null; path?: string[] }>;
 export const ExistingPagesContext = createContext<ExistingTargets | null>(null);
 
 /** Opens a neutrino in the side peek of the screen showing this note. */
@@ -26,11 +28,15 @@ type ViewProps = {
   onNavigate?: (href: string) => void;
   /** Set when the target is a neutrino: the words are a highlight that opens its peek. */
   onPeek?: () => void;
+  /** What the hover card shows: where the particle lives. */
+  card?: CardInfo;
 };
 
 /** A highlighted in-text link to another page (or a heading in it). */
-export function NodeLinkView({ targetId, targetBlockId, missing, text, children, contentRef, onNavigate, onPeek }: ViewProps) {
+export function NodeLinkView({ targetId, targetBlockId, missing, text, children, contentRef, onNavigate, onPeek, card }: ViewProps) {
   const body = children ?? text;
+  const hover = useHoverCard(missing ? undefined : card);
+  const hoverProps = { onMouseEnter: (e: { currentTarget: HTMLElement }) => hover.enter(e.currentTarget), onMouseLeave: hover.leave };
   if (missing) {
     return (
       <span title="Particle was deleted" className="text-[var(--muted)] line-through" ref={contentRef}>
@@ -44,18 +50,21 @@ export function NodeLinkView({ targetId, targetBlockId, missing, text, children,
       <a
         href={href}
         className="gauge-neutrino"
+        {...hoverProps}
         onClick={(e) => {
           e.preventDefault();
           onPeek();
         }}
       >
         <span ref={contentRef}>{body}</span>
+        {hover.card}
       </a>
     );
   return (
     <a
       href={href}
       className="gauge-link"
+      {...hoverProps}
       onClick={(e) => {
         if (!onNavigate) return;
         e.preventDefault();
@@ -63,6 +72,7 @@ export function NodeLinkView({ targetId, targetBlockId, missing, text, children,
       }}
     >
       <span ref={contentRef}>{body}</span>
+      {hover.card}
     </a>
   );
 }
@@ -78,6 +88,7 @@ function NodeLinkInEditor(props: { targetId: string; targetBlockId: string; labe
       targetBlockId={props.targetBlockId}
       missing={!!existing && !target}
       contentRef={props.contentRef}
+      card={target?.title ? { title: target.title, symbol: target.symbol ?? null, kind: target.kind ?? kindOfLevel(target.level), path: target.path ?? [] } : undefined}
       onNavigate={(href) => router.push(href)}
       onPeek={target?.level === "detail" && peek ? () => peek.open(props.targetId, props.label) : undefined}
     />

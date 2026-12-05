@@ -97,7 +97,26 @@ describe("syncTextLinks", () => {
 
 describe("existingTargets", () => {
   it("returns targets that still exist, with their level (neutrinos open in a peek)", async () => {
-    const s = fakeSupabase({ nodes: [{ id: "T1", level: "concept" }, { id: "T3", level: "detail" }] });
-    expect(await existingTargets(s as never, doc)).toEqual({ T1: { level: "concept" }, T3: { level: "detail" } });
+    const s = fakeSupabase({ nodes: [{ id: "T1", level: "concept", title: "One", parent_id: null }, { id: "T3", level: "detail", title: "Three", parent_id: null }] });
+    const got = await existingTargets(s as never, doc);
+    expect(Object.keys(got).sort()).toEqual(["T1", "T3"]);
+    expect(got.T1.level).toBe("concept");
+    expect(got.T3.level).toBe("detail");
+  });
+  it("gives each target its kind, title, symbol and path, field first", async () => {
+    const s = fakeSupabase({
+      nodes: [
+        { id: "F", level: "field", title: "Algebra", parent_id: null, symbol: null },
+        { id: "H", level: "topic", title: "Matrices", parent_id: "F", symbol: null },
+        { id: "Q", level: "concept", title: "Eigenvalues", parent_id: "H", symbol: "\\lambda" },
+        { id: "N", level: "detail", title: "2x2 case", parent_id: "Q", symbol: null },
+        { id: "L", level: "concept", title: "Trace", parent_id: "F", symbol: null },
+      ],
+    });
+    const content = [{ id: "b", type: "paragraph", content: [link("N", "two"), link("Q", "eig"), link("L", "tr")], children: [] }];
+    const got = await existingTargets(s as never, content);
+    expect(got.N).toEqual({ level: "detail", kind: "neutrino", title: "2x2 case", symbol: null, path: ["Algebra", "Matrices", "Eigenvalues"] });
+    expect(got.Q).toEqual({ level: "concept", kind: "quark", title: "Eigenvalues", symbol: "\\lambda", path: ["Algebra", "Matrices"] });
+    expect(got.L).toMatchObject({ kind: "lepton", path: ["Algebra"] });
   });
 });

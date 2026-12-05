@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { kindOf, type ParticleKind } from "./particles";
 import type { NodeLevel } from "./types";
 
 export type ExtractedLink = { targetId: string; targetBlockId: string; text: string; blockId: string };
@@ -93,11 +94,36 @@ export async function syncTextLinks(sb: SupabaseClient, sourceId: string, links:
   }
 }
 
-/** Which of this document's link targets still exist (others render struck through), and what level each is. */
-export async function existingTargets(sb: SupabaseClient, content: unknown[]): Promise<Record<string, { level: NodeLevel }>> {
+export type TargetInfo = { level: NodeLevel; kind?: ParticleKind; title?: string; symbol?: string | null; path?: string[] };
+
+type TargetRow = { id: string; level: NodeLevel; title: string; parent_id: string | null; symbol?: string | null };
+
+/**
+ * Which of this document's link targets still exist (others render struck through), with what the hover card
+ * shows: level, kind, title, symbol, and the titles of the particles it sits in, field first.
+ */
+export async function existingTargets(sb: SupabaseClient, content: unknown[]): Promise<Record<string, TargetInfo>> {
   const ids = [...new Set(extractLinks(content).map((l) => l.targetId))];
   if (!ids.length) return {};
-  const { data, error } = await sb.from("nodes").select("id, level").in("id", ids);
+  const cols = "id, level, title, parent_id, symbol";
+  const { data, error } = await sb.from("nodes").select(cols).in("id", ids);
   if (error) throw error;
-  return Object.fromEntries(((data ?? []) as { id: string; level: NodeLevel }[]).map((n) => [n.id, { level: n.level }]));
+  const targets = (data ?? []) as TargetRow[];
+  // Ancestors, one level at a time (a particle is at most four deep).
+  const known = new Map(targets.map((t) => [t.id, t]));
+  let next = [...new Set(targets.map((t) => t.parent_id).filter((p): p is string => !!p && !known.has(p)))];
+  for (let depth = 0; next.length && depth < 4; depth++) {
+    const { data: up, error: upErr } = await sb.from("nodes").select(cols).in("id", next);
+    if (upErr) throw upErr;
+    for (const r of (up ?? []) as TargetRow[]) known.set(r.id, r);
+    next = [...new Set(((up ?? []) as TargetRow[]).map((r) => r.parent_id).filter((p): p is string => !!p && !known.has(p)))];
+  }
+  return Object.fromEntries(
+    targets.map((t) => {
+      const path: string[] = [];
+      for (let cur = t.parent_id ? known.get(t.parent_id) : undefined; cur; cur = cur.parent_id ? known.get(cur.parent_id) : undefined) path.unshift(cur.title);
+      const parentLevel = t.parent_id ? (known.get(t.parent_id)?.level ?? null) : null;
+      return [t.id, { level: t.level, kind: kindOf(t.level, parentLevel), title: t.title, symbol: t.symbol ?? null, path }];
+    }),
+  );
 }
