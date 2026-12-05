@@ -5,6 +5,7 @@ import { requireOwner } from "@/lib/auth";
 import * as nodes from "@/lib/nodes";
 import type { NodeLevel } from "@/lib/types";
 import * as fields from "@/lib/fields";
+import * as halflife from "@/lib/halflife";
 import * as interactions from "@/lib/interactions";
 import * as notes from "@/lib/notes";
 import * as samples from "@/lib/samples";
@@ -126,4 +127,13 @@ export async function removeInteractionAction(id: string) {
 
 export async function listInteractionsAction(nodeId: string) {
   return run(async () => interactions.listInteractions((await requireOwner()).supabase, nodeId));
+}
+
+export async function exciteAction(id: string) {
+  return run(async () => {
+    const state = await halflife.exciteParticle((await requireOwner()).supabase, id);
+    revalidatePath("/map");
+    revalidatePath(`/node/${id}`);
+    return state;
+  }, "/");
 }

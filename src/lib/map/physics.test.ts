@@ -118,3 +118,16 @@ describe("field colours on the map", () => {
     expect(s.nodes.find((n) => n.id === "q1")!.fieldColour).toBeNull();
   });
 });
+
+describe("half-life on the map", () => {
+  it("dims particles by freshness; fields and unknown dates stay bright", () => {
+    const now = new Date("2026-12-05T00:00:00Z");
+    const old = new Date(now.getTime() - 90 * 86_400_000).toISOString();
+    const aged = nodes.map((n) => (n.id === "q1" || n.id === "a" ? { ...n, excited_at: old } : n));
+    const s = buildScene({ nodes: aged, links, positions: layoutGraph(aged), radii: new Map(), depth: 3, expanded: new Set(), fields: null, kinds: null, now });
+    const f = (id: string) => [...s.nodes, ...s.regions].find((x) => x.id === id)!.freshness;
+    expect(f("q1")).toBeCloseTo(0.7);
+    expect(f("a")).toBe(1);
+    expect(f("q2")).toBe(1);
+  });
+});

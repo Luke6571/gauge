@@ -1,3 +1,4 @@
+import { freshness } from "@/lib/halflife";
 import { byOrder } from "@/lib/order";
 import { interactionOf, kindOf, type InteractionKind } from "@/lib/particles";
 import { collapseGraph, fieldOf, type Depth, type MapLink, type MapNode } from "./collapse";
@@ -20,6 +21,8 @@ export type SceneNode = MapNode & {
   children: number;
   /** World units: a hadron's circle or a field's region; 0 for the rest. */
   radius: number;
+  /** 0.4..1: how recently it was excited (half-life); fields are always 1. */
+  freshness: number;
 };
 export type SceneInteraction = { key: string; source: string; target: string; kind: InteractionKind; weight: number };
 export type Scene = { depth: Depth; regions: SceneNode[]; nodes: SceneNode[]; interactions: SceneInteraction[]; visibleCount: number };
@@ -46,8 +49,10 @@ export function buildScene(input: {
   expanded: Set<string>;
   fields: Set<string> | null;
   kinds: Set<InteractionKind> | null;
+  now?: Date;
 }): Scene {
   const { nodes, positions, depth } = input;
+  const now = input.now ?? new Date();
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const field = fieldOf(nodes);
   const fieldIndex = new Map(
@@ -84,6 +89,7 @@ export function buildScene(input: {
       energy: Math.log2(1 + (inside.get(n.id) ?? 0)) / Math.log2(1 + most),
       children: kids.get(n.id) ?? 0,
       radius: particle === "hadron" ? (input.radii.get(n.id) ?? HADRON_MIN) : 0,
+      freshness: particle === "field" || !n.excited_at ? 1 : freshness(n.excited_at, now),
     };
   };
 

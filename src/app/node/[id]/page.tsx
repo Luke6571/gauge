@@ -14,6 +14,8 @@ import { existingTargetIds } from "@/lib/links";
 import { getNodeWithAncestors } from "@/lib/nodes";
 import { KIND_LABEL, kindOf } from "@/lib/particles";
 import { getPage } from "@/lib/notes";
+import { exciteState, touchParticle } from "@/lib/halflife";
+import { Excite } from "@/components/Excite";
 
 async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -22,6 +24,11 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   if (!found) notFound();
   const { node, ancestors } = found;
   if (node.level === "field") return <FieldScreen node={node} />;
+  // Opening a particle re-excites it (a decaying one needs Excite instead).
+  await touchParticle(supabase, id);
+  const now = new Date();
+  const before = exciteState({ level: node.level, excited_at: node.excited_at ?? now.toISOString(), excite_pending_at: node.excite_pending_at ?? null }, now);
+  const halflife = before.decaying ? before : exciteState({ level: node.level, excited_at: now.toISOString(), excite_pending_at: null }, now);
   const [page, interactions] = await Promise.all([getPage(supabase, id), listInteractions(supabase, id)]);
   const pending = await listPending(supabase, id);
   const suggestions = pending.links
@@ -42,6 +49,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
       <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-neutral-400">
         <span>{KIND_LABEL[kindOf(node.level, ancestors.at(-1)?.level ?? null)]}</span>
         <DeleteNodeButton id={node.id} parentId={node.parent_id} />
+        <Excite key={node.id} id={node.id} initial={halflife} />
       </div>
       <NodeTitle id={node.id} title={node.title} />
       <Interactions key={node.id} nodeId={node.id} initial={interactions} />

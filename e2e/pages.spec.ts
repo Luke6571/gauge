@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import path from "node:path";
-import { cleanup, makeNode, signIn, waitSaved } from "./helpers";
+import { admin, cleanup, makeNode, signIn, waitSaved } from "./helpers";
 
 const stamp = Date.now();
 
@@ -179,6 +179,40 @@ test("interactions: add by hand, see both ends, remove", async ({ page }) => {
     await expect(page.getByRole("region", { name: "Interactions" })).toContainText("No interactions yet.");
     await page.reload();
     await expect(page.getByRole("region", { name: "Interactions" })).toContainText("No interactions yet.");
+  } finally {
+    await cleanup(page, s);
+  }
+});
+
+test("half-life: a decaying particle needs two Excites", async ({ page }) => {
+  const s = stamp + 5;
+  const DAY = 86_400_000;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Decay ${s}`, "field");
+    const hadron = await makeNode(`Waves ${s}`, "topic", field);
+    const q = await makeNode(`Tunnelling ${s}`, "concept", hadron);
+    await admin().from("nodes").update({ excited_at: new Date(Date.now() - 150 * DAY).toISOString() }).eq("id", q);
+
+    await page.goto("/");
+    const decaying = page.getByRole("region", { name: "Decaying" });
+    await expect(decaying).toContainText(`Tunnelling ${s}`);
+
+    await page.goto(`/node/${q}`);
+    await expect(page.getByText(/Decaying · \d+%/)).toBeVisible();
+    await page.getByRole("button", { name: "Excite", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Excite (1 of 2)" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Excite (1 of 2)" })).toBeVisible();
+    await page.getByRole("button", { name: "Excite (1 of 2)" }).click();
+    await expect(page.getByRole("status").filter({ hasText: /Excite again on/ })).toBeVisible();
+
+    await admin().from("nodes").update({ excite_pending_at: new Date(Date.now() - 8 * DAY).toISOString() }).eq("id", q);
+    await page.reload();
+    await page.getByRole("button", { name: "Excite (1 of 2)" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Fully excited" })).toBeVisible();
+    await page.goto("/");
+    await expect(page.getByRole("region", { name: "Decaying" })).not.toContainText(`Tunnelling ${s}`);
   } finally {
     await cleanup(page, s);
   }

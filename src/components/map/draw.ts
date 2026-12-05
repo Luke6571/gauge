@@ -31,6 +31,8 @@ export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look:
   }
   const onScreen = (p: Pt, pad = 0) => p.sx > -CULL - pad && p.sx < w + CULL + pad && p.sy > -CULL - pad && p.sy < h + CULL + pad;
   const dimmed = (id: string) => !!state.neighbours && !state.neighbours.has(id);
+  /** Faded by its half-life, and dimmed when something else is in focus. */
+  const bright = (n: SceneNode) => (dimmed(n.id) ? DIM : 1) * n.freshness;
   const font = (weight: number | string, size: number, family: string, italic = false) =>
     `${italic ? "italic " : ""}${weight} ${size}px ${family}`;
 
@@ -60,7 +62,7 @@ export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look:
     for (const n of scene.nodes) {
       const p = at.get(n.id)!;
       if (!onScreen(p, 200)) continue;
-      ctx.globalAlpha = dimmed(n.id) ? DIM : 1;
+      ctx.globalAlpha = bright(n);
       glow(ctx, p.sx, p.sy, (90 + 110 * n.energy) * (1 + 0.04 * Math.sin(state.time * 0.8)), col(n), 0.55);
     }
   }
@@ -73,7 +75,7 @@ export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look:
     const r = n.radius * cam.k;
     if (!onScreen(p, r)) continue;
     const c = col(n);
-    ctx.globalAlpha = dimmed(n.id) ? DIM : 1;
+    ctx.globalAlpha = bright(n);
     circle(ctx, p.sx, p.sy, r);
     ctx.fillStyle = withAlpha(c, resolved ? 0.05 : 0.13);
     ctx.fill();
@@ -130,7 +132,7 @@ export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look:
     const p = at.get(n.id)!;
     if (!onScreen(p) || n.particle === "hadron" || n.particle === "field") continue;
     const c = col(n);
-    ctx.globalAlpha = dimmed(n.id) ? DIM : 1;
+    ctx.globalAlpha = bright(n);
     if (n.particle === "neutrino") {
       circle(ctx, p.sx, p.sy, 2.6);
       ctx.fillStyle = t.bg;
@@ -171,7 +173,7 @@ export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look:
     const p = at.get(n.id)!;
     const r = n.radius * cam.k;
     if (!onScreen(p, r)) continue;
-    ctx.globalAlpha = dimmed(n.id) ? DIM : 1;
+    ctx.globalAlpha = bright(n);
     if (resolved) {
       text(ctx, n.title, p.sx - r * 0.72, p.sy - r * 0.72 - 4, font(600, 14, look.fonts.serif), col(n), "right");
     } else {
@@ -192,7 +194,7 @@ export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look:
     for (const n of scene.nodes) {
       const p = at.get(n.id)!;
       if (!onScreen(p)) continue;
-      ctx.globalAlpha = dimmed(n.id) ? DIM : 1;
+      ctx.globalAlpha = bright(n);
       circle(ctx, p.sx, p.sy, 15);
       ctx.fillStyle = col(n);
       ctx.fill();

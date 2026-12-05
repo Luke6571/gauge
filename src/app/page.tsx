@@ -4,13 +4,16 @@ import { FieldCards, NewFieldForm, SampleControls } from "@/components/FieldCard
 import { requireOwner } from "@/lib/auth";
 import { universe } from "@/lib/fields";
 import { hasSamples } from "@/lib/samples";
+import { listDecaying } from "@/lib/halflife";
+import { DecayingList } from "@/components/DecayingList";
 
 async function Universe() {
   const { supabase } = await requireOwner();
-  const [fields, samples] = await Promise.all([universe(supabase), hasSamples(supabase)]);
+  const [fields, samples, decaying] = await Promise.all([universe(supabase), hasSamples(supabase), listDecaying(supabase)]);
   return (
     <>
       <FieldCards fields={fields} />
+      <DecayingList items={decaying} fieldOrder={fields.map((f) => f.id)} />
       <SampleControls loaded={samples} />
     </>
   );

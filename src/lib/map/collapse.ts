@@ -12,6 +12,8 @@ export type MapNode = {
   /** A field's chosen colour (#rrggbb) and its place in the user's order. */
   colour?: string | null;
   sort_order?: number | null;
+  /** When it was last excited (half-life). */
+  excited_at?: string;
 };
 export type MapLink = { source: string; target: string; type: string; colour: string };
 export type MapEdge = { key: string; source: string; target: string; weight: number; types: string[] };
