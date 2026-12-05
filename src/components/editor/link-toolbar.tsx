@@ -1,6 +1,7 @@
 "use client";
 
-import { FormattingToolbar, getFormattingToolbarItems, useBlockNoteEditor, useComponentsContext } from "@blocknote/react";
+import { BasicTextStyleButton, FormattingToolbar, getFormattingToolbarItems, useBlockNoteEditor, useComponentsContext } from "@blocknote/react";
+import type { ReactElement } from "react";
 
 export type SelectionForLink = { from: number; to: number; text: string; top: number; left: number };
 
@@ -10,10 +11,8 @@ function LinkToPageButton({ onLink }: { onLink: (sel: SelectionForLink) => void 
   const Components = useComponentsContext()!;
   return (
     <Components.FormattingToolbar.Button
-      className="bn-button"
-      label="Interact"
+      className="bn-button gauge-interact"
       mainTooltip="Interact: point these words at a particle"
-      icon={<span className="px-1 text-xs font-semibold text-[var(--accent)]">↗ Interact</span>}
       onClick={() => {
         const { from, to } = editor.prosemirrorState.selection;
         const text = editor.getSelectedText();
@@ -21,15 +20,25 @@ function LinkToPageButton({ onLink }: { onLink: (sel: SelectionForLink) => void 
         const coords = editor.prosemirrorView!.coordsAtPos(to);
         onLink({ from, to, text, top: coords.bottom + 8, left: coords.left });
       }}
-    />
+    >
+      ↗ Interact
+    </Components.FormattingToolbar.Button>
   );
 }
 
-/** BlockNote's usual formatting toolbar plus our "Link to page" button. */
+/** BlockNote's usual items with an inline code button after strike-through. */
+export function toolbarItems(): ReactElement[] {
+  const items = getFormattingToolbarItems();
+  const at = items.findIndex((i) => i.key === "strikeStyleButton");
+  const code = <BasicTextStyleButton basicTextStyle="code" key="codeStyleButton" />;
+  return [...items.slice(0, at + 1), code, ...items.slice(at + 1)];
+}
+
+/** BlockNote's usual formatting toolbar, inline code, and our Interact button. */
 export function GaugeFormattingToolbar({ onLink }: { onLink: (sel: SelectionForLink) => void }) {
   return (
     <FormattingToolbar>
-      {getFormattingToolbarItems()}
+      {toolbarItems()}
       <LinkToPageButton key="linkToPage" onLink={onLink} />
     </FormattingToolbar>
   );

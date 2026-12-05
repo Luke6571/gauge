@@ -5,6 +5,7 @@ import "@blocknote/mantine/style.css";
 import "katex/dist/katex.min.css";
 
 import { filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from "@blocknote/core";
+import { en } from "@blocknote/core/locales";
 import { BlockNoteView } from "@blocknote/mantine";
 import { Selection } from "@tiptap/pm/state";
 import { FormattingToolbarController, getDefaultReactSlashMenuItems, SuggestionMenuController, useCreateBlockNote } from "@blocknote/react";
@@ -181,6 +182,8 @@ export function NoteEditor({
   const theme = useTheme();
   const editor = useCreateBlockNote({
     schema,
+    // "Code" reads like a code block: the button makes inline code.
+    dictionary: { ...en, formatting_toolbar: { ...en.formatting_toolbar, code: { ...en.formatting_toolbar.code, tooltip: "Inline code" } } },
     initialContent: initialContent.length ? (initialContent as never) : undefined,
     uploadFile: async (file: File) => {
       const stored = await uploadFile(file, { noteId, nodeId });

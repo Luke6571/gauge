@@ -141,3 +141,14 @@ html .bn-root[data-color-scheme] {
   border-radius: 8px;
   box-shadow: 0 6px 24px var(--shadow);
 }
+
+/* The Interact button: a text button as wide as its words, inside the toolbar. */
+.bn-button.gauge-interact {
+  width: auto;
+  min-width: max-content;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
