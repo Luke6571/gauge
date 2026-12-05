@@ -1,12 +1,15 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { addInteractionAction, savePositionsAction } from "@/app/actions";
 import { depthForRatio, type Depth, type MapLink, type MapNode } from "@/lib/map/collapse";
-import { hadronRadii, layoutGraph } from "@/lib/map/layout";
+import { hadronRadii, layoutGraph, mergePositions } from "@/lib/map/layout";
 import { buildScene, interactionKind, neighboursOf, particleOf, type InteractionKind, type Particle } from "@/lib/map/physics";
-import { INTERACTION_LABEL } from "@/lib/particles";
+import { INTERACTION_LABEL, KIND_LABEL, kindsUnder } from "@/lib/particles";
+import { placeAt, type Placement } from "@/lib/map/place";
+import { CreateParticleBox } from "../CreateParticleBox";
+import { TREE_CHANGED } from "../Sidebar";
 import { ancestorsOf, descendantCounts, dragGroup, searchNodes } from "@/lib/map/view";
 import { byOrder } from "@/lib/order";
 import { colourForField, fieldColour as colourOfField } from "@/lib/theme";
@@ -48,8 +51,18 @@ export function MapView({ nodes, links }: Props) {
   const pinned = useRef(new Set(nodes.filter((n) => n.pinned).map((n) => n.id)));
 
   const [positions, setPositions] = useState(() => layoutGraph(nodes));
+  // New particles (made here, then the map refreshes) join where they were made; nothing already shown moves.
+  const [laidOut, setLaidOut] = useState(nodes);
+  if (laidOut !== nodes) {
+    setLaidOut(nodes);
+    setPositions(mergePositions(positions, nodes));
+  }
   // The latest positions, for saving at the end of a drag (state may not have re-rendered yet).
   const positionsRef = useRef(positions);
+  useLayoutEffect(() => {
+    positionsRef.current = positions;
+    for (const n of nodes) if (n.pinned) pinned.current.add(n.id);
+  }, [positions, nodes]);
   const [depth, setDepth] = useState<Depth>(0);
   // `/map?focus=<id>` (from a particle's "Show on map") opens with that particle selected and in view.
   const focusParam = useSearchParams().get("focus");
@@ -116,6 +129,7 @@ export function MapView({ nodes, links }: Props) {
   }, [focusId]);
 
   const [interactMode, setInteractMode] = useState(false);
+  const [creating, setCreating] = useState<(Placement & { at: { x: number; y: number } }) | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const say = (text: string) => {
@@ -133,11 +147,22 @@ export function MapView({ nodes, links }: Props) {
     router.refresh();
   };
 
+  const latestScene = useRef(scene);
+  useLayoutEffect(() => {
+    latestScene.current = scene;
+  });
+
   // Lets end-to-end tests find particles on the canvas (never in production builds).
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
     const w = window as unknown as { __gaugeMap?: unknown };
-    w.__gaugeMap = { screenOf: (id: string) => canvas.current?.screenOf(id) ?? null };
+    w.__gaugeMap = {
+      screenOf: (id: string) => canvas.current?.screenOf(id) ?? null,
+      placeAt: (sx: number, sy: number) => {
+        const p = canvas.current?.worldAt(sx, sy);
+        return p ? placeAt(latestScene.current, p.x, p.y) : null;
+      },
+    };
     return () => {
       delete w.__gaugeMap;
     };
@@ -234,6 +259,7 @@ export function MapView({ nodes, links }: Props) {
           onDrag={onDrag}
           interactMode={interactMode}
           onInteract={interact}
+          onCreateAt={(x, y) => setCreating({ ...placeAt(scene, x, y), at: { x, y } })}
         />
       </div>
 
@@ -356,6 +382,23 @@ export function MapView({ nodes, links }: Props) {
           ⤳ Interact
         </button>
       </nav>
+      {creating && (
+        <CreateParticleBox
+          parent={creating.parent}
+          kinds={creating.kinds}
+          defaultKind={creating.defaultKind}
+          at={creating.at}
+          fieldOptions={!creating.parent}
+          onDone={(node) => {
+            setCreating(null);
+            if (!node) return;
+            setSelected(node.id);
+            say(`Added ${node.title}`);
+            window.dispatchEvent(new Event(TREE_CHANGED));
+            router.refresh();
+          }}
+        />
+      )}
       {notice && (
         <p role="status" className="absolute bottom-6 left-1/2 -translate-x-1/2 rounded-md border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-sm text-[var(--ink)]">
           {notice}
@@ -382,7 +425,7 @@ export function MapView({ nodes, links }: Props) {
             <ul className="space-y-0.5 text-[12px] text-[var(--muted)]">
               {selLinks.map((l, i) => (
                 <li key={i} className="truncate">
-                  {l.out ? `${l.type} → ` : `← ${l.type} · `}
+                  {l.out ? "→ " : "← "}
                   <span className="text-[var(--ink)]">{l.other}</span>
                 </li>
               ))}
@@ -402,7 +445,25 @@ export function MapView({ nodes, links }: Props) {
               </button>
             )}
           </div>
-          <p className="text-[11px] text-[var(--muted)]">Drag to move it (it stays put). Double-click a particle to open it.</p>
+          {kindsUnder(particleOf(sel, byId)).length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {kindsUnder(particleOf(sel, byId)).map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  className="h-8 rounded-md border border-[var(--border)] px-2.5 text-[12.5px] active:translate-y-px"
+                  onClick={() => {
+                    const p = positions.get(sel.id) ?? { x: 0, y: 0 };
+                    const kind = particleOf(sel, byId);
+                    setCreating({ parent: { id: sel.id, title: sel.title, kind }, kinds: [k], defaultKind: k, at: { x: p.x + 60, y: p.y + 40 } });
+                  }}
+                >
+                  + {KIND_LABEL[k]}
+                </button>
+              ))}
+            </div>
+          )}
+          <p className="text-[11px] text-[var(--muted)]">Drag to move it (it stays put). Shift-drag to another particle to make an interaction. Double-click a particle to open it, or empty space to make one.</p>
         </div>
       )}
     </div>

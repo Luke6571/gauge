@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MapNode } from "./collapse";
-import { hadronRadii, layoutGraph, RADIUS, seedPositions } from "./layout";
+import { hadronRadii, layoutGraph, mergePositions, RADIUS, seedPositions } from "./layout";
 
 const n = (id: string, level: MapNode["level"], parent_id: string | null, x: number | null = null, y: number | null = null, pinned = false): MapNode => ({
   id,
@@ -114,5 +114,18 @@ describe("hadrons and neutrinos", () => {
   it("sends neutrinos outward, away from the hadron centre", () => {
     const t = p.get("t")!;
     for (const d of ["d1", "d2"]) expect(dist(p.get(d)!, t)).toBeGreaterThan(dist(p.get("q1")!, t));
+  });
+});
+
+describe("mergePositions", () => {
+  const n = (id: string, x: number | null = null, y: number | null = null, pinned = false) =>
+    ({ id, title: id, level: "field", parent_id: null, x, y, pinned }) as MapNode;
+  it("keeps what is shown, places a pinned newcomer where it was made, and drops the gone", () => {
+    const before = new Map([["a", { x: 1, y: 2 }], ["gone", { x: 9, y: 9 }]]);
+    const next = mergePositions(before, [n("a", 50, 50), n("new", 300, 400, true), n("free")]);
+    expect(next.get("a")).toEqual({ x: 1, y: 2 });
+    expect(next.get("new")).toEqual({ x: 300, y: 400 });
+    expect(next.has("free")).toBe(true);
+    expect(next.has("gone")).toBe(false);
   });
 });

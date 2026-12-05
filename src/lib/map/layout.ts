@@ -93,3 +93,16 @@ export function hadronRadii(nodes: MapNode[], positions: Map<string, { x: number
 
 const HADRON_MIN = 60;
 const HADRON_MARGIN = 28;
+
+/** Positions after the particle list changed: what was shown stays put; newcomers go where they were made (if pinned) or where the layout puts them. */
+export function mergePositions(prev: Map<string, { x: number; y: number }>, nodes: MapNode[]): Map<string, { x: number; y: number }> {
+  const fresh = nodes.some((n) => !prev.has(n.id)) ? layoutGraph(nodes) : null;
+  const next = new Map<string, { x: number; y: number }>();
+  for (const n of nodes) {
+    const was = prev.get(n.id);
+    if (was) next.set(n.id, was);
+    else if (n.pinned && n.x != null && n.y != null) next.set(n.id, { x: n.x, y: n.y });
+    else next.set(n.id, fresh!.get(n.id)!);
+  }
+  return next;
+}

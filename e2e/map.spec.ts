@@ -154,3 +154,52 @@ test("shift-drag makes an interaction", async ({ page }) => {
     await cleanup(page, s);
   }
 });
+
+test("double-click creates where you click", async ({ page }) => {
+  const s = stamp + 20;
+  await signIn(page);
+  try {
+    const field = await makeNode(`Click Field ${s}`, "field");
+    const hadron = await makeNode(`Click Hadron ${s}`, "topic", field);
+    await makeNode(`Click Quark ${s}`, "concept", hadron);
+    await page.goto("/map");
+    await page.getByRole("searchbox", { name: "Search the map" }).fill(`Click Field ${s}`);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(900);
+    const map = page.getByTestId("map");
+    await expect(map).toHaveAttribute("data-depth", /[123]/);
+    const box = (await map.boundingBox())!;
+    const centre = (await screenOf(page, field))!;
+    const hadronBefore = (await screenOf(page, hadron))!;
+
+    // A point inside the field's region but outside its hadron
+    const spot = await page.evaluate(
+      ({ c, id, w, h }) => {
+        const m = (window as unknown as { __gaugeMap: { placeAt(x: number, y: number): { parent: { id: string } | null; kinds: string[] } | null } }).__gaugeMap;
+        for (let r = 40; r < 400; r += 20)
+          for (let a = 0; a < 6.28; a += 0.4) {
+            const x = c.x + r * Math.cos(a), y = c.y + r * Math.sin(a);
+            if (x < 300 || x > w - 300 || y < 60 || y > h - 60) continue;
+            const p = m.placeAt(x, y);
+            if (p?.parent?.id === id && p.kinds.includes("hadron")) return { x, y };
+          }
+        return null;
+      },
+      { c: centre, id: field, w: box.width, h: box.height },
+    );
+    expect(spot).not.toBeNull();
+    await page.mouse.dblclick(box.x + spot!.x, box.y + spot!.y);
+    const dialog = page.getByRole("dialog", { name: `New hadron in Click Field ${s}` });
+    await dialog.getByLabel("Name").fill(`Click New ${s}`);
+    await dialog.getByRole("button", { name: "Add hadron" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Added" })).toHaveText(`Added Click New ${s}`);
+
+    const { data } = await admin().from("nodes").select("id").eq("title", `Click New ${s}`).single();
+    await expect.poll(() => screenOf(page, data!.id)).not.toBeNull();
+    const made = (await screenOf(page, data!.id))!;
+    expect(Math.hypot(made.x - spot!.x, made.y - spot!.y)).toBeLessThan(30);
+    expect(await screenOf(page, hadron)).toEqual(hadronBefore);
+  } finally {
+    await cleanup(page, s);
+  }
+});

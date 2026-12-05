@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
-import { fitCamera, hitTest, ratioOf, toScreen, wheelFactor, zoomAt, type Camera } from "@/lib/map/camera";
+import { fitCamera, hitTest, ratioOf, toScreen, toWorld, wheelFactor, zoomAt, type Camera } from "@/lib/map/camera";
 import type { Scene } from "@/lib/map/physics";
 import { MAP_TOKENS, type Theme } from "@/lib/theme";
 import { drawScene, type Look, type Pending } from "./draw";
@@ -14,6 +14,8 @@ export type FieldCanvasHandle = {
   /** The world point at the middle of the view now. */
   centre(): { x: number; y: number };
   reset(): void;
+  /** The map point under a canvas pixel. */
+  worldAt(sx: number, sy: number): { x: number; y: number } | null;
   /** Where a visible particle is on the canvas now (CSS pixels), or null. */
   screenOf(id: string): { x: number; y: number } | null;
 };
@@ -35,6 +37,8 @@ type Props = {
   interactMode?: boolean;
   /** A drag from one visible particle released on another. */
   onInteract?(sourceId: string, targetId: string): void;
+  /** Double-click on empty space, at this map point. */
+  onCreateAt?(x: number, y: number): void;
   ref?: Ref<FieldCanvasHandle>;
 };
 
@@ -167,6 +171,12 @@ export function FieldCanvas({ ref, ...props }: Props) {
       return { x: c.cx, y: c.cy };
     },
     reset: () => glide(fit.current),
+    worldAt: (sx, sy) => {
+      const c = cam.current;
+      if (!c) return null;
+      const [x, y] = toWorld(c, sx, sy, size.current.w, size.current.h);
+      return { x, y };
+    },
     screenOf: (id) => {
       const c = cam.current;
       const n = [...latest.current.scene.nodes, ...latest.current.scene.regions].find((x) => x.id === id);
@@ -272,7 +282,11 @@ export function FieldCanvas({ ref, ...props }: Props) {
         onDoubleClick={(e) => {
           const [sx, sy] = local(e);
           const id = hit(sx, sy);
-          if (id) props.onOpen(id);
+          if (id) return props.onOpen(id);
+          const c = cam.current;
+          if (!c || !props.onCreateAt) return;
+          const [x, y] = toWorld(c, sx, sy, size.current.w, size.current.h);
+          props.onCreateAt(x, y);
         }}
       />
     </div>
