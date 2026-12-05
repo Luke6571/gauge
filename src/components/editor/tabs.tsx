@@ -1,6 +1,8 @@
 "use client";
 
 import { createReactBlockSpec, useEditorChange } from "@blocknote/react";
+import { Extension } from "@tiptap/core";
+import type { EditorState } from "@tiptap/pm/state";
 import { useEffect, useReducer, useState } from "react";
 
 export const TAB_CHANGED = "gauge:tab-changed";
@@ -141,3 +143,23 @@ export const TabBlock = createReactBlockSpec(
   { type: "tab", propSchema: { title: { default: "Tab" } }, content: "none" },
   { render: () => <span className="gauge-tab-anchor" contentEditable={false} /> },
 );
+
+/** Whether the cursor's block sits directly inside a tab (its parent block is a `tab`). */
+export function cursorInTab(state: EditorState): boolean {
+  const $from = state.selection.$from;
+  for (let d = $from.depth; d > 0; d--) {
+    if ($from.node(d).type.name !== "blockContainer") continue;
+    const parent = d >= 2 ? $from.node(d - 2) : null;
+    return parent?.type.name === "blockContainer" && parent.firstChild?.type.name === "tab";
+  }
+  return false;
+}
+
+/** Shift-Tab would lift a line out of its tab (into another tab, out of sight): inside a tab it does nothing. */
+export const TabsKeys = Extension.create({
+  name: "gaugeTabsKeys",
+  priority: 1000,
+  addKeyboardShortcuts() {
+    return { "Shift-Tab": ({ editor }) => cursorInTab(editor.state) };
+  },
+});

@@ -31,6 +31,7 @@ import { useAutosave } from "./use-autosave";
 import { useUnsavedGuard } from "./use-unsaved-guard";
 import { useTheme } from "../use-theme";
 import { ContentsStrip } from "./contents-strip";
+import { TabsKeys } from "./tabs";
 
 type SaveState = "saved" | "unsaved" | "saving" | "error" | "conflict";
 
@@ -198,6 +199,7 @@ export function NoteEditor({
   const theme = useTheme();
   const editor = useCreateBlockNote({
     schema,
+    _tiptapOptions: { extensions: [TabsKeys] },
     // "Code" reads like a code block: the button makes inline code.
     dictionary: { ...en, formatting_toolbar: { ...en.formatting_toolbar, code: { ...en.formatting_toolbar.code, tooltip: "Inline code" } } },
     initialContent: initialContent.length ? (initialContent as never) : undefined,
@@ -312,7 +314,14 @@ export function NoteEditor({
           setDoc(editor.document as unknown[]);
           // An indent, paste or delete that bent a tabs block's shape is put right at once.
           const t = ensureTabsShape(editor.document as unknown[]);
-          if (t.changed) queueMicrotask(() => editor.replaceBlocks(editor.document, t.content as never));
+          // Kept out of undo history, so ⌘Z steps over it instead of undoing it and having it redone.
+          if (t.changed)
+            queueMicrotask(() =>
+              editor.transact((tr) => {
+                tr.setMeta("addToHistory", false);
+                editor.replaceBlocks(editor.document, t.content as never);
+              }),
+            );
         }}>
         <SuggestionMenuController
           triggerCharacter="/"

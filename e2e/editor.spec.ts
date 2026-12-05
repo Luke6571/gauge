@@ -229,3 +229,50 @@ test("contents strip: lines per heading, hover names, click jumps", async ({ pag
     await cleanup(page, s);
   }
 });
+
+test("tabs: Backspace and Shift-Tab never move text out of sight", async ({ page }) => {
+  const s = stamp + 6;
+  await signIn(page);
+  try {
+    await quarkPage(page, s, ["intro"]);
+    const editor = page.locator(".bn-editor").first();
+    await page.getByText("intro").click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/tabs");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("first tab words");
+    await page.getByRole("tab", { name: "Example" }).click();
+    await editor.locator("[data-content-type='paragraph']:visible").last().click();
+    await page.keyboard.type("second tab words");
+
+    // Backspace at the start of a tab's first line keeps the words in this tab
+    await page.keyboard.press("Home");
+    for (let i = 0; i < "second tab words".length; i++) await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Backspace");
+    await expect(editor.getByText("second tab words")).toBeVisible();
+
+    // Shift-Tab keeps it in the tab too, on the first line and on a later one
+    await page.keyboard.press("Shift+Tab");
+    await expect(editor.getByText("second tab words")).toBeVisible();
+    await editor.getByText("second tab words").click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("later line");
+    await page.keyboard.press("Shift+Tab");
+    await expect(editor.getByText("later line")).toBeVisible();
+    await page.getByRole("tab", { name: "Definition" }).click();
+    await expect(editor.getByText("first tab words")).toBeVisible();
+    await expect(editor.getByText("second tab words")).toBeHidden();
+
+    // Undo still works afterwards
+    await page.getByRole("tab", { name: "Example" }).click();
+    await editor.getByText("second tab words").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" qq");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(editor).not.toContainText("qq");
+  } finally {
+    await cleanup(page, s);
+  }
+});
