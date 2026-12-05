@@ -6,6 +6,7 @@ import "katex/dist/katex.min.css";
 
 import { filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from "@blocknote/core";
 import { BlockNoteView } from "@blocknote/mantine";
+import { Selection } from "@tiptap/pm/state";
 import { FormattingToolbarController, getDefaultReactSlashMenuItems, SuggestionMenuController, useCreateBlockNote } from "@blocknote/react";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -193,7 +194,12 @@ export function NoteEditor({
     repaired.current = true;
     const q = quarks ? ensureQuarkBlocks(editor.document as unknown[], quarks.map((x) => x.id)) : { content: editor.document as unknown[], changed: false };
     const n = ensureNeutrinoLines(q.content, neutrinos);
-    if (q.changed || n.changed) editor.replaceBlocks(editor.document, n.content as never);
+    if (!q.changed && !n.changed) return;
+    editor.replaceBlocks(editor.document, n.content as never);
+    // Replacing everything can leave a whole block selected, which pops up the toolbar: put a plain cursor in the text.
+    const view = editor.prosemirrorView;
+    const cursor = view && Selection.findFrom(view.state.doc.resolve(0), 1, true);
+    if (view && cursor) view.dispatch(view.state.tr.setSelection(cursor));
   }, [editor, neutrinos, quarks]);
 
   // Saves run one at a time and carry the version this editor last saw, so a page changed elsewhere

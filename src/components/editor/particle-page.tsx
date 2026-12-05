@@ -19,7 +19,9 @@ function ParticlePageView({ nodeId }: { nodeId: string }) {
     <Link
       href={`/node/${nodeId}`}
       contentEditable={false}
-      className="inline-flex items-center gap-2 rounded px-1 py-0.5 font-medium underline decoration-[var(--border)] underline-offset-4 hover:bg-[var(--chip)]"
+      // Inline style: BlockNote's own link colour and underline would otherwise win over classes.
+      style={{ color: "inherit", textDecoration: "none" }}
+      className="inline-flex items-center gap-2 rounded px-1 py-0.5 font-medium hover:bg-[var(--chip)]"
     >
       <ParticleGlyph kind={p.kind} size={14} />
       <span>{p.title}</span>

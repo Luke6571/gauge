@@ -438,6 +438,11 @@ test("a hadron holds its quarks as blocks", async ({ page }) => {
     await expect(block(`Span ${s}`)).toBeVisible();
     await expect(block(`Basis ${s}`)).toBeVisible();
     await waitSaved(page); // the blocks added on open are saved
+    // Adding them leaves nothing selected (no toolbar), and they read as the app's own text, not browser links.
+    await expect(page.locator(".bn-formatting-toolbar")).toHaveCount(0);
+    const ink = await page.locator(".bn-editor").first().evaluate((e) => getComputedStyle(e).color);
+    await expect(block(`Span ${s}`).locator("a")).toHaveCSS("color", ink);
+    await expect(block(`Span ${s}`).locator("a")).toHaveCSS("text-decoration-line", "none");
 
     // /quark makes a new quark right where it was typed
     await page.locator(".bn-editor").first().click();
