@@ -185,22 +185,24 @@ that page corresponding to that interaction."
 
 ### 11. Inline maths like Notion (item 11)
 
-"It gives a pop-up for me to type the LaTeX, this is a bit ugly."
+"It gives a pop-up for me to type the LaTeX, this is a bit ugly." The user wants a mini typable
+place to enter the LaTeX, with the preview beside it, like Notion.
 
+- **Only two ways in, both from the `/` menu:** `/` → **Inline math** and `/` → **Equation**.
+  No typed shortcuts: `$…$` and `$$` do nothing special, and there is no maths button in the
+  selection toolbar (user's decision). The `/` items' subtexts and search aliases drop the
+  `$…$` / `$$…$$` forms.
 - No browser `prompt` anywhere.
-- **Editing:** clicking an inline equation opens a small box anchored under it, with:
-  a single-line monospace input holding the LaTeX, a live preview of the rendered result (or the
-  KaTeX error in muted red while it doesn't parse), and a **Done** button. Enter or Done or clicking
-  away saves. Escape cancels and restores the old LaTeX. Saving an empty input removes the equation.
-- **Adding:** `/` → **Inline math** inserts an empty equation and opens the box at once. Selecting
-  text and pressing a **√x** button in the selection toolbar turns the selection into an
-  equation with that text as its LaTeX, and opens the box.
-- **Typing:** `$…$` turns into inline maths when the closing `$` is typed. To avoid catching prices
-  ("$5 and $10"), the text right after the opening `$` and right before the closing `$` must not be a
-  space, and the closing `$` must not be followed by a digit.
-- While empty, an inline equation shows a grey placeholder ("New equation"), so it can be clicked.
-- **My call:** the display equation block (`$$`) keeps its current editor (textarea + preview),
-  restyled to match the box's look and both themes.
+- **Inline math:** choosing it inserts an empty inline equation and opens a small box right at it, at once:
+  a single-line monospace input for the LaTeX with **the rendered preview beside it** (to its right),
+  updating as you type. While it doesn't parse, the preview shows the KaTeX error in muted red.
+  Enter or clicking away saves, and the cursor goes back into the text right after the equation.
+  Escape cancels: a new equation is removed, an existing one keeps its old LaTeX. Saving an empty input removes it.
+- **Editing:** clicking an inline equation in the text opens the same box with its LaTeX.
+- **My call:** the box floats just below the equation's line, starting at its left edge, so it
+  doesn't cover the line being written. It flips above when there's no room below.
+- **Equation (display block):** keeps its current editor (textarea with the preview under it),
+  restyled to match the inline box's look and both themes.
 
 ## Non-goals
 
@@ -217,15 +219,14 @@ that page corresponding to that interaction."
 - Highlighted words inside a tab don't count as interactions, or the round 4 repairs
   (`ensureQuarkBlocks`, `ensureNeutrinoLines`) misbehave on notes with tabs.
 - Dark mode leaves pale boxes or unreadable text anywhere on a particle page, or the light theme breaks.
-- The maths box or hover card steals focus while typing, or the `$` rule eats money amounts.
+- The maths box or hover card steals focus while typing, or `$` typed in text turns into maths.
 - The Interactions summary hides an interaction that does have words.
 
 ## Constraints
 
 - Next.js 16 (read `node_modules/next/dist/docs` before writing Next code, per `AGENTS.md`),
   Supabase, BlockNote 0.57, Tailwind 4, KaTeX.
-- Tests first. Vitest for pure logic (filters, repairs, the `$` rule, heading extraction, path
-  building). Playwright e2e against the live Supabase for what the user sees, with stamp-named rows
+- Tests first. Vitest for pure logic (filters, repairs, heading extraction, path building). Playwright e2e against the live Supabase for what the user sees, with stamp-named rows
   removed by `cleanup`.
 - Keep test runs small: only the area being touched while building, the full suite once at the end.
   Few screenshots.
@@ -262,5 +263,4 @@ origin is a reliable stand-in for "has words" and costs nothing extra on each pa
 - Hover card and maths box placement details (flip above when there's no room below), and
   the pause length.
 - How the contents strip finds the current heading (scroll listener or IntersectionObserver).
-- Whether the `$` rule is a ProseMirror input rule or a BlockNote extension.
 - Test names and the split into tasks.
