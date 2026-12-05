@@ -33,8 +33,11 @@ function neutrinosByParent(nodes: Map<string, NodeRow>) {
   return byParent;
 }
 
+/** What still needs tidying. Adds any text rows the words are missing first (one read of every note). */
 export async function tidyState(sb: SupabaseClient): Promise<Tidy> {
-  const { nodes, links, notes } = await load(sb);
+  const loaded = await load(sb);
+  const { nodes, notes } = loaded;
+  const links = [...loaded.links, ...(await backfillFrom(sb, loaded.links, notes))];
   const words = (id: string) => highlightedIds(notes.get(id) ?? []);
   const handMade: HandMade[] = [];
   const fieldWords: Tidy["fieldWords"] = [];
@@ -71,7 +74,7 @@ export async function turnIntoWords(sb: SupabaseClient, ids: string[]): Promise<
   for (const r of list) {
     const target = nodes.get(r.target_id);
     if (!target) continue;
-    // The hand-made row goes first: while it exists the text adds no row of its own for the same pair.
+    // The hand-made row goes first; the words written below get their own text row.
     const { error } = await sb.from("links").delete().eq("id", r.id);
     if (error) throw error;
     const page = await getPage(sb, r.source_id);
@@ -130,18 +133,23 @@ export async function neutrinosNeedingLines<T extends { id: string }>(sb: Supaba
   return notHighlightedIn(neutrinos, ((data ?? []) as { content: unknown[] | null }[]).map((r) => r.content ?? []));
 }
 
-/** Words that were written where a hand-made or AI interaction already joined the pair got no text row before round 5: add them. */
-export async function backfillTextLinks(sb: SupabaseClient): Promise<{ added: number }> {
-  const { links, notes } = await load(sb);
+/**
+ * Words written where a hand-made or AI interaction already joined the pair (either way round) got no text
+ * row before round 5: add the missing ones. Works on data already loaded, so the home page reads notes once.
+ */
+async function backfillFrom(sb: SupabaseClient, links: LinkRow[], notes: Map<string, unknown[]>): Promise<LinkRow[]> {
   const has = new Set(links.filter((l) => l.origin === "text").map((l) => `${l.source_id}>${l.target_id}`));
   const missing = new Map<string, { source_id: string; target_id: string; text: string; blockId: string; targetBlockId: string }>();
   for (const l of links) {
-    const key = `${l.source_id}>${l.target_id}`;
-    if (l.origin === "text" || has.has(key) || missing.has(key)) continue;
-    const words = extractLinks(notes.get(l.source_id) ?? []).find((w) => w.targetId === l.target_id);
-    if (words) missing.set(key, { source_id: l.source_id, target_id: l.target_id, text: words.text, blockId: words.blockId, targetBlockId: words.targetBlockId });
+    if (l.origin === "text") continue;
+    for (const [from, to] of [[l.source_id, l.target_id], [l.target_id, l.source_id]]) {
+      const key = `${from}>${to}`;
+      if (has.has(key) || missing.has(key)) continue;
+      const words = extractLinks(notes.get(from) ?? []).find((w) => w.targetId === to);
+      if (words) missing.set(key, { source_id: from, target_id: to, text: words.text, blockId: words.blockId, targetBlockId: words.targetBlockId });
+    }
   }
-  if (!missing.size) return { added: 0 };
+  if (!missing.size) return [];
   const { data: type, error: typeErr } = await sb.from("link_types").select("id").eq("name", "mentions").maybeSingle();
   if (typeErr) throw typeErr;
   if (!type) throw new Error("Link type 'mentions' is missing; run migrations");
@@ -150,5 +158,10 @@ export async function backfillTextLinks(sb: SupabaseClient): Promise<{ added: nu
   }));
   const { error } = await sb.from("links").insert(rows);
   if (error) throw error;
-  return { added: rows.length };
+  return rows.map((r, i) => ({ id: `backfilled-${i}`, source_id: r.source_id, target_id: r.target_id, status: "approved", origin: "text" }));
+}
+
+export async function backfillTextLinks(sb: SupabaseClient): Promise<{ added: number }> {
+  const { links, notes } = await load(sb);
+  return { added: (await backfillFrom(sb, links, notes)).length };
 }

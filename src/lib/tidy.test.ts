@@ -132,6 +132,29 @@ describe("backfillTextLinks", () => {
   });
 });
 
+describe("backfillTextLinks the other way round", () => {
+  it("adds the text row when the words run against the hand-made link", async () => {
+    const pair = (targetId: string) => ({ type: "paragraph", props: {}, content: [{ type: "nodeLink", props: { targetId }, content: [{ type: "text", text: targetId }] }], children: [] });
+    const db = fakeSupabase({
+      link_types: [{ id: "M", name: "mentions" }, { id: "R", name: "related" }],
+      nodes: [{ id: "a" }, { id: "b" }],
+      notes: [{ id: "na", node_id: "a", content: [pair("b")] }],
+      links: [{ id: "m1", source_id: "b", target_id: "a", type_id: "R", status: "approved", origin: "manual" }],
+    });
+    expect(await backfillTextLinks(db as never)).toEqual({ added: 1 });
+    expect(db.db().links.filter((l) => l.origin === "text").map((l) => `${l.source_id}>${l.target_id}`)).toEqual(["a>b"]);
+  });
+});
+
+describe("tidyState backfills", () => {
+  it("adds missing text rows as it looks", async () => {
+    const db = world();
+    db.db().notes.find((n) => n.id === "nb")!.content = [{ type: "paragraph", props: {}, content: [{ type: "nodeLink", props: { targetId: "pauli" }, content: [{ type: "text", text: "pauli" }] }], children: [] }];
+    await tidyState(db as never);
+    expect(db.db().links.some((l) => l.source_id === "born" && l.target_id === "pauli" && l.origin === "text")).toBe(true);
+  });
+});
+
 describe("tidyState with words", () => {
   it("does not list a hand-made interaction whose words exist", async () => {
     const db = world();
