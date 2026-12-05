@@ -37,3 +37,18 @@ const UNDER: Record<ParticleKind | "none", ParticleKind[]> = {
 };
 /** Kinds that can be created inside a particle of `parent` kind (null: at the top, i.e. a field). */
 export const kindsUnder = (parent: ParticleKind | null): ParticleKind[] => UNDER[parent ?? "none"];
+
+/** How two particles interact: decided by what they are, never chosen. */
+export type InteractionKind = "higgs" | "strong" | "weak" | "em";
+
+export const INTERACTION_LABEL: Record<InteractionKind, string> = { strong: "Strong", em: "Electromagnetic", weak: "Weak", higgs: "Higgs" };
+
+type End = { kind: ParticleKind; parent_id: string | null };
+
+/** Higgs between fields; weak whenever a neutrino is involved; strong between quarks of one hadron; otherwise electromagnetic. */
+export function interactionOf(a: End, b: End): InteractionKind {
+  if (a.kind === "field" && b.kind === "field") return "higgs";
+  if (a.kind === "neutrino" || b.kind === "neutrino") return "weak";
+  if (a.kind === "quark" && b.kind === "quark" && a.parent_id === b.parent_id) return "strong";
+  return "em";
+}

@@ -1,10 +1,10 @@
 import { byOrder } from "@/lib/order";
-import { kindOf } from "@/lib/particles";
+import { interactionOf, kindOf, type InteractionKind } from "@/lib/particles";
 import { collapseGraph, fieldOf, type Depth, type MapLink, type MapNode } from "./collapse";
 
 /** What a page is on the field map: fields; topics are hadrons; concepts are quarks inside a topic or free leptons under a field; details are neutrinos. */
 export type Particle = "field" | "hadron" | "quark" | "lepton" | "neutrino";
-export type InteractionKind = "higgs" | "strong" | "weak" | "em";
+export type { InteractionKind };
 
 export type SceneNode = MapNode & {
   particle: Particle;
@@ -30,10 +30,7 @@ export function particleOf(n: MapNode, byId: Map<string, MapNode>): Particle {
 
 /** The interaction between two pages as they appear at the current scale. */
 export function interactionKind(a: SceneNode, b: SceneNode): InteractionKind {
-  if (a.particle === "field" && b.particle === "field") return "higgs";
-  if (a.particle === "neutrino" || b.particle === "neutrino") return "weak";
-  if (a.particle === "quark" && b.particle === "quark" && a.parent_id === b.parent_id) return "strong";
-  return "em";
+  return interactionOf({ kind: a.particle, parent_id: a.parent_id }, { kind: b.particle, parent_id: b.parent_id });
 }
 
 const REGION_MARGIN = 120;

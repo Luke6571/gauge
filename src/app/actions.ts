@@ -5,6 +5,7 @@ import { requireOwner } from "@/lib/auth";
 import * as nodes from "@/lib/nodes";
 import type { NodeLevel } from "@/lib/types";
 import * as fields from "@/lib/fields";
+import * as interactions from "@/lib/interactions";
 import * as notes from "@/lib/notes";
 import * as samples from "@/lib/samples";
 import * as ai from "@/lib/ai/suggest";
@@ -109,4 +110,20 @@ export async function loadSamplesAction() {
 
 export async function removeSamplesAction() {
   return run(async () => samples.removeSamples((await requireOwner()).supabase), "/");
+}
+
+export async function addInteractionAction(sourceId: string, targetId: string) {
+  return run(async () => {
+    await interactions.addInteraction((await requireOwner()).supabase, { sourceId, targetId });
+    revalidatePath(`/node/${sourceId}`);
+    revalidatePath(`/node/${targetId}`);
+  }, "/map");
+}
+
+export async function removeInteractionAction(id: string) {
+  return run(async () => interactions.removeInteraction((await requireOwner()).supabase, id), "/map");
+}
+
+export async function listInteractionsAction(nodeId: string) {
+  return run(async () => interactions.listInteractions((await requireOwner()).supabase, nodeId));
 }
