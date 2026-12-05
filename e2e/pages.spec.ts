@@ -484,3 +484,32 @@ test("a hadron holds its quarks as blocks", async ({ page }) => {
     await cleanup(page, s);
   }
 });
+
+test("a hadron can hold neutrinos of its own", async ({ page }) => {
+  const s = stamp + 30;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E HadNu ${s}`, "field");
+    const hadron = await makeNode(`Groups ${s}`, "topic", field);
+    await page.goto(`/node/${hadron}`);
+    await page.waitForLoadState("networkidle");
+    await page.locator(".bn-editor").first().click();
+    await page.keyboard.type("Every group has an ");
+    await page.keyboard.type("/neutrino");
+    await page.keyboard.press("Enter");
+    const nameBox = page.getByLabel("New neutrino name");
+    await nameBox.fill(`identity ${s}`);
+    await nameBox.press("Enter");
+    await expect(page.locator(".bn-editor .gauge-neutrino", { hasText: `identity ${s}` })).toBeVisible({ timeout: 15_000 });
+    await waitSaved(page);
+    const { data: nu } = await admin().from("nodes").select("id, level, parent_id").eq("title", `identity ${s}`).single();
+    expect(nu).toMatchObject({ level: "detail", parent_id: hadron });
+
+    // Opening the neutrino directly lands on the hadron with its peek open.
+    await page.goto(`/node/${nu!.id}`);
+    await expect(page).toHaveURL(new RegExp(`/node/${hadron}\\?peek=${nu!.id}`), { timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: `identity ${s}` })).toBeVisible({ timeout: 15_000 });
+  } finally {
+    await cleanup(page, s);
+  }
+});

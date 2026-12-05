@@ -45,3 +45,4 @@ Final: minor (deferred): field overview doesn't count neutrinos directly under h
 Final: minor (deferred): a quark block copied into a non-hadron note shows "Missing particle"
 Final: minor (deferred): e2e cleanup error in finally can mask the real test failure
 Final: minor (deferred): first Ctrl+Z after opening undoes the repair (comes back on next open)
+Final: migration 0008 pushed to live (user approved); e2e 'a hadron can hold neutrinos of its own' passes live.
