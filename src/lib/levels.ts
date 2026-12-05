@@ -7,9 +7,11 @@ export function childLevel(level: NodeLevel): NodeLevel | null {
   return LEVELS[LEVELS.indexOf(level) + 1] ?? null;
 }
 
-/** Levels a new page may take under `parent`: one level down, plus concepts straight under a field (leptons). */
+/** Levels a new particle may take under `parent`: one level down, plus leptons (concepts) under a field and neutrinos (details) under a hadron. */
 export function allowedChildLevels(parent: NodeLevel): NodeLevel[] {
   const next = childLevel(parent);
   if (!next) return [];
-  return parent === "field" ? [next, "concept"] : [next];
+  if (parent === "field") return [next, "concept"];
+  if (parent === "topic") return [next, "detail"];
+  return [next];
 }

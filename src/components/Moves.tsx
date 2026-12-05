@@ -12,20 +12,20 @@ const LABEL: Record<Move, string> = { deconfine: "Deconfine", hadronize: "Hadron
 /** What each move does, said plainly. */
 function explain(move: Move, field: string): string {
   if (move === "deconfine") return `Leaves its hadron and becomes a lepton of ${field}.`;
-  if (move === "hadronize") return `Becomes a hadron of ${field}; its neutrinos become its quarks.`;
+  if (move === "hadronize") return `Becomes a hadron of ${field}; its neutrinos come along.`;
   if (move === "confine") return "Joins a hadron and becomes one of its quarks.";
   return "Moves to another field (a quark arrives as a lepton; a hadron brings what it holds).";
 }
 
 /** Deconfine, Hadronize, Confine into…, Tunnel to…: change where a particle sits, in physics terms. */
-export function Moves({ id, kind, field, hasNeutrinos = false }: { id: string; kind: ParticleKind; field: string; hasNeutrinos?: boolean }) {
+export function Moves({ id, kind, field }: { id: string; kind: ParticleKind; field: string }) {
   const router = useRouter();
   const [choosing, setChoosing] = useState<{ move: "confine" | "tunnel"; targets: MoveTarget[] } | null>(null);
   const [target, setTarget] = useState("");
   const [help, setHelp] = useState<Move | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const list = movesFor(kind, { hasNeutrinos });
+  const list = movesFor(kind);
   if (!list.length) return null;
 
   const go = (move: Move, targetId?: string) =>

@@ -30,7 +30,7 @@ export const levelOf = (kind: ParticleKind): NodeLevel => LEVEL[kind];
 const UNDER: Record<ParticleKind | "none", ParticleKind[]> = {
   none: ["field"],
   field: ["hadron", "lepton"],
-  hadron: ["quark"],
+  hadron: ["quark", "neutrino"],
   quark: ["neutrino"],
   lepton: ["neutrino"],
   neutrino: [],

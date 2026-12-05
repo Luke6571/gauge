@@ -14,7 +14,7 @@ describe("particle kinds", () => {
   it("says what can go where", () => {
     expect(kindsUnder(null)).toEqual(["field"]);
     expect(kindsUnder("field")).toEqual(["hadron", "lepton"]);
-    expect(kindsUnder("hadron")).toEqual(["quark"]);
+    expect(kindsUnder("hadron")).toEqual(["quark", "neutrino"]);
     expect(kindsUnder("quark")).toEqual(["neutrino"]);
     expect(kindsUnder("lepton")).toEqual(["neutrino"]);
     expect(kindsUnder("neutrino")).toEqual([]);
