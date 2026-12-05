@@ -67,7 +67,7 @@ export function FieldCards({ fields }: { fields: FieldCard[] }) {
 }
 
 /** Load or remove the showcase universe. */
-export function SampleControls({ loaded }: { loaded: boolean }) {
+export function SampleControls({ loaded, old = false }: { loaded: boolean; old?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -91,6 +91,11 @@ export function SampleControls({ loaded }: { loaded: boolean }) {
         Four fields — Quantum Mechanics, Linear Algebra, Classical Mechanics and Group Theory — with hadrons, quarks, leptons, neutrinos and their
         interactions, to show how it all fits. Your own particles are never touched.
       </p>
+      {loaded && old && (
+        <p role="note" className="mb-3 text-amber-700">
+          The samples have changed: Remove samples, then Load samples to get the new ones.
+        </p>
+      )}
       {!loaded ? (
         <button disabled={busy} onClick={() => go(loadSamplesAction)} className="rounded bg-[var(--ink)] px-3 py-1.5 text-[var(--bg)] disabled:opacity-50">
           {busy ? "Loading…" : "Load samples"}

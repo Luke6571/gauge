@@ -7,7 +7,9 @@ import type { MapLink, MapNode } from "./map/collapse";
 import { layoutGraph } from "./map/layout";
 import { buildScene } from "./map/physics";
 import { kindsUnder, levelOf } from "./particles";
-import { hasSamples, loadSamples, removeSamples, SAMPLE } from "./samples";
+import { extractLinks } from "./links";
+import { highlightedIds, pageBlockIds } from "./note-blocks";
+import { hasOldSamples, hasSamples, loadSamples, removeSamples, SAMPLE, sampleLinks } from "./samples";
 
 const keys = new Map(SAMPLE.nodes.map((n) => [n.key, n]));
 
@@ -28,14 +30,14 @@ describe("the sample universe", () => {
   });
   it("has unique titles and valid link ends", () => {
     expect(new Set(SAMPLE.nodes.map((n) => n.title)).size).toBe(SAMPLE.nodes.length);
-    for (const l of SAMPLE.links) {
+    for (const l of sampleLinks()) {
       expect(keys.has(l.from), l.from).toBe(true);
       expect(keys.has(l.to), l.to).toBe(true);
     }
   });
   it("shows every particle kind and every interaction kind on the map", () => {
     const nodes: MapNode[] = SAMPLE.nodes.map((n) => ({ id: n.key, title: n.title, level: levelOf(n.kind), parent_id: n.parent, x: null, y: null, pinned: false }));
-    const links: MapLink[] = SAMPLE.links.map((l) => ({ source: l.from, target: l.to, type: l.meaning, colour: "#888" }));
+    const links: MapLink[] = sampleLinks().map((l) => ({ source: l.from, target: l.to, type: "mentions", colour: "#888" }));
     const positions = layoutGraph(nodes);
     const at = (depth: 0 | 3) => buildScene({ nodes, links, positions, radii: new Map(), depth, expanded: new Set(), fields: null, kinds: null });
     const deep = at(3);
@@ -55,9 +57,40 @@ describe("loading and removing samples", () => {
     expect((await loadSamples(s as never)).created).toBe(0);
     expect(s.db().nodes).toHaveLength(SAMPLE.nodes.length);
     expect(s.db().nodes.every((n) => n.is_sample === true)).toBe(true);
-    expect(s.db().links).toHaveLength(SAMPLE.links.length);
-    expect(s.db().links.every((l) => l.origin === "manual" && l.status === "approved")).toBe(true);
     expect(await hasSamples(s as never)).toBe(true);
+  });
+  it("makes every interaction from highlighted words", async () => {
+    const s = fakeSupabase({ nodes: [], notes: [], links: [], files: [], link_types: types });
+    await loadSamples(s as never);
+    const db = s.db();
+    const pairs = new Set(db.links.map((l) => `${l.source_id}>${l.target_id}`));
+    expect(db.links.length).toBe(sampleLinks().length);
+    expect(db.links.every((l) => l.origin === "text" && l.status === "approved")).toBe(true);
+    for (const note of db.notes) {
+      for (const l of extractLinks(note.content as unknown[])) expect(pairs.has(`${note.node_id}>${l.targetId}`)).toBe(true);
+    }
+    expect(await hasOldSamples(s as never)).toBe(false);
+  });
+  it("highlights every neutrino in its parent's text and puts every quark in its hadron's text", async () => {
+    const s = fakeSupabase({ nodes: [], notes: [], links: [], files: [], link_types: types });
+    await loadSamples(s as never);
+    const db = s.db();
+    const noteOf = (id: string) => (db.notes.find((n) => n.node_id === id)?.content ?? []) as unknown[];
+    for (const nu of db.nodes.filter((n) => n.level === "detail")) {
+      expect(highlightedIds(noteOf(nu.parent_id as string)).has(nu.id as string), `${nu.title} in its parent`).toBe(true);
+    }
+    for (const h of db.nodes.filter((n) => n.level === "topic")) {
+      const quarks = db.nodes.filter((n) => n.parent_id === h.id && n.level === "concept").map((n) => n.id);
+      expect(pageBlockIds(noteOf(h.id as string)), `${h.title}'s quarks`).toEqual(quarks);
+    }
+  });
+  it("knows when old samples (with hand-made interactions) are loaded", async () => {
+    const s = fakeSupabase({ nodes: [], notes: [], links: [], files: [], link_types: types });
+    expect(await hasOldSamples(s as never)).toBe(false);
+    await loadSamples(s as never);
+    const [a, b] = s.db().nodes;
+    s.db().links.push({ id: "old", source_id: a.id, target_id: b.id, origin: "manual", status: "approved" });
+    expect(await hasOldSamples(s as never)).toBe(true);
   });
   it("removes only samples", async () => {
     const s = fakeSupabase({ nodes: [{ id: "mine", title: "Mine", level: "field", parent_id: null, is_sample: false }], notes: [], links: [], files: [], link_types: types });

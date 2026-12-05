@@ -1,4 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { toPlainText } from "@/components/editor/plain-text";
+import { extractLinks, syncTextLinks } from "./links";
+import { pageBlock } from "./note-blocks";
 import { deleteNote } from "./notes";
 import { levelOf, type ParticleKind } from "./particles";
 
@@ -12,13 +15,14 @@ type SampleNode = {
   colour?: string;
   /** Last excited this many months ago (so it has started to decay). */
   monthsAgo?: number;
+  /** Its note. `[[key]]` highlights the words of that particle's title, `[[key|words]]` other words: every interaction comes from these. */
   text?: string;
 };
 
 const n = (key: string, title: string, kind: ParticleKind, parent: string | null, extra: Partial<SampleNode> = {}): SampleNode => ({ key, title, kind, parent, ...extra });
 
 /** A small universe that shows every kind of particle and interaction. Marked as samples so it can be removed in one go. */
-export const SAMPLE: { nodes: SampleNode[]; links: { from: string; to: string; meaning: string }[] } = {
+export const SAMPLE: { nodes: SampleNode[] } = {
   nodes: [
     // Fields
     n("qm", "Quantum Mechanics", "field", null, { description: "States, operators and measurement: how the very small behaves.", colour: "#4FC3E0" }),
@@ -27,84 +31,98 @@ export const SAMPLE: { nodes: SampleNode[]; links: { from: string; to: string; m
     n("gt", "Group Theory", "field", null, { description: "The mathematics of symmetry.", colour: "#F27D66" }),
 
     // Quantum Mechanics
-    n("spin", "Spin", "hadron", "qm", { symbol: "S", text: "Spin is angular momentum that particles carry intrinsically, measured in units of ħ/2." }),
-    n("pauli", "Pauli matrices", "quark", "spin", { symbol: "\\sigma_i", text: "Three 2×2 Hermitian matrices that represent spin-½ observables." }),
+    n("spin", "Spin", "hadron", "qm", { symbol: "S", text: "Spin is angular momentum that particles carry intrinsically, measured in units of ħ/2. What a measurement of it gives follows the [[born]]." }),
+    n("pauli", "Pauli matrices", "quark", "spin", { symbol: "\\sigma_i", text: "Three 2×2 Hermitian matrices that represent spin-½ observables; each picks an axis of the [[bloch]]. For example, [[sigmax]]." }),
     n("bloch", "Bloch sphere", "quark", "spin", { text: "Every pure state of a two-level system is a point on a sphere." }),
     n("stern", "Stern–Gerlach experiment", "quark", "spin", { monthsAgo: 5, text: "A beam of silver atoms splits in two in a non-uniform magnetic field: spin is quantised." }),
     n("waves", "Wave mechanics", "hadron", "qm", { text: "The state of a system is a wavefunction that evolves by the Schrödinger equation." }),
-    n("schrod", "Schrödinger equation", "quark", "waves", { symbol: "\\hat{H}\\psi", text: "The equation of motion for a wavefunction: iħ ∂ψ/∂t = Hψ." }),
-    n("tunnel", "Quantum tunnelling", "quark", "waves", { monthsAgo: 6, text: "A particle can cross a barrier higher than its energy, with a probability that falls off exponentially." }),
+    n("schrod", "Schrödinger equation", "quark", "waves", { symbol: "\\hat{H}\\psi", text: "The equation of motion for a wavefunction: iħ ∂ψ/∂t = Hψ, where ħ is the [[planck]]." }),
+    n("tunnel", "Quantum tunnelling", "quark", "waves", { monthsAgo: 6, text: "A particle can cross a barrier higher than its energy, with a probability that falls off exponentially. [[alpha]] is the classic case." }),
     n("pert", "Perturbation theory", "hadron", "qm", { monthsAgo: 4, text: "Solve a hard problem as a small change to one you can already solve." }),
-    n("first", "First-order energy shift", "quark", "pert", { symbol: "E^{(1)}", text: "To first order the energy moves by the expected value of the perturbation." }),
-    n("planck", "Planck constant", "lepton", "qm", { symbol: "\\hbar", text: "The quantum of action; it sets the scale where quantum effects matter." }),
+    n("first", "First-order energy shift", "quark", "pert", { symbol: "E^{(1)}", text: "To first order the energy moves by the expected value of the perturbation, read off with the [[spectral]]." }),
+    n("planck", "Planck constant", "lepton", "qm", { symbol: "\\hbar", text: "The quantum of action; it sets the scale where quantum effects matter: [[hbarval]]." }),
     n("born", "Born rule", "lepton", "qm", { text: "The probability of an outcome is the squared size of its amplitude." }),
 
     // Linear Algebra
     n("eigen", "Eigenvalues", "hadron", "la", { symbol: "\\lambda", text: "Directions a linear map only stretches, and by how much." }),
-    n("charpoly", "Characteristic polynomial", "quark", "eigen", { text: "det(A − λI) = 0 gives the eigenvalues of A." }),
-    n("spectral", "Spectral theorem", "quark", "eigen", { text: "A Hermitian operator has real eigenvalues and an orthonormal basis of eigenvectors." }),
+    n("charpoly", "Characteristic polynomial", "quark", "eigen", { text: "det(A − λI) = 0 gives the eigenvalues of A; with a [[det2]] it is a quadratic. It is the first step to the [[spectral]]." }),
+    n("spectral", "Spectral theorem", "quark", "eigen", { text: "A Hermitian operator has real eigenvalues and an orthonormal basis of eigenvectors, even in a [[hilbert]]." }),
     n("inner", "Inner product spaces", "hadron", "la", { text: "Vector spaces with a notion of length and angle." }),
     n("gram", "Gram–Schmidt process", "quark", "inner", { monthsAgo: 7, text: "Turns any basis into an orthonormal one, one vector at a time." }),
     n("hilbert", "Hilbert space", "quark", "inner", { symbol: "\\mathcal{H}", text: "A complete inner product space; quantum states live here." }),
-    n("tensor", "Tensor product", "lepton", "la", { symbol: "\\otimes", text: "Combines two vector spaces into one whose dimension is the product of theirs." }),
+    n("tensor", "Tensor product", "lepton", "la", { symbol: "\\otimes", text: "Combines two vector spaces into one whose dimension is the product of theirs, as when a particle's position and [[spin|spin]] are described together." }),
 
     // Classical Mechanics
     n("lagr", "Lagrangian mechanics", "hadron", "cm", { symbol: "L", text: "Motion follows the path that makes the action stationary." }),
-    n("el", "Euler–Lagrange equation", "quark", "lagr", { text: "d/dt(∂L/∂q̇) = ∂L/∂q: the equation of motion from a Lagrangian." }),
+    n("el", "Euler–Lagrange equation", "quark", "lagr", { text: "d/dt(∂L/∂q̇) = ∂L/∂q: the equation of motion from a Lagrangian, derived from the [[action]]." }),
     n("action", "Principle of least action", "quark", "lagr", { symbol: "S", text: "Of all paths between two points, nature takes one where the action is stationary." }),
-    n("ham", "Hamiltonian mechanics", "hadron", "cm", { symbol: "H", text: "Motion as flow in phase space, generated by the energy." }),
-    n("poisson", "Poisson bracket", "quark", "ham", { text: "{f, H} gives how any quantity f changes in time." }),
-    n("noether", "Noether's theorem", "lepton", "cm", { text: "Every continuous symmetry gives a conserved quantity." }),
+    n("ham", "Hamiltonian mechanics", "hadron", "cm", { symbol: "H", text: "Motion as flow in phase space, generated by the energy. Quantised, it becomes the [[schrod]]." }),
+    n("poisson", "Poisson bracket", "quark", "ham", { text: "{f, H} gives how any quantity f changes in time; H comes from L by a [[legendre]]." }),
+    n("noether", "Noether's theorem", "lepton", "cm", { text: "Every continuous [[symmetry|symmetry]] gives a conserved quantity: symmetry in time means [[energy]]." }),
 
     // Group Theory
     n("lie", "Lie groups", "hadron", "gt", { text: "Groups that are also smooth spaces, such as rotations." }),
-    n("su2", "SU(2)", "quark", "lie", { symbol: "SU(2)", text: "2×2 unitary matrices of determinant one; the group behind spin-½." }),
+    n("su2", "SU(2)", "quark", "lie", { symbol: "SU(2)", text: "2×2 unitary matrices of determinant one; the group behind spin-½, generated by the [[pauli]]. In short: [[pauliex]]." }),
     n("algebra", "Lie algebra", "quark", "lie", { symbol: "\\mathfrak{g}", text: "The tangent space at the identity, with the commutator as product." }),
     n("reps", "Representations", "hadron", "gt", { monthsAgo: 5, text: "A group acting on a vector space by linear maps." }),
-    n("irreps", "Irreducible representations", "quark", "reps", { text: "Representations with no smaller invariant subspace." }),
+    n("irreps", "Irreducible representations", "quark", "reps", { text: "Representations with no smaller invariant subspace; the states of a [[spin|spin]] are the classic example." }),
     n("symmetry", "Symmetry", "lepton", "gt", { text: "A change that leaves something the same." }),
     n("cosets", "Cosets", "lepton", "gt", { monthsAgo: 6, text: "The translates of a subgroup; they split a group into equal pieces." }),
 
     // Neutrinos
     n("sigmax", "σx in the z basis", "neutrino", "pauli"),
     n("hbarval", "ħ = 1.055 × 10⁻³⁴ J·s", "neutrino", "planck"),
-    n("alpha", "Alpha decay", "neutrino", "tunnel"),
-    n("det2", "2×2 determinant", "neutrino", "charpoly"),
+    n("alpha", "Alpha decay", "neutrino", "tunnel", { text: "A helium nucleus tunnels out of a heavy one. Like the [[stern]], it showed quantum rules at work in matter." }),
+    n("det2", "2×2 determinant", "neutrino", "charpoly", { text: "ad − bc. Each of the [[pauli]] has determinant −1." }),
     n("energy", "Energy is conserved", "neutrino", "noether"),
     n("pauliex", "Pauli matrices generate SU(2)", "neutrino", "su2"),
     n("legendre", "Legendre transform", "neutrino", "poisson"),
-  ],
-  links: [
-    // strong: quarks in the same hadron
-    { from: "pauli", to: "bloch", meaning: "related" },
-    { from: "charpoly", to: "spectral", meaning: "prerequisite_of" },
-    { from: "el", to: "action", meaning: "derived_from" },
-    // electromagnetic: across hadrons and to leptons
-    { from: "spectral", to: "hilbert", meaning: "uses" },
-    { from: "schrod", to: "planck", meaning: "uses" },
-    { from: "spin", to: "born", meaning: "related" },
-    { from: "su2", to: "pauli", meaning: "related" },
-    { from: "tensor", to: "spin", meaning: "uses" },
-    { from: "noether", to: "symmetry", meaning: "uses" },
-    { from: "ham", to: "schrod", meaning: "prerequisite_of" },
-    { from: "first", to: "spectral", meaning: "uses" },
-    { from: "irreps", to: "spin", meaning: "example_of" },
-    // weak: with neutrinos
-    { from: "alpha", to: "stern", meaning: "related" },
-    { from: "det2", to: "pauli", meaning: "example_of" },
-    // Higgs at the Fields scale comes from the cross-field links above.
   ],
 };
 
 const MONTH_MS = 30 * 24 * 3600 * 1000;
 const DEPTH: Record<ParticleKind, number> = { field: 0, hadron: 1, lepton: 1, quark: 2, neutrino: 3 };
 
-const paragraph = (text: string) => [{ type: "paragraph", props: {}, content: [{ type: "text", text, styles: {} }], children: [] }];
+const MARK = /\[\[(\w+)(?:\|([^\]]+))?\]\]/g;
+const byKey = new Map(SAMPLE.nodes.map((s) => [s.key, s]));
+
+/** Every interaction the sample texts make: the highlights, and each neutrino in its parent's text. */
+export function sampleLinks(): { from: string; to: string }[] {
+  return SAMPLE.nodes.flatMap((s) => [...(s.text ?? "").matchAll(MARK)].map((m) => ({ from: s.key, to: m[1] })));
+}
+
+/** A sample's note: its text with highlights, then (for a hadron) a block per quark. */
+function sampleNote(s: SampleNode, ids: Map<string, string>): unknown[] {
+  const content: unknown[] = [];
+  let at = 0;
+  for (const m of (s.text ?? "").matchAll(MARK)) {
+    if (m.index > at) content.push({ type: "text", text: s.text!.slice(at, m.index), styles: {} });
+    const target = byKey.get(m[1])!;
+    const words = m[2] ?? target.title;
+    content.push({ type: "nodeLink", props: { targetId: ids.get(target.key)!, targetBlockId: "", label: target.title }, content: [{ type: "text", text: words, styles: {} }] });
+    at = m.index + m[0].length;
+  }
+  if (at < (s.text ?? "").length) content.push({ type: "text", text: s.text!.slice(at), styles: {} });
+  const blocks: unknown[] = [{ type: "paragraph", props: {}, content, children: [] }];
+  if (s.kind === "hadron") for (const q of SAMPLE.nodes.filter((x) => x.parent === s.key && x.kind === "quark")) blocks.push(pageBlock(ids.get(q.key)!));
+  return blocks;
+}
 
 export async function hasSamples(sb: SupabaseClient): Promise<boolean> {
   const { data, error } = await sb.from("nodes").select("id").eq("is_sample", true).limit(1);
   if (error) throw error;
   return (data ?? []).length > 0;
+}
+
+/** Samples loaded before every interaction came from words: they still have hand-made interactions. */
+export async function hasOldSamples(sb: SupabaseClient): Promise<boolean> {
+  const { data, error } = await sb.from("nodes").select("id").eq("is_sample", true);
+  if (error) throw error;
+  const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
+  if (!ids.length) return false;
+  const { data: rows, error: lErr } = await sb.from("links").select("id").eq("origin", "manual").in("source_id", ids).limit(1);
+  if (lErr) throw lErr;
+  return (rows ?? []).length > 0;
 }
 
 /** Add the sample universe (does nothing if it is already there). */
@@ -132,24 +150,16 @@ export async function loadSamples(sb: SupabaseClient): Promise<{ created: number
 
   const notes = SAMPLE.nodes
     .filter((s) => s.text && s.kind !== "field")
-    .map((s) => ({ node_id: ids.get(s.key)!, content: paragraph(s.text!), plain_text: s.text! }));
+    .map((s) => {
+      const content = sampleNote(s, ids);
+      return { node_id: ids.get(s.key)!, content, plain_text: toPlainText(content as never) };
+    });
   if (notes.length) {
     const { error } = await sb.from("notes").insert(notes);
     if (error) throw error;
   }
-
-  const { data: types, error: tErr } = await sb.from("link_types").select("id, name");
-  if (tErr) throw tErr;
-  const typeId = new Map(((types ?? []) as { id: string; name: string }[]).map((t) => [t.name, t.id]));
-  const links = SAMPLE.links.map((l) => ({
-    source_id: ids.get(l.from)!,
-    target_id: ids.get(l.to)!,
-    type_id: typeId.get(l.meaning) ?? typeId.get("related")!,
-    status: "approved",
-    origin: "manual",
-  }));
-  const { error: lErr } = await sb.from("links").insert(links);
-  if (lErr) throw lErr;
+  // The interactions come from the words, as they do when you write them yourself.
+  for (const note of notes) await syncTextLinks(sb, note.node_id, extractLinks(note.content));
   return { created: SAMPLE.nodes.length };
 }
 
