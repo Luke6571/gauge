@@ -2,10 +2,11 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { savePositionsAction } from "@/app/actions";
+import { addInteractionAction, savePositionsAction } from "@/app/actions";
 import { depthForRatio, type Depth, type MapLink, type MapNode } from "@/lib/map/collapse";
 import { hadronRadii, layoutGraph } from "@/lib/map/layout";
-import { buildScene, neighboursOf, particleOf, type InteractionKind, type Particle } from "@/lib/map/physics";
+import { buildScene, interactionKind, neighboursOf, particleOf, type InteractionKind, type Particle } from "@/lib/map/physics";
+import { INTERACTION_LABEL } from "@/lib/particles";
 import { ancestorsOf, descendantCounts, dragGroup, searchNodes } from "@/lib/map/view";
 import { byOrder } from "@/lib/order";
 import { colourForField, fieldColour as colourOfField } from "@/lib/theme";
@@ -114,6 +115,34 @@ export function MapView({ nodes, links }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusId]);
 
+  const [interactMode, setInteractMode] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const say = (text: string) => {
+    setNotice(text);
+    clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(null), 3000);
+  };
+
+  const interact = async (sourceId: string, targetId: string) => {
+    const a = scene.nodes.find((n) => n.id === sourceId) ?? scene.regions.find((n) => n.id === sourceId);
+    const b = scene.nodes.find((n) => n.id === targetId) ?? scene.regions.find((n) => n.id === targetId);
+    const res = await addInteractionAction(sourceId, targetId);
+    if (!res.ok) return say(res.error);
+    say(a && b ? `${INTERACTION_LABEL[interactionKind(a, b)]} interaction added` : "Interaction added");
+    router.refresh();
+  };
+
+  // Lets end-to-end tests find particles on the canvas (never in production builds).
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production") return;
+    const w = window as unknown as { __gaugeMap?: unknown };
+    w.__gaugeMap = { screenOf: (id: string) => canvas.current?.screenOf(id) ?? null };
+    return () => {
+      delete w.__gaugeMap;
+    };
+  }, []);
+
   const focusOn = (id: string) => {
     setExpanded((prev) => new Set([...prev, ...ancestorsOf(nodes, id)]));
     setSelected(id);
@@ -203,6 +232,8 @@ export function MapView({ nodes, links }: Props) {
           onSelect={setSelected}
           onOpen={(id) => router.push(`/node/${id}`)}
           onDrag={onDrag}
+          interactMode={interactMode}
+          onInteract={interact}
         />
       </div>
 
@@ -313,7 +344,23 @@ export function MapView({ nodes, links }: Props) {
         >
           Reset view
         </button>
+        <button
+          type="button"
+          aria-pressed={interactMode}
+          title="Drag from one particle to another to make an interaction (or hold Shift while dragging)"
+          onClick={() => setInteractMode((v) => !v)}
+          className={`mt-2 w-full rounded-md border px-2 py-1.5 text-left text-sm ${
+            interactMode ? "border-[var(--accent)] bg-[var(--chip)] text-[var(--ink)]" : "border-[var(--border)] text-[var(--muted)]"
+          }`}
+        >
+          ⤳ Interact
+        </button>
       </nav>
+      {notice && (
+        <p role="status" className="absolute bottom-6 left-1/2 -translate-x-1/2 rounded-md border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-sm text-[var(--ink)]">
+          {notice}
+        </p>
+      )}
 
       <div ref={card} className="pointer-events-none absolute" style={{ left: -9999, top: 0 }}>
         {hov && hov.id !== selected && (

@@ -105,3 +105,52 @@ test("with reduced motion the map holds still but still works", async ({ page })
     await cleanup(page, stamp);
   }
 });
+
+type Pt = { x: number; y: number } | null;
+const screenOf = (page: import("@playwright/test").Page, id: string) =>
+  page.evaluate((i) => (window as unknown as { __gaugeMap?: { screenOf(id: string): Pt } }).__gaugeMap?.screenOf(i) ?? null, id);
+
+test("shift-drag makes an interaction", async ({ page }) => {
+  const s = stamp + 10;
+  await signIn(page);
+  try {
+    const field = await makeNode(`Drag Field ${s}`, "field");
+    const hadron = await makeNode(`Drag Hadron ${s}`, "topic", field);
+    const a = await makeNode(`Drag Up ${s}`, "concept", hadron);
+    const b = await makeNode(`Drag Down ${s}`, "concept", hadron);
+    await page.goto("/map");
+    await page.getByRole("searchbox", { name: "Search the map" }).fill(`Drag Up ${s}`);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(900);
+    const map = page.getByTestId("map");
+    const box = (await map.boundingBox())!;
+    const from = (await screenOf(page, a))!;
+    const to = (await screenOf(page, b))!;
+    expect(from && to).toBeTruthy();
+
+    // Released on empty space: nothing happens
+    await page.keyboard.down("Shift");
+    await page.mouse.move(box.x + from.x, box.y + from.y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + from.x + 5, box.y + 4, { steps: 8 });
+    await page.mouse.up();
+    await page.keyboard.up("Shift");
+    await expect(page.getByRole("status").filter({ hasText: /interaction|interact/i })).toHaveCount(0);
+
+    // Released on the other quark: a strong interaction
+    await page.keyboard.down("Shift");
+    await page.mouse.move(box.x + from.x, box.y + from.y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + to.x, box.y + to.y, { steps: 8 });
+    await page.mouse.up();
+    await page.keyboard.up("Shift");
+    await expect(page.getByRole("status").filter({ hasText: /interaction/ })).toHaveText("Strong interaction added");
+    // The quark didn't move
+    expect(await screenOf(page, a)).toEqual(from);
+
+    await page.goto(`/node/${a}`);
+    await expect(page.getByRole("region", { name: "Interactions" }).getByRole("listitem").filter({ hasText: `Drag Down ${s}` })).toContainText("by hand");
+  } finally {
+    await cleanup(page, s);
+  }
+});

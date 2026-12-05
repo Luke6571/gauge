@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
-import { fitCamera, hitTest, ratioOf, wheelFactor, zoomAt, type Camera } from "@/lib/map/camera";
+import { fitCamera, hitTest, ratioOf, toScreen, wheelFactor, zoomAt, type Camera } from "@/lib/map/camera";
 import type { Scene } from "@/lib/map/physics";
 import { MAP_TOKENS, type Theme } from "@/lib/theme";
-import { drawScene, type Look } from "./draw";
+import { drawScene, type Look, type Pending } from "./draw";
 
 export type FieldCanvasHandle = {
   /** Glide to a world point at a zoom ratio (1 = whole map). */
@@ -14,6 +14,8 @@ export type FieldCanvasHandle = {
   /** The world point at the middle of the view now. */
   centre(): { x: number; y: number };
   reset(): void;
+  /** Where a visible particle is on the canvas now (CSS pixels), or null. */
+  screenOf(id: string): { x: number; y: number } | null;
 };
 
 type Props = {
@@ -29,6 +31,10 @@ type Props = {
   onOpen(id: string): void;
   /** World-unit drag of a page; `done` once on release. */
   onDrag(id: string, dx: number, dy: number, done: boolean): void;
+  /** When on, a drag from a particle draws an interaction instead of moving it (Shift does the same). */
+  interactMode?: boolean;
+  /** A drag from one visible particle released on another. */
+  onInteract?(sourceId: string, targetId: string): void;
   ref?: Ref<FieldCanvasHandle>;
 };
 
@@ -49,6 +55,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
   const size = useRef({ w: 0, h: 0, dpr: 1 });
   const fonts = useRef<Look["fonts"]>({ serif: "serif", sans: "sans-serif", mono: "monospace" });
   const kickRef = useRef<() => void>(() => {});
+  const pending = useRef<Pending | null>(null);
 
   // Drawing loop: animates at ~30 fps while the tab is visible and motion is allowed; otherwise draws on change only.
   useEffect(() => {
@@ -67,6 +74,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
       drawScene(ctx, p.scene, c, size.current, { theme: p.theme, tokens: MAP_TOKENS[p.theme], fonts: fonts.current }, {
         focus: p.focus,
         neighbours: p.neighbours,
+        pending: pending.current,
         time: animating() ? (now - start) / 1000 : 0,
       });
     };
@@ -159,6 +167,13 @@ export function FieldCanvas({ ref, ...props }: Props) {
       return { x: c.cx, y: c.cy };
     },
     reset: () => glide(fit.current),
+    screenOf: (id) => {
+      const c = cam.current;
+      const n = [...latest.current.scene.nodes, ...latest.current.scene.regions].find((x) => x.id === id);
+      if (!c || !n) return null;
+      const [x, y] = toScreen(c, n.x, n.y, size.current.w, size.current.h);
+      return { x, y };
+    },
   }));
 
   // Wheel zoom needs a non-passive listener to stop the page scrolling.
@@ -176,7 +191,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
     return () => el.removeEventListener("wheel", onWheel);
   }, []);
 
-  const gesture = useRef<{ mode: "drag" | "pan"; id: string | null; x: number; y: number; moved: number } | null>(null);
+  const gesture = useRef<{ mode: "drag" | "pan" | "interact"; id: string | null; x: number; y: number; moved: number } | null>(null);
   const hovered = useRef<string | null>(null);
   const local = (e: React.PointerEvent | React.MouseEvent) => {
     const r = canvas.current!.getBoundingClientRect();
@@ -195,8 +210,10 @@ export function FieldCanvas({ ref, ...props }: Props) {
         onPointerDown={(e) => {
           const [sx, sy] = local(e);
           const id = hit(sx, sy);
-          gesture.current = { mode: id ? "drag" : "pan", id, x: sx, y: sy, moved: 0 };
-          e.currentTarget.style.cursor = id ? "grabbing" : "move";
+          const interact = !!id && (e.shiftKey || !!props.interactMode);
+          gesture.current = { mode: interact ? "interact" : id ? "drag" : "pan", id, x: sx, y: sy, moved: 0 };
+          if (interact) pending.current = { from: id!, sx, sy, to: null };
+          e.currentTarget.style.cursor = interact ? "crosshair" : id ? "grabbing" : "move";
           e.currentTarget.setPointerCapture(e.pointerId);
         }}
         onPointerMove={(e) => {
@@ -209,6 +226,12 @@ export function FieldCanvas({ ref, ...props }: Props) {
             g.moved += Math.hypot(dx, dy);
             g.x = sx;
             g.y = sy;
+            if (g.mode === "interact") {
+              const over = hit(sx, sy);
+              pending.current = { from: g.id!, sx, sy, to: over && over !== g.id ? over : null };
+              kickRef.current();
+              return;
+            }
             if (g.moved <= DRAG_SLOP) return;
             if (g.mode === "pan") setCam({ ...c, cx: c.cx - dx / c.k, cy: c.cy - dy / c.k });
             else props.onDrag(g.id!, dx / c.k, dy / c.k, false);
@@ -226,6 +249,14 @@ export function FieldCanvas({ ref, ...props }: Props) {
           gesture.current = null;
           e.currentTarget.style.cursor = "";
           if (!g) return;
+          if (g.mode === "interact") {
+            const target = pending.current?.to ?? null;
+            pending.current = null;
+            kickRef.current();
+            if (target) props.onInteract?.(g.id!, target);
+            else if (g.moved <= DRAG_SLOP) props.onSelect(g.id);
+            return;
+          }
           if (g.moved > DRAG_SLOP) {
             if (g.mode === "drag") props.onDrag(g.id!, 0, 0, true);
             return;
