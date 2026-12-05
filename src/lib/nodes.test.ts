@@ -139,4 +139,12 @@ describe("updateNode", () => {
     expect(f.db().nodes[0].symbol).toBeNull();
     await expect(updateNode(f as never, "q", { symbol: "x".repeat(17) })).rejects.toThrow("A symbol is at most 16 characters");
   });
+  it("takes a field colour like #rrggbb, or none", async () => {
+    const f = fakeSupabase({ nodes: [{ id: "f", level: "field", title: "Physics", parent_id: null }] });
+    await expect(updateNode(f as never, "f", { colour: "red" })).rejects.toThrow("Pick a colour like #4FC3E0");
+    await updateNode(f as never, "f", { colour: "#a1B2c3" });
+    expect(f.db().nodes[0].colour).toBe("#a1B2c3");
+    await updateNode(f as never, "f", { colour: null });
+    expect(f.db().nodes[0].colour).toBeNull();
+  });
 });

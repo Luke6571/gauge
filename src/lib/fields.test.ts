@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/storage", () => ({ deleteObject: async () => {} }));
 import { fakeSupabase } from "../../test/fakes/supabase";
-import { deleteLegacyFieldNote, fieldContents, legacyFieldNote, universe } from "./fields";
+import { connectedFields, deleteLegacyFieldNote, fieldContents, legacyFieldNote, universe } from "./fields";
 
 const node = (id: string, title: string, level: string, parent_id: string | null, sort_order: number | null = null) => ({ id, title, level, parent_id, sort_order });
 
@@ -100,5 +100,29 @@ describe("deleteLegacyFieldNote", () => {
     await deleteLegacyFieldNote(s as never, "F");
     expect(s.db().notes).toHaveLength(0);
     expect(s.db().links.map((l) => l.id).sort()).toEqual(["hand", "in"]);
+  });
+});
+
+describe("connectedFields", () => {
+  const nodes = [
+    { id: "phys", title: "Physics", level: "field", parent_id: null, colour: null },
+    { id: "maths", title: "Maths", level: "field", parent_id: null, colour: "#F0A43A" },
+    { id: "chem", title: "Chemistry", level: "field", parent_id: null, colour: null },
+    { id: "spin", title: "Spin", level: "topic", parent_id: "phys" },
+    { id: "pauli", title: "Pauli", level: "concept", parent_id: "spin" },
+    { id: "bloch", title: "Bloch", level: "concept", parent_id: "spin" },
+    { id: "eig", title: "Eigen", level: "concept", parent_id: "maths" },
+    { id: "bond", title: "Bond", level: "concept", parent_id: "chem" },
+  ];
+  const link = (source_id: string, target_id: string, status = "approved") => ({ id: `${source_id}-${target_id}`, source_id, target_id, status });
+  it("counts interactions with each other field, most first, inside ones and suggestions ignored", async () => {
+    const s = fakeSupabase({
+      nodes,
+      links: [link("pauli", "eig"), link("maths", "phys"), link("bond", "bloch"), link("pauli", "bloch"), link("pauli", "bond", "suggested")],
+    });
+    expect(await connectedFields(s as never, "phys")).toEqual([
+      { id: "maths", title: "Maths", colour: "#F0A43A", count: 2 },
+      { id: "chem", title: "Chemistry", colour: null, count: 1 },
+    ]);
   });
 });

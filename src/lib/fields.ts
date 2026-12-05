@@ -112,3 +112,32 @@ export async function deleteLegacyFieldNote(sb: SupabaseClient, fieldId: string)
   const { error } = await sb.from("links").delete().eq("source_id", fieldId).eq("status", "suggested");
   if (error) throw error;
 }
+
+export type ConnectedField = { id: string; title: string; colour: string | null; count: number };
+
+/** The fields this one interacts with most (Higgs): every approved interaction between something in it and something in another field. */
+export async function connectedFields(sb: SupabaseClient, fieldId: string, limit = 3): Promise<ConnectedField[]> {
+  const [n, l] = await Promise.all([
+    sb.from("nodes").select("id, title, level, parent_id, colour"),
+    sb.from("links").select("source_id, target_id, status").eq("status", "approved"),
+  ]);
+  if (n.error) throw n.error;
+  if (l.error) throw l.error;
+  const rows = (n.data ?? []) as (Row & { colour: string | null })[];
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const fieldOf = (id: string): string | null => {
+    let cur = byId.get(id);
+    for (let i = 0; cur && cur.level !== "field" && i < 5; i++) cur = cur.parent_id ? byId.get(cur.parent_id) : undefined;
+    return cur?.level === "field" ? cur.id : null;
+  };
+  const counts = new Map<string, number>();
+  for (const link of (l.data ?? []) as { source_id: string; target_id: string }[]) {
+    const a = fieldOf(link.source_id), b = fieldOf(link.target_id);
+    const other = a === fieldId ? b : b === fieldId ? a : null;
+    if (other && other !== fieldId) counts.set(other, (counts.get(other) ?? 0) + 1);
+  }
+  return [...counts]
+    .map(([id, count]) => ({ id, title: byId.get(id)!.title, colour: byId.get(id)!.colour ?? null, count }))
+    .sort((x, y) => y.count - x.count || x.title.localeCompare(y.title))
+    .slice(0, limit);
+}

@@ -70,7 +70,9 @@ export function MapView({ nodes, links }: Props) {
   const focusId = focusParam && nodes.some((n) => n.id === focusParam) ? focusParam : null;
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(focusId ? ancestorsOf(nodes, focusId) : []));
   const fields = useMemo(() => nodes.filter((n) => n.level === "field").sort((a, b) => byOrder(a, b) || a.id.localeCompare(b.id)), [nodes]);
-  const [shownFields, setShownFields] = useState<Set<string>>(() => new Set(fields.map((f) => f.id)));
+  // Fields the user has unticked; a field hidden from the map starts unticked (tick it to look). New fields show.
+  const [offFields, setOffFields] = useState<Set<string>>(() => new Set(fields.filter((f) => f.hidden).map((f) => f.id)));
+  const shownFields = useMemo(() => new Set(fields.filter((f) => !offFields.has(f.id)).map((f) => f.id)), [fields, offFields]);
   const [shownKinds, setShownKinds] = useState<Set<InteractionKind>>(() => new Set(KINDS.map((k) => k.kind)));
   const [hovered, setHovered] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(focusId);
@@ -291,7 +293,7 @@ export function MapView({ nodes, links }: Props) {
           <p className={heading} aria-hidden="true">Fields</p>
           {fields.map((f, i) => (
             <label key={f.id} className="relative flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 text-[13.5px] hover:bg-[var(--chip)]">
-              <input type="checkbox" className="absolute inset-0 cursor-pointer opacity-0" checked={shownFields.has(f.id)} onChange={() => toggle(setShownFields, f.id)} />
+              <input type="checkbox" className="absolute inset-0 cursor-pointer opacity-0" checked={shownFields.has(f.id)} onChange={() => toggle(setOffFields, f.id)} />
               <span
                 className="h-2.5 w-2.5 rounded-full"
                 style={{

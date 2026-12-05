@@ -12,6 +12,8 @@ export type MapNode = {
   /** A field's chosen colour (#rrggbb) and its place in the user's order. */
   colour?: string | null;
   sort_order?: number | null;
+  /** A field the user keeps off the map (it can still be ticked on). */
+  hidden?: boolean;
   /** A short TeX symbol shown after the name. */
   symbol?: string | null;
   /** When it was last excited (half-life). */

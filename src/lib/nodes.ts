@@ -85,6 +85,7 @@ export async function updateNode(
   const row: Record<string, unknown> = { ...patch };
   if ("description" in patch) row.description = clean(patch.description);
   if ("symbol" in patch) row.symbol = cleanSymbol(patch.symbol);
+  if (patch.colour != null && !/^#[0-9a-fA-F]{6}$/.test(patch.colour)) throw new Error("Pick a colour like #4FC3E0");
   const { error } = await sb.from("nodes").update(row).eq("id", id);
   if (error) throw error;
 }

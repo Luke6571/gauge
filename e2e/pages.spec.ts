@@ -266,3 +266,38 @@ test("moves: hadronize, deconfine, tunnel", async ({ page }) => {
     await cleanup(page, s);
   }
 });
+
+test("field: colour, hide, overview", async ({ page }) => {
+  const s = stamp + 8;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Colour ${s}`, "field");
+    const other = await makeNode(`E2E Other ${s}`, "field");
+    const hadron = await makeNode(`Spin ${s}`, "topic", field);
+    const q = await makeNode(`Pauli ${s}`, "concept", hadron);
+    const l = await makeNode(`Eigen ${s}`, "concept", other);
+    const { data: type } = await admin().from("link_types").select("id").eq("name", "related").single();
+    await admin().from("links").insert({ source_id: q, target_id: l, type_id: type!.id, status: "approved", origin: "manual", owner_id: process.env.ALLOWED_USER_ID });
+
+    await page.goto(`/node/${field}`);
+    await expect(page.getByLabel("Overview")).toHaveText("1 hadron · 1 quark · 0 leptons · 0 neutrinos");
+    await expect(page.getByRole("region", { name: "Most connected" })).toContainText(`E2E Other ${s}`);
+    await expect(page.getByRole("region", { name: "Most connected" })).toContainText("1 interaction");
+
+    await page.getByLabel("Field colour").fill("#12ab34");
+    await expect(page.getByRole("button", { name: "Use palette colour" })).toBeVisible();
+    await page.waitForTimeout(800);
+    await page.getByLabel("Hidden from the map").check();
+    await page.reload();
+    await expect(page.getByLabel("Field colour")).toHaveValue("#12ab34");
+    await expect(page.getByLabel("Hidden from the map")).toBeChecked();
+
+    await page.goto("/");
+    await expect(page.getByRole("link", { name: new RegExp(`E2E Colour ${s}`) })).toContainText("Hidden from map");
+    await page.goto("/map");
+    await expect(page.getByRole("checkbox", { name: new RegExp(`E2E Colour ${s}`) })).not.toBeChecked();
+    await expect(page.getByRole("checkbox", { name: new RegExp(`E2E Other ${s}`) })).toBeChecked();
+  } finally {
+    await cleanup(page, s);
+  }
+});

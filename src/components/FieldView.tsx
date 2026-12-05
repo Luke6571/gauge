@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { deleteLegacyFieldNoteAction, updateNodeAction } from "@/app/actions";
-import type { FieldContents, LegacyFieldNote } from "@/lib/fields";
+import type { ConnectedField, FieldContents, LegacyFieldNote } from "@/lib/fields";
 import type { Interaction } from "@/lib/interactions";
 import type { ParticleKind } from "@/lib/particles";
 import { fieldColour } from "@/lib/theme";
@@ -17,6 +17,9 @@ import { TREE_CHANGED } from "./Sidebar";
 import { useSurfaceTheme } from "./use-theme";
 
 const MAX = 500;
+const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** A colour input needs #rrggbb; palette colours may be written otherwise. */
+const toHex = (c: string) => (/^#[0-9a-fA-F]{6}$/.test(c) ? c : "#888888");
 
 /** A field is a folder: a name, a short description, and the hadrons and leptons it holds. Nothing else is written here. */
 export function FieldView({
@@ -25,15 +28,23 @@ export function FieldView({
   contents,
   legacy,
   interactions,
+  connected,
+  fieldOrder,
 }: {
-  field: Pick<GraphNode, "id" | "title" | "parent_id" | "description" | "colour" | "symbol">;
+  field: Pick<GraphNode, "id" | "title" | "parent_id" | "description" | "colour" | "symbol" | "hidden">;
+  connected: ConnectedField[];
+  fieldOrder: string[];
   colourIndex: number;
   contents: FieldContents;
   legacy: LegacyFieldNote | null;
   interactions: Interaction[];
 }) {
   const router = useRouter();
-  const colour = fieldColour(field.colour, colourIndex, useSurfaceTheme());
+  const theme = useSurfaceTheme();
+  const [chosen, setChosen] = useState(field.colour ?? null);
+  const colourTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [hidden, setHidden] = useState(!!field.hidden);
+  const colour = fieldColour(chosen, colourIndex, theme);
   const [description, setDescription] = useState(field.description ?? "");
   const [saved, setSaved] = useState(field.description ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -48,6 +59,14 @@ export function FieldView({
     if (!res.ok) return setError(res.error);
     setError(null);
     setSaved(description);
+  }
+
+  async function save(patch: { colour?: string | null; hidden?: boolean }) {
+    const res = await updateNodeAction(field.id, patch);
+    if (!res.ok) return setError(res.error);
+    setError(null);
+    window.dispatchEvent(new Event(TREE_CHANGED));
+    router.refresh();
   }
 
   async function deleteLegacy() {
@@ -84,6 +103,52 @@ export function FieldView({
           {description.length}/{MAX}
         </span>
       </label>
+      <p aria-label="Overview" className="font-mono text-sm text-[var(--muted)]">
+        {count(counts.hadrons, "hadron")} · {count(counts.quarks, "quark")} · {count(counts.leptons, "lepton")} · {count(counts.neutrinos, "neutrino")}
+      </p>
+
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+        <label className="flex items-center gap-2">
+          <input
+            type="color"
+            aria-label="Field colour"
+            value={toHex(colour)}
+            onChange={(e) => {
+              const c = e.target.value;
+              setChosen(c);
+              // The picker reports every shade while dragging; save once it settles.
+              clearTimeout(colourTimer.current);
+              colourTimer.current = setTimeout(() => save({ colour: c }), 400);
+            }}
+            className="h-7 w-9 cursor-pointer rounded border border-[var(--border)] bg-transparent"
+          />
+          Colour
+        </label>
+        {chosen && (
+          <button
+            type="button"
+            onClick={() => {
+              setChosen(null);
+              save({ colour: null });
+            }}
+            className="text-[var(--muted)] underline-offset-4 hover:underline"
+          >
+            Use palette colour
+          </button>
+        )}
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={hidden}
+            onChange={(e) => {
+              setHidden(e.target.checked);
+              save({ hidden: e.target.checked });
+            }}
+          />
+          Hidden from the map
+        </label>
+      </div>
+
       {error && (
         <p role="alert" className="text-sm text-red-500">
           {error}
@@ -165,6 +230,25 @@ export function FieldView({
           </ul>
         ) : (
           <p className="text-sm text-[var(--muted)]">No leptons yet. A lepton is an idea that stands on its own in this field.</p>
+        )}
+      </section>
+
+      <section aria-label="Most connected" className="space-y-2">
+        <h2 className="font-serif text-lg">Most connected</h2>
+        {connected.length ? (
+          <ul className="space-y-1 text-sm">
+            {connected.map((c) => (
+              <li key={c.id} className="flex items-center gap-2">
+                <ParticleGlyph kind="field" colour={fieldColour(c.colour, Math.max(0, fieldOrder.indexOf(c.id)), theme)} />
+                <Link href={`/node/${c.id}`} className="hover:underline">
+                  {c.title}
+                </Link>
+                <span className="font-mono text-xs text-[var(--muted)]">{count(c.count, "interaction")}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-[var(--muted)]">No interactions with other fields yet.</p>
         )}
       </section>
 
