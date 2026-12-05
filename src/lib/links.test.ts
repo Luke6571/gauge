@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fakeSupabase } from "../../test/fakes/supabase";
-import { existingTargetIds, extractLinks, syncTextLinks } from "./links";
+import { existingTargets, extractLinks, syncTextLinks } from "./links";
 
 const link = (targetId: string, text: string, targetBlockId = "") => ({
   type: "nodeLink",
@@ -95,9 +95,9 @@ describe("syncTextLinks", () => {
   });
 });
 
-describe("existingTargetIds", () => {
-  it("returns only targets that still exist", async () => {
-    const s = fakeSupabase({ nodes: [{ id: "T1" }, { id: "T3" }] });
-    expect((await existingTargetIds(s as never, doc)).sort()).toEqual(["T1", "T3"]);
+describe("existingTargets", () => {
+  it("returns targets that still exist, with their level (neutrinos open in a peek)", async () => {
+    const s = fakeSupabase({ nodes: [{ id: "T1", level: "concept" }, { id: "T3", level: "detail" }] });
+    expect(await existingTargets(s as never, doc)).toEqual({ T1: { level: "concept" }, T3: { level: "detail" } });
   });
 });

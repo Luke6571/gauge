@@ -8,7 +8,7 @@ import { filterSuggestionItems, insertOrUpdateBlockForSlashMenu } from "@blockno
 import { BlockNoteView } from "@blocknote/mantine";
 import { FormattingToolbarController, getDefaultReactSlashMenuItems, SuggestionMenuController, useCreateBlockNote } from "@blocknote/react";
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createForInteractAction, rejectLinkAction, saveNoteAction, searchHadronsAction, searchLinkTargetsAction } from "@/app/actions";
 import { TREE_CHANGED } from "../Sidebar";
 import { INTERACTIONS_CHANGED } from "../Interactions";
@@ -18,7 +18,8 @@ import { uploadFile } from "@/lib/upload-client";
 import { InteractPicker, type CreateRequest, type Here } from "./link-picker";
 import { GaugeFormattingToolbar, type SelectionForLink } from "./link-toolbar";
 import { groupItems } from "./menu-groups";
-import { ExistingPagesContext } from "./node-link";
+import { ExistingPagesContext, type ExistingTargets } from "./node-link";
+import { ensureNeutrinoLines } from "@/lib/note-blocks";
 import { toPlainText } from "./plain-text";
 import { schema, type GaugeEditor } from "./schema";
 import { findSuggestionRange, setSuggestions, suggestionsPlugin, type OpenSuggestion, type PendingSuggestion } from "./suggestions";
@@ -49,6 +50,26 @@ function useScrollToHash() {
     }, 300);
     return () => clearTimeout(t);
   }, []);
+}
+
+/** Where the caret is on screen, to open a small box there. */
+function caretBox(editor: GaugeEditor) {
+  const view = editor.prosemirrorView!;
+  const c = view.coordsAtPos(view.state.selection.from);
+  return { top: c.bottom + 8, left: c.left };
+}
+
+/** `/neutrino`: name it, and it is created here with its name as highlighted words. */
+function particleItems(editor: GaugeEditor, setNaming: (at: { top: number; left: number }) => void) {
+  return [
+    {
+      title: "Neutrino",
+      subtext: "A small fact, highlighted in the text; opens beside it",
+      aliases: ["neutrino", "nu", "fact"],
+      group: "Particles",
+      onItemClick: () => setNaming(caretBox(editor)),
+    },
+  ];
 }
 
 function mathItems(editor: GaugeEditor) {
@@ -84,22 +105,26 @@ export function NoteEditor({
   noteId,
   nodeId,
   initialContent,
-  existingIds,
+  existing: existingAtLoad,
   suggestions = [],
   updatedAt,
   here,
+  neutrinos = [],
 }: {
   here: Here;
+  /** This particle's neutrinos: any with no words in the note get a line at the end when it opens. */
+  neutrinos?: { id: string; title: string }[];
   updatedAt?: string;
   noteId: string;
   nodeId: string;
   initialContent: unknown[];
-  existingIds: string[];
+  existing: ExistingTargets;
   suggestions?: PendingSuggestion[];
 }) {
   // Pages known to exist: those linked when the page loaded, plus any linked since ("Link to page").
-  const [linked, setLinked] = useState<string[]>([]);
-  const existing = useMemo(() => new Set([...existingIds, ...linked]), [existingIds, linked]);
+  const [linked, setLinked] = useState<ExistingTargets>({});
+  const existing = useMemo(() => ({ ...existingAtLoad, ...linked }), [existingAtLoad, linked]);
+  const [naming, setNaming] = useState<{ top: number; left: number } | null>(null);
   const [linking, setLinking] = useState<SelectionForLink | null>(null);
   useEffect(() => {
     if (!linking) return;
@@ -139,6 +164,17 @@ export function NoteEditor({
       return `/api/files/${stored.id}`;
     },
   });
+
+  // A neutrino whose words were deleted gets a line at the end, so it is never lost (saved like any edit).
+  const repaired = useRef(false);
+  useEffect(() => {
+    if (repaired.current) return;
+    repaired.current = true;
+    const { content, changed } = ensureNeutrinoLines(editor.document as unknown[], neutrinos);
+    if (!changed) return;
+    const added = content.slice(editor.document.length);
+    editor.insertBlocks(added as never, editor.document[editor.document.length - 1], "after");
+  }, [editor, neutrinos]);
 
   // Saves run one at a time and carry the version this editor last saw, so a page changed elsewhere
   // (another tab, or a link accepted on Review) is never silently overwritten.
@@ -188,7 +224,7 @@ export function NoteEditor({
     setOpen(null);
     if (!range) return;
     const text = editor.prosemirrorView.state.doc.textBetween(range.from, range.to);
-    setLinked((prev) => [...prev, s.targetId]);
+    setLinked((prev) => ({ ...prev, [s.targetId]: prev[s.targetId] ?? { level: "concept" } })); // its kind shows correctly after the next load
     linkSelection(editor, { ...range, text, top: o.top, left: o.left }, {
       nodeId: s.targetId,
       blockId: s.targetBlockId,
@@ -228,7 +264,7 @@ export function NoteEditor({
         <SuggestionMenuController
           triggerCharacter="/"
           getItems={async (query) =>
-            filterSuggestionItems(groupItems([...getDefaultReactSlashMenuItems(editor), ...mathItems(editor)]), query)
+            filterSuggestionItems(groupItems([...getDefaultReactSlashMenuItems(editor), ...mathItems(editor), ...particleItems(editor, setNaming)]), query)
           }
         />
         <FormattingToolbarController formattingToolbar={() => <GaugeFormattingToolbar onLink={setLinking} />} />
@@ -245,9 +281,33 @@ export function NoteEditor({
             style={{ position: "fixed", top: linking.top, left: linking.left }}
             onClose={() => setLinking(null)}
             onPick={(t) => {
-              setLinked((prev) => [...prev, t.nodeId]);
+              setLinked((prev) => ({ ...prev, [t.nodeId]: { level: t.level } }));
               linkSelection(editor, linking, t);
               setLinking(null);
+            }}
+          />,
+          document.body,
+        )}
+      {naming &&
+        createPortal(
+          <NameBox
+            label="New neutrino name"
+            placeholder="Name the neutrino…"
+            style={{ position: "fixed", top: naming.top, left: naming.left }}
+            onClose={() => {
+              setNaming(null);
+              editor.focus();
+            }}
+            onSubmit={async (name) => {
+              const t = await createTarget({ kind: "neutrino", name });
+              if (!t) return;
+              setLinked((prev) => ({ ...prev, [t.nodeId]: { level: t.level } }));
+              setNaming(null);
+              editor.focus();
+              editor.insertInlineContent([
+                { type: "nodeLink", props: { targetId: t.nodeId, targetBlockId: "", label: t.nodeTitle }, content: t.nodeTitle },
+                " ",
+              ]);
             }}
           />,
           document.body,
@@ -274,6 +334,39 @@ export function NoteEditor({
           </div>,
           document.body,
         )}
+    </div>
+  );
+}
+
+/** A one-line box for naming something made from the slash menu. */
+function NameBox({ label, placeholder, style, onSubmit, onClose }: { label: string; placeholder: string; style: CSSProperties; onSubmit: (name: string) => Promise<void>; onClose: () => void }) {
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="z-50 w-72 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2 text-sm text-[var(--ink)] shadow-lg" style={style} onMouseDown={(e) => e.stopPropagation()}>
+      <input
+        autoFocus
+        aria-label={label}
+        value={name}
+        placeholder={placeholder}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={async (e) => {
+          if (e.key === "Escape") onClose();
+          if (e.key !== "Enter" || !name.trim() || busy) return;
+          e.preventDefault();
+          setBusy(true);
+          try {
+            await onSubmit(name.trim());
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Couldn’t create it");
+          } finally {
+            setBusy(false);
+          }
+        }}
+        className="w-full rounded border border-[var(--border)] bg-transparent px-2 py-1 outline-none"
+      />
+      {error && <p role="alert" className="pt-1 text-red-600">{error}</p>}
     </div>
   );
 }

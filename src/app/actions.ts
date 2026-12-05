@@ -8,6 +8,7 @@ import * as fields from "@/lib/fields";
 import * as halflife from "@/lib/halflife";
 import * as moves from "@/lib/moves";
 import * as tidy from "@/lib/tidy";
+import { existingTargets } from "@/lib/links";
 import * as interactions from "@/lib/interactions";
 import * as notes from "@/lib/notes";
 import * as samples from "@/lib/samples";
@@ -200,4 +201,24 @@ export async function createForInteractAction(here: import("@/components/editor/
     revalidatePath("/map");
     return { nodeId: made.id, nodeTitle: made.title, level: made.level, blockId: "", heading: "" };
   }, "/");
+}
+
+/** Everything the side peek shows for a neutrino: its name, symbol, note and interactions. */
+export async function peekAction(id: string) {
+  return run(async () => {
+    const { supabase } = await requireOwner();
+    const { node, ancestors } = await nodes.getNodeWithAncestors(supabase, id);
+    if (node.level !== "detail") throw new Error("Only neutrinos open beside the text");
+    const parent = ancestors.at(-1);
+    const [page, list] = await Promise.all([notes.getPage(supabase, id), interactions.listInteractions(supabase, id)]);
+    const existing = await existingTargets(supabase, page.content);
+    const here: import("@/components/editor/link-picker").Here = {
+      id,
+      kind: "neutrino",
+      fieldId: ancestors[0]?.id ?? id,
+      hadronId: parent?.level === "topic" ? parent.id : (ancestors.find((a) => a.level === "topic")?.id ?? null),
+      neutrinoParentId: node.parent_id ?? id,
+    };
+    return { node: { id: node.id, title: node.title, symbol: node.symbol ?? null, parentTitle: parent?.title ?? "" }, page, interactions: list, existing, here };
+  });
 }

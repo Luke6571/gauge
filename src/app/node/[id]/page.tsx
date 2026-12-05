@@ -10,14 +10,15 @@ import { DeleteNodeButton, NodeTitle } from "@/components/NodeControls";
 import { byOrder, connectedFields, fieldContents, legacyFieldNote } from "@/lib/fields";
 import { listPending } from "@/lib/ai/suggest";
 import { requireOwner } from "@/lib/auth";
-import { existingTargetIds } from "@/lib/links";
+import { existingTargets } from "@/lib/links";
+import { PeekHost } from "@/components/NeutrinoPeek";
+import { redirect } from "next/navigation";
 import { getNodeWithAncestors, listChildren } from "@/lib/nodes";
 import { KIND_LABEL, kindOf } from "@/lib/particles";
 import { getPage } from "@/lib/notes";
 import { exciteState, touchParticle } from "@/lib/halflife";
 import { Excite } from "@/components/Excite";
 import { Moves } from "@/components/Moves";
-import { QuickNeutrinos } from "@/components/QuickNeutrinos";
 
 async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -26,6 +27,8 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   if (!found) notFound();
   const { node, ancestors } = found;
   if (node.level === "field") return <FieldScreen node={node} />;
+  // A neutrino has no screen of its own: it opens beside its parent's text.
+  if (node.level === "detail" && node.parent_id) redirect(`/node/${node.parent_id}?peek=${node.id}`);
   // Opening a particle re-excites it (a decaying one needs Excite instead).
   await touchParticle(supabase, id);
   const now = new Date();
@@ -40,14 +43,17 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
     hadronId: kind === "hadron" ? node.id : kind === "quark" ? node.parent_id : null,
     neutrinoParentId: kind === "neutrino" ? (node.parent_id ?? node.id) : node.id,
   };
-  const [page, interactions, children] = await Promise.all([getPage(supabase, id), listInteractions(supabase, id), listChildren(supabase, id)]);
+  const [page, children, interactions] = await Promise.all([getPage(supabase, id), listChildren(supabase, id), listInteractions(supabase, id)]);
+  const neutrinos = children.filter((c) => c.level === "detail").map((c) => ({ id: c.id, title: c.title }));
   const pending = await listPending(supabase, id);
   const suggestions = pending.links
     .filter((l) => l.stillThere)
     .map(({ id, phrase, blockId, targetId, targetBlockId, targetTitle, rationale }) => ({ id, phrase, blockId, targetId, targetBlockId, targetTitle, rationale }));
-  const existingIds = await existingTargetIds(supabase, page.content);
+  // Its own neutrinos count as existing too: the editor adds a line for any whose words were deleted.
+  const existing = { ...(await existingTargets(supabase, page.content)), ...Object.fromEntries(neutrinos.map((n) => [n.id, { level: "detail" as const }])) };
 
   return (
+    <PeekHost>
     <main className="mx-auto max-w-3xl space-y-3 px-12 py-8">
       <nav className="text-sm text-neutral-500" aria-label="Breadcrumb">
         {ancestors.map((a, i) => (
@@ -65,13 +71,11 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
       <NodeTitle key={`title-${node.id}`} id={node.id} title={node.title} symbol={node.symbol ?? null} />
       <Moves key={`moves-${node.id}`} id={node.id} kind={kind} field={ancestors[0]?.title ?? ""} />
       <Interactions key={node.id} nodeId={node.id} initial={interactions} />
-      {(kind === "quark" || kind === "lepton") && (
-        <QuickNeutrinos key={`nu-${node.id}`} parentId={node.id} initial={children.map((c) => ({ id: c.id, title: c.title, symbol: c.symbol ?? null }))} />
-      )}
       <div className="-mx-12 pt-4">
-        <NoteEditor key={page.id} here={here} noteId={page.id} nodeId={node.id} initialContent={page.content} existingIds={existingIds} suggestions={suggestions} updatedAt={page.updated_at} />
+        <NoteEditor key={page.id} here={here} noteId={page.id} nodeId={node.id} initialContent={page.content} existing={existing} neutrinos={neutrinos} suggestions={suggestions} updatedAt={page.updated_at} />
       </div>
     </main>
+    </PeekHost>
   );
 }
 

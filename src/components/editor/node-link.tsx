@@ -3,9 +3,14 @@
 import { createReactInlineContentSpec } from "@blocknote/react";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, type ReactNode, type Ref } from "react";
+import type { NodeLevel } from "@/lib/types";
 
-/** Ids of pages that still exist, so links to deleted pages can be shown as broken. */
-export const ExistingPagesContext = createContext<Set<string> | null>(null);
+/** Targets that still exist (others show as struck through), with their level: a neutrino opens in the side peek. */
+export type ExistingTargets = Record<string, { level: NodeLevel }>;
+export const ExistingPagesContext = createContext<ExistingTargets | null>(null);
+
+/** Opens a neutrino in the side peek of the screen showing this note. */
+export const PeekContext = createContext<{ open(id: string): void } | null>(null);
 
 export function linkHref(targetId: string, targetBlockId: string): string {
   return `/node/${targetId}${targetBlockId ? `#${targetBlockId}` : ""}`;
@@ -19,10 +24,12 @@ type ViewProps = {
   children?: ReactNode;
   contentRef?: Ref<HTMLSpanElement>;
   onNavigate?: (href: string) => void;
+  /** Set when the target is a neutrino: the words are a highlight that opens its peek. */
+  onPeek?: () => void;
 };
 
 /** A highlighted in-text link to another page (or a heading in it). */
-export function NodeLinkView({ targetId, targetBlockId, missing, text, children, contentRef, onNavigate }: ViewProps) {
+export function NodeLinkView({ targetId, targetBlockId, missing, text, children, contentRef, onNavigate, onPeek }: ViewProps) {
   const body = children ?? text;
   if (missing) {
     return (
@@ -32,6 +39,19 @@ export function NodeLinkView({ targetId, targetBlockId, missing, text, children,
     );
   }
   const href = linkHref(targetId, targetBlockId);
+  if (onPeek)
+    return (
+      <a
+        href={href}
+        className="gauge-neutrino"
+        onClick={(e) => {
+          e.preventDefault();
+          onPeek();
+        }}
+      >
+        <span ref={contentRef}>{body}</span>
+      </a>
+    );
   return (
     <a
       href={href}
@@ -50,13 +70,16 @@ export function NodeLinkView({ targetId, targetBlockId, missing, text, children,
 function NodeLinkInEditor(props: { targetId: string; targetBlockId: string; contentRef: Ref<HTMLSpanElement> }) {
   const router = useRouter();
   const existing = useContext(ExistingPagesContext);
+  const peek = useContext(PeekContext);
+  const target = existing?.[props.targetId];
   return (
     <NodeLinkView
       targetId={props.targetId}
       targetBlockId={props.targetBlockId}
-      missing={!!existing && !existing.has(props.targetId)}
+      missing={!!existing && !target}
       contentRef={props.contentRef}
       onNavigate={(href) => router.push(href)}
+      onPeek={target?.level === "detail" && peek ? () => peek.open(props.targetId) : undefined}
     />
   );
 }
