@@ -75,7 +75,10 @@ test("a field is a folder: a description and its particles, no editor", async ({
     const description = page.getByRole("textbox", { name: "Description" });
     await description.fill("Waves, operators and measurement.");
     await description.blur();
-    await page.waitForTimeout(800);
+    // Wait for the save itself, not a fixed time: the dev server can be slow.
+    await expect
+      .poll(async () => (await admin().from("nodes").select("description").eq("id", field).single()).data?.description, { timeout: 15_000 })
+      .toBe("Waves, operators and measurement.");
     await page.reload();
     await expect(page.getByRole("textbox", { name: "Description" })).toHaveValue("Waves, operators and measurement.");
 
