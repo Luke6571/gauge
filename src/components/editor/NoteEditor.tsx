@@ -30,6 +30,7 @@ import { findSuggestionRange, setSuggestions, suggestionsPlugin, type OpenSugges
 import { useAutosave } from "./use-autosave";
 import { useUnsavedGuard } from "./use-unsaved-guard";
 import { useTheme } from "../use-theme";
+import { ContentsStrip } from "./contents-strip";
 
 type SaveState = "saved" | "unsaved" | "saving" | "error" | "conflict";
 
@@ -138,7 +139,10 @@ export function NoteEditor({
   here,
   neutrinos = [],
   quarks,
+  contents = false,
 }: {
+  /** Show the side contents strip (the particle's own screen, not a side peek). */
+  contents?: boolean;
   /** A hadron's quarks: each has one block in its text (a missing one is added at the end when it opens). */
   quarks?: { id: string; title: string; symbol: string | null }[];
   here: Here;
@@ -290,6 +294,7 @@ export function NoteEditor({
 
   return (
     <div className="relative">
+      {contents && <ContentsStrip doc={doc} />}
       <span className="absolute -top-6 right-0 text-xs text-[var(--muted)]" aria-live="polite">
         {state === "conflict" ? (
           <span className="text-amber-500">

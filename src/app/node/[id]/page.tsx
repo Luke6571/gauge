@@ -74,7 +74,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
       <Moves key={`moves-${node.id}`} id={node.id} kind={kind} field={ancestors[0]?.title ?? ""} />
       <Interactions key={node.id} nodeId={node.id} initial={interactions} />
       <div className="-mx-12 pt-4">
-        <NoteEditor key={page.id} here={here} noteId={page.id} nodeId={node.id} initialContent={page.content} existing={existing} neutrinos={needLines} quarks={quarks} suggestions={suggestions} updatedAt={page.updated_at} />
+        <NoteEditor key={page.id} here={here} noteId={page.id} nodeId={node.id} initialContent={page.content} existing={existing} neutrinos={needLines} quarks={quarks} suggestions={suggestions} updatedAt={page.updated_at} contents />
       </div>
     </main>
     </PeekHost>

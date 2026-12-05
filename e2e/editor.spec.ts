@@ -192,3 +192,40 @@ test("tabs: switch, rename, add, delete; links inside count", async ({ page }) =
     await cleanup(page, s);
   }
 });
+
+test("contents strip: lines per heading, hover names, click jumps", async ({ page }) => {
+  const s = stamp + 5;
+  await signIn(page);
+  try {
+    await page.setViewportSize({ width: 1400, height: 800 });
+    const h = (id: string, level: number, text: string) => ({ id, type: "heading", props: { level }, content: [{ type: "text", text, styles: {} }], children: [] });
+    const filler = Array.from({ length: 40 }, (_, i) => para(`line ${i} of the long body`));
+    const field = await makeNode(`E2E Contents ${s}`, "field");
+    const hadron = await makeNode(`Fields ${s}`, "topic", field);
+    const q = await makeNode(`Galois ${s}`, "concept", hadron, [h("h1", 1, "Extensions"), ...filler.slice(0, 20), h("h2", 2, "Automorphisms"), ...filler.slice(20), h("h3", 3, "The correspondence"), para("end")]);
+    await page.goto(`/node/${q}`);
+    await page.waitForLoadState("networkidle");
+    const strip = page.getByRole("navigation", { name: "Contents" });
+    await expect(strip.getByTestId("contents-line")).toHaveCount(3);
+    await strip.hover();
+    await expect(strip.getByRole("button")).toHaveText(["Extensions", "Automorphisms", "The correspondence"]);
+    if (process.env.SHOTS) await page.screenshot({ path: "docs/superpowers/screenshots/round5-contents.png" });
+    await strip.getByRole("button", { name: "The correspondence" }).click();
+    const target = page.locator('.bn-editor [data-id="h3"]').first();
+    await expect(target).toBeInViewport();
+    expect(await target.evaluate((e) => e.getAnimations().length)).toBeGreaterThan(0);
+
+    // Narrow windows: no strip
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await expect(strip).toBeHidden();
+
+    // One heading: no strip
+    const one = await makeNode(`Single ${s}`, "concept", hadron, [h("x1", 1, "Only"), para("text")]);
+    await page.setViewportSize({ width: 1400, height: 800 });
+    await page.goto(`/node/${one}`);
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("navigation", { name: "Contents" })).toHaveCount(0);
+  } finally {
+    await cleanup(page, s);
+  }
+});
