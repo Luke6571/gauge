@@ -37,3 +37,11 @@ Final: minor (deferred): clicking the hover card follows the link (React bubbles
 Final: minor (deferred): hidden tabs are still live content for select-all / arrow keys
 Final: minor (deferred): the Interactions summary's word flash uses a class the editor wipes (round 4; the contents strip uses el.animate)
 Final: suite after fixes — unit 413/413, tsc clean, eslint 0 errors. e2e 29/38 then reruns: a different set failed each run; 'home: new field' and 'tidy' failed alone too, both on 5 s waits (tidy button still busy; home card not yet redrawn). Measured on live data (55 nodes, 42 notes): tidyState 2–5 s, hasOldSamples 0.6–3 s, the same queries as before this round — Supabase latency, not new work. Not proven green: rerun e2e when Supabase is responsive.
+
+## After the review: e2e timeouts
+
+- Cause: every server action and page asked Supabase's sign-in service (`auth.getUser`, ~0.5 s a call, several per request), so actions took 4–14 s and tests timed out. Supabase reads were ~50 ms.
+- Fix: `requireOwner`, the proxy and `ReviewCount` check the token locally with `auth.getClaims` (the project signs with ES256). Test: `requireOwner` "checks the sign-in from the token, without asking Supabase's sign-in service" RED→GREEN, unit 414/414.
+- Ruling: a token stays valid until it expires (~1 h) even after signing out elsewhere — single-owner app — cost if wrong: a stolen session works up to an hour after sign-out.
+- E2E on a production build: 33/38. The 5 left are the test setup: 3 map tests use a hook (`__gaugeMap`) that only exists in dev; the PDF upload is blocked by the storage's CORS rule for port 3100 (allowed: 3000); inline maths failed once and passed 3/3 on rerun.
+- Final: minor (deferred): a key typed in the instant after Enter in the inline maths box can be lost (focus returns on the next frame).

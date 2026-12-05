@@ -17,17 +17,19 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const { data } = await supabase.auth.getUser();
+  // Checked against the project's public key (and refreshed when about to expire), without a call to the sign-in service.
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims?.sub;
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(p));
   const isApi = path.startsWith("/api/");
 
-  if (data.user && data.user.id !== process.env.ALLOWED_USER_ID) {
+  if (userId && userId !== process.env.ALLOWED_USER_ID) {
     await supabase.auth.signOut();
     if (isApi) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
     return NextResponse.redirect(new URL("/login?error=not-allowed", request.url));
   }
-  if (!data.user && !isPublic) {
+  if (!userId && !isPublic) {
     // The MCP endpoint (Phase 3) authenticates with its own bearer token.
     if (path.startsWith("/api/mcp")) return response;
     if (isApi) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
