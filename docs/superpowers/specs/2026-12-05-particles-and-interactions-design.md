@@ -24,21 +24,22 @@ particle**, and wants features that make the physics idea useful for studying.
 3. **Create particles** in one small box (name + kind, kind pre-picked from context, changeable
    among what is allowed there), used by:
    - **map double-click**: empty space → Field; inside a field region but outside hadrons →
-     Hadron (or Lepton); inside a hadron → Quark; on a quark or lepton → Neutrino. The new
+     Hadron (or Lepton); inside a hadron → Quark. Double-click on a particle still opens it; a
+     selected quark or lepton's card has "+ Neutrino" (approved by the user in round 2). The new
      particle stays where it was clicked (pinned).
    - sidebar "+" buttons, the field screen's buttons, and the home page;
    - **⌘K → "New…"** from anywhere (name, kind, search for where it belongs).
 4. **Create interactions by hand.** The interaction kind (strong / EM / weak / Higgs) is always
-   derived from what is joined — never chosen. The user picks an optional **meaning** (mentions,
-   prerequisite of, derived from, uses, example of, related; default "related" for map/list links,
-   "mentions" for text links):
+   derived from what is joined — never chosen. **Interactions have no meanings** (revised in round 2
+   by the user: no mentions / prerequisite of / uses / … anywhere in the UI). In the database, text
+   links keep the `mentions` type and hand-made ones use `related`; neither name is shown.
    - **map**: Shift-drag (or an "Interact" mode button, for touch) from one particle to another;
-     the line previews its kind while dragging; on release a small box asks for the meaning (my call:
+     the line previews its kind while dragging; on release the interaction is made (my call:
      plain drag keeps moving particles, as today).
-   - **inside a particle**: "↗ Link" on selected words now lets you pick the meaning; an
-     **Interactions** section lists every interaction of the particle (both directions, kind,
-     meaning, where it came from) with **+ Add** (pick a particle and a meaning) and remove for
-     ones not tied to words. It replaces today's Backlinks list.
+   - **inside a particle**: "↗ Link" on selected words works as today; an **Interactions** section
+     lists every interaction of the particle (both directions, kind, where it came from) with
+     **+ Add** (pick a particle) and remove for ones not tied to words. It replaces today's
+     Backlinks list.
 5. **Field features:** overview counts (hadrons, quarks, leptons, neutrinos) and the fields it is
    most connected to (its Higgs links); **choose its colour**; **hide from map**; **reorder** its
    hadrons and leptons (drag in the sidebar; the field screen follows the same order).
