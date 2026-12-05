@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
-import { createNodeAction, deleteNodeAction, renameNodeAction } from "@/app/actions";
+import { createNodeAction, deleteNodeAction, renameNodeAction, updateNodeAction } from "@/app/actions";
+import { Symbol } from "./Symbol";
 import { TREE_CHANGED } from "./Sidebar";
 
 function useAction() {
@@ -54,18 +55,36 @@ export function AddNodeForm({ parentId, levelLabel }: { parentId: string | null;
   );
 }
 
-export function NodeTitle({ id, title }: { id: string; title: string }) {
+export function NodeTitle({ id, title, symbol = null }: { id: string; title: string; symbol?: string | null }) {
   const [value, setValue] = useState(title);
+  const [tex, setTex] = useState(symbol ?? "");
+  const [shown, setShown] = useState(symbol ?? "");
   const { error, run } = useAction();
+  const saveSymbol = () => tex.trim() !== shown && run(() => updateNodeAction(id, { symbol: tex }), () => setShown(tex.trim()));
   return (
-    <div>
-      <input
-        aria-label="Title"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onBlur={() => value.trim() && value !== title && run(() => renameNodeAction(id, value))}
-        className="w-full bg-transparent text-3xl font-semibold outline-none"
-      />
+    <div className="space-y-1">
+      <div className="flex items-baseline gap-3">
+        <input
+          aria-label="Title"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onBlur={() => value.trim() && value !== title && run(() => renameNodeAction(id, value))}
+          className="min-w-0 flex-1 bg-transparent text-3xl font-semibold outline-none"
+        />
+        <Symbol tex={shown} className="shrink-0 text-2xl" />
+      </div>
+      <label className="flex items-center gap-2 text-xs text-[var(--muted)]">
+        Symbol
+        <input
+          aria-label="Symbol"
+          value={tex}
+          maxLength={16}
+          placeholder="e.g. \hbar"
+          onChange={(e) => setTex(e.target.value)}
+          onBlur={saveSymbol}
+          className="w-36 rounded border border-[var(--border)] bg-transparent px-1.5 py-0.5 font-mono"
+        />
+      </label>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     </div>
   );

@@ -7,6 +7,7 @@ import { ReviewCount } from "@/components/ReviewCount";
 import { CommandPalette, PaletteButton } from "@/components/CommandPalette";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { THEME_COOKIE } from "@/lib/theme";
+import "katex/dist/katex.min.css";
 import "./globals.css";
 
 const serif = STIX_Two_Text({ variable: "--font-stix", subsets: ["latin"], style: ["normal", "italic"] });

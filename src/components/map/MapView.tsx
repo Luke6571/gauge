@@ -16,6 +16,7 @@ import { colourForField, fieldColour as colourOfField } from "@/lib/theme";
 import { useTheme } from "../use-theme";
 import { FieldCanvas, type FieldCanvasHandle } from "./FieldCanvas";
 import { LineSample } from "./LineSample";
+import { Symbol } from "../Symbol";
 
 type Props = { nodes: MapNode[]; links: MapLink[]; types: { name: string; colour: string }[] };
 
@@ -409,7 +410,7 @@ export function MapView({ nodes, links }: Props) {
         {hov && hov.id !== selected && (
           <div className={`w-60 shadow-2xl ${panel}`} style={{ borderTop: `2px solid ${fieldColour(hov)}` }}>
             <p className="font-mono text-[10.5px] font-medium uppercase tracking-[.1em]" style={{ color: fieldColour(hov) }}>{KIND_OF[particleOf(hov, byId)]}</p>
-            <p className="mt-1 font-serif text-[19px] font-semibold leading-tight">{hov.title}</p>
+            <p className="mt-1 font-serif text-[19px] font-semibold leading-tight">{hov.title} <Symbol tex={hov.symbol} className="ml-1 text-[16px] font-normal" /></p>
             <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">{pathOf(hov)}</p>
             <p className="mt-2 text-[11.5px] text-[var(--muted)]">Click to select · double-click to open</p>
           </div>
@@ -419,7 +420,7 @@ export function MapView({ nodes, links }: Props) {
       {sel && (
         <div role="region" aria-label="Selected" className={`absolute right-5 top-5 w-64 space-y-2 shadow-2xl ${panel}`} style={{ borderTop: `2px solid ${fieldColour(sel)}` }}>
           <p className="font-mono text-[10.5px] font-medium uppercase tracking-[.1em]" style={{ color: fieldColour(sel) }}>{KIND_OF[particleOf(sel, byId)]}</p>
-          <p className="font-serif text-[19px] font-semibold leading-tight">{sel.title}</p>
+          <p className="font-serif text-[19px] font-semibold leading-tight">{sel.title} <Symbol tex={sel.symbol} className="ml-1 text-[16px] font-normal" /></p>
           <p className="text-[12.5px] text-[var(--muted)]">{pathOf(sel)}</p>
           {selLinks.length > 0 && (
             <ul className="space-y-0.5 text-[12px] text-[var(--muted)]">

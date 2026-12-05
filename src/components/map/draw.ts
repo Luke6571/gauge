@@ -2,6 +2,7 @@ import { toScreen, toWorld, type Camera } from "@/lib/map/camera";
 import { feynPoints, SHAPE_OF } from "@/lib/map/feynman";
 import { interactionKind, type Scene, type SceneInteraction, type SceneNode } from "@/lib/map/physics";
 import { gridLevels, rippleSources, warp, type RippleSource } from "@/lib/map/vacuum";
+import { symbolText } from "@/lib/symbol";
 import { fieldColour, type MapTokens, type Theme } from "@/lib/theme";
 
 export type Look = { theme: Theme; tokens: MapTokens; fonts: { serif: string; sans: string; mono: string } };
@@ -33,6 +34,8 @@ export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look:
   const dimmed = (id: string) => !!state.neighbours && !state.neighbours.has(id);
   /** Faded by its half-life, and dimmed when something else is in focus. */
   const bright = (n: SceneNode) => (dimmed(n.id) ? DIM : 1) * n.freshness;
+  /** A particle's name with its symbol after it. */
+  const label = (n: SceneNode) => (n.symbol ? `${n.title}  ${symbolText(n.symbol)}` : n.title);
   const font = (weight: number | string, size: number, family: string, italic = false) =>
     `${italic ? "italic " : ""}${weight} ${size}px ${family}`;
 
@@ -140,7 +143,7 @@ export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look:
       ctx.strokeStyle = c;
       ctx.lineWidth = 1.2;
       ctx.stroke();
-      text(ctx, n.title, p.sx + 7, p.sy + 4, font(400, 11.5, look.fonts.serif, true), t.muted, "left");
+      text(ctx, label(n), p.sx + 7, p.sy + 4, font(400, 11.5, look.fonts.serif, true), t.muted, "left");
     } else if (n.particle === "lepton") {
       circle(ctx, p.sx, p.sy, 12);
       ctx.fillStyle = withAlpha(c, 0.1);
@@ -152,7 +155,7 @@ export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look:
       circle(ctx, p.sx, p.sy, 4);
       ctx.fillStyle = c;
       ctx.fill();
-      text(ctx, n.title, p.sx + 16, p.sy + 4, font(500, 12, look.fonts.sans), t.ink, "left");
+      text(ctx, label(n), p.sx + 16, p.sy + 4, font(500, 12, look.fonts.sans), t.ink, "left");
     } else {
       circle(ctx, p.sx, p.sy, 3.8);
       ctx.fillStyle = c;
@@ -163,7 +166,7 @@ export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look:
       const align: CanvasTextAlign = cx > 0.3 ? "left" : cx < -0.3 ? "right" : "center";
       const tx = align === "left" ? p.sx + 9 : align === "right" ? p.sx - 9 : p.sx;
       const ty = align !== "center" ? p.sy + 4 : Math.sin(a) < 0 ? p.sy - 10 : p.sy + 18;
-      text(ctx, n.title, tx, ty, font(500, 11, look.fonts.sans), t.ink, align);
+      text(ctx, label(n), tx, ty, font(500, 11, look.fonts.sans), t.ink, align);
     }
   }
 
@@ -175,9 +178,9 @@ export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look:
     if (!onScreen(p, r)) continue;
     ctx.globalAlpha = bright(n);
     if (resolved) {
-      text(ctx, n.title, p.sx - r * 0.72, p.sy - r * 0.72 - 4, font(600, 14, look.fonts.serif), col(n), "right");
+      text(ctx, label(n), p.sx - r * 0.72, p.sy - r * 0.72 - 4, font(600, 14, look.fonts.serif), col(n), "right");
     } else {
-      text(ctx, n.title, p.sx, p.sy + 4, font(600, 16, look.fonts.serif), t.ink, "center");
+      text(ctx, label(n), p.sx, p.sy + 4, font(600, 16, look.fonts.serif), t.ink, "center");
       if (r > 40) text(ctx, `${n.children} ${n.children === 1 ? "quark" : "quarks"}`, p.sx, p.sy + 20, font(400, 10, look.fonts.mono), t.muted, "center");
     }
   }
@@ -188,7 +191,7 @@ export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look:
     const p = at.get(r.id)!;
     if (!onScreen(p, r.radius * cam.k)) continue;
     ctx.globalAlpha = 0.85;
-    text(ctx, r.title, p.sx, p.sy + 8, font(600, 26, look.fonts.serif), col(r), "center");
+    text(ctx, label(r), p.sx, p.sy + 8, font(600, 26, look.fonts.serif), col(r), "center");
   }
   if (scene.depth === 0) {
     for (const n of scene.nodes) {
@@ -202,7 +205,7 @@ export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look:
       ctx.strokeStyle = withAlpha(col(n), 0.5);
       ctx.lineWidth = 1;
       ctx.stroke();
-      text(ctx, n.title, p.sx, p.sy + 50, font(600, 24, look.fonts.serif), t.ink, "center");
+      text(ctx, label(n), p.sx, p.sy + 50, font(600, 24, look.fonts.serif), t.ink, "center");
     }
   }
   ctx.globalAlpha = 1;

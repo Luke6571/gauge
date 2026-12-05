@@ -6,7 +6,7 @@ export async function loadGraph(
   sb: SupabaseClient,
 ): Promise<{ nodes: MapNode[]; links: MapLink[]; types: { name: string; colour: string }[] }> {
   const [n, t, l] = await Promise.all([
-    sb.from("nodes").select("id, title, level, parent_id, x, y, pinned, colour, sort_order, excited_at").order("title"),
+    sb.from("nodes").select("id, title, level, parent_id, x, y, pinned, colour, sort_order, excited_at, symbol").order("title"),
     sb.from("link_types").select("id, name, colour").order("name"),
     sb.from("links").select("source_id, target_id, type_id").eq("status", "approved"),
   ]);

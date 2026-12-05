@@ -217,3 +217,21 @@ test("half-life: a decaying particle needs two Excites", async ({ page }) => {
     await cleanup(page, s);
   }
 });
+
+test("a symbol shows after the name", async ({ page }) => {
+  const s = stamp + 6;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Symbol ${s}`, "field");
+    const q = await makeNode(`Planck ${s}`, "concept", field);
+    await page.goto(`/node/${q}`);
+    await page.getByLabel("Symbol", { exact: true }).fill("\\hbar");
+    await page.getByLabel("Title").click();
+    await expect(page.locator("main .katex").first()).toBeVisible();
+    await page.reload();
+    await expect(page.locator("main .katex").first()).toBeVisible();
+    await expect(page.getByLabel("Symbol", { exact: true })).toHaveValue("\\hbar");
+  } finally {
+    await cleanup(page, s);
+  }
+});

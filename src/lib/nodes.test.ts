@@ -131,4 +131,12 @@ describe("updateNode", () => {
     await updateNode(s, "f", { description: "   " });
     expect((await row()).description).toBeNull();
   });
+  it("stores a trimmed symbol and clears a blank one", async () => {
+    const f = fakeSupabase({ nodes: [{ id: "q", level: "concept", title: "Planck", parent_id: "f" }] });
+    await updateNode(f as never, "q", { symbol: "  \\hbar " });
+    expect(f.db().nodes[0].symbol).toBe("\\hbar");
+    await updateNode(f as never, "q", { symbol: "  " });
+    expect(f.db().nodes[0].symbol).toBeNull();
+    await expect(updateNode(f as never, "q", { symbol: "x".repeat(17) })).rejects.toThrow("A symbol is at most 16 characters");
+  });
 });

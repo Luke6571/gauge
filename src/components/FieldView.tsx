@@ -26,7 +26,7 @@ export function FieldView({
   legacy,
   interactions,
 }: {
-  field: Pick<GraphNode, "id" | "title" | "parent_id" | "description" | "colour">;
+  field: Pick<GraphNode, "id" | "title" | "parent_id" | "description" | "colour" | "symbol">;
   colourIndex: number;
   contents: FieldContents;
   legacy: LegacyFieldNote | null;
@@ -66,7 +66,7 @@ export function FieldView({
         </span>
         <DeleteNodeButton id={field.id} parentId={field.parent_id} />
       </div>
-      <NodeTitle id={field.id} title={field.title} />
+      <NodeTitle key={field.id} id={field.id} title={field.title} symbol={field.symbol ?? null} />
 
       <label className="block space-y-1">
         <span className="sr-only">Description</span>

@@ -51,7 +51,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
         <DeleteNodeButton id={node.id} parentId={node.parent_id} />
         <Excite key={node.id} id={node.id} initial={halflife} />
       </div>
-      <NodeTitle id={node.id} title={node.title} />
+      <NodeTitle key={node.id} id={node.id} title={node.title} symbol={node.symbol ?? null} />
       <Interactions key={node.id} nodeId={node.id} initial={interactions} />
       <div className="-mx-12 pt-4">
         <NoteEditor key={page.id} noteId={page.id} nodeId={node.id} initialContent={page.content} existingIds={existingIds} suggestions={suggestions} updatedAt={page.updated_at} />

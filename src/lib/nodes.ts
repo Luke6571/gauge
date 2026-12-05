@@ -3,6 +3,7 @@ import { releaseFiles } from "@/lib/files";
 import type { GraphNode, NodeLevel, StoredFile } from "@/lib/types";
 
 import { allowedChildLevels, childLevel, LEVELS } from "@/lib/levels";
+import { cleanSymbol } from "@/lib/symbol";
 import { kindOfLevel, kindsUnder, levelOf, type ParticleKind } from "@/lib/particles";
 
 export type { NodeLevel };
@@ -73,14 +74,17 @@ export async function createParticle(sb: SupabaseClient, input: NewParticle): Pr
   return data as GraphNode;
 }
 
-/** Change a particle's description, colour (fields) or whether it is hidden from the map (fields). */
+export type NodePatch = { description?: string | null; symbol?: string | null; colour?: string | null; hidden?: boolean };
+
+/** Change a particle's description, symbol, colour (fields) or whether it is hidden from the map (fields). */
 export async function updateNode(
   sb: SupabaseClient,
   id: string,
-  patch: { description?: string | null; colour?: string | null; hidden?: boolean },
+  patch: NodePatch,
 ): Promise<void> {
   const row: Record<string, unknown> = { ...patch };
   if ("description" in patch) row.description = clean(patch.description);
+  if ("symbol" in patch) row.symbol = cleanSymbol(patch.symbol);
   const { error } = await sb.from("nodes").update(row).eq("id", id);
   if (error) throw error;
 }

@@ -35,7 +35,7 @@ export async function createParticleAction(input: nodes.NewParticle) {
   return run(async () => nodes.createParticle((await requireOwner()).supabase, input), "/");
 }
 
-export async function updateNodeAction(id: string, patch: { description?: string | null; colour?: string | null; hidden?: boolean }) {
+export async function updateNodeAction(id: string, patch: nodes.NodePatch) {
   return run(async () => nodes.updateNode((await requireOwner()).supabase, id, patch), `/node/${id}`);
 }
 
