@@ -58,3 +58,61 @@ test("inline code from the toolbar button", async ({ page }) => {
     await cleanup(page, s);
   }
 });
+
+test("inline math: type LaTeX with a live preview beside it", async ({ page }) => {
+  const s = stamp + 3;
+  await signIn(page);
+  try {
+    await quarkPage(page, s, ["the norm is"]);
+    page.on("dialog", (d) => {
+      throw new Error(`unexpected browser dialog: ${d.message()}`);
+    });
+    await page.getByText("the norm is").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" /inline math");
+    await page.keyboard.press("Enter");
+    const box = page.getByRole("dialog", { name: "Inline math" });
+    const input = box.getByRole("textbox", { name: "LaTeX" });
+    await expect(input).toBeFocused();
+    await page.keyboard.type("x^2");
+    const preview = box.getByTestId("math-preview");
+    await expect(preview.locator(".katex")).toBeVisible();
+    const i = (await input.boundingBox())!;
+    expect((await preview.boundingBox())!.x).toBeGreaterThanOrEqual(i.x + i.width);
+    await page.keyboard.press("Enter");
+    await expect(box).toHaveCount(0);
+    const editor = page.locator(".bn-editor").first();
+    await expect(editor.locator(".katex")).toHaveCount(1);
+    await page.keyboard.type(" done");
+    await expect(editor).toContainText("done");
+    expect(await editor.locator("p").first().evaluate((p) => p.textContent!.trim().endsWith("done"))).toBe(true);
+
+    // Clicking it opens the box; Escape keeps the old LaTeX
+    await editor.locator(".katex").click();
+    await expect(input).toHaveValue("x^2");
+    await input.fill("y");
+    await page.keyboard.press("Escape");
+    await expect(box).toHaveCount(0);
+    await editor.locator(".katex").click();
+    await expect(input).toHaveValue("x^2");
+    await page.keyboard.press("Escape");
+
+    // A new one cancelled with Escape leaves nothing behind
+    await page.getByText("done").click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/inline math");
+    await page.keyboard.press("Enter");
+    await expect(input).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(editor.locator(".katex")).toHaveCount(1);
+    await expect(editor.getByText("New equation")).toHaveCount(0);
+
+    // Dollar signs are just text
+    await page.keyboard.type("costs $5 and $10 today");
+    await expect(editor).toContainText("costs $5 and $10 today");
+    await expect(editor.locator(".katex")).toHaveCount(1);
+  } finally {
+    await cleanup(page, s);
+  }
+});

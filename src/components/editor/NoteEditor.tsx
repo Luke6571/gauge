@@ -98,20 +98,17 @@ function mathItems(editor: GaugeEditor) {
     },
     {
       title: "Equation",
-      subtext: "Display LaTeX ($$…$$)",
-      aliases: ["latex", "math", "$$", "formula"],
+      subtext: "A LaTeX equation on its own line",
+      aliases: ["latex", "math", "formula", "equation"],
       group: "Math",
       onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type: "equation" }),
     },
     {
       title: "Inline math",
-      subtext: "LaTeX inside the line ($…$)",
-      aliases: ["$", "inline latex"],
+      subtext: "LaTeX inside the line, with a live preview",
+      aliases: ["inline latex", "inline equation"],
       group: "Math",
-      onItemClick: () => {
-        const tex = window.prompt("Inline LaTeX", "");
-        if (tex) editor.insertInlineContent([{ type: "math", props: { tex } }, " "]);
-      },
+      onItemClick: () => editor.insertInlineContent([{ type: "math", props: { tex: "" } }]),
     },
   ];
 }
