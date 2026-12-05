@@ -18,7 +18,7 @@ export default function PdfViewer({ fileId }: { fileId: string }) {
   if (error) return <p role="alert" className="text-sm text-red-600">Could not open this PDF: {error}</p>;
 
   return (
-    <div className="max-h-[80vh] overflow-y-auto rounded border bg-neutral-50 p-2">
+    <div className="max-h-[80vh] overflow-y-auto rounded border bg-[var(--chip)] p-2">
       <Document
         file={`/api/files/${fileId}`}
         onLoadSuccess={({ numPages }) => setPages(numPages)}

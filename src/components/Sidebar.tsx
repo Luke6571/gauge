@@ -10,7 +10,7 @@ import { fieldColour } from "@/lib/theme";
 import type { GraphNode } from "@/lib/types";
 import { CreateParticleBox, type CreateParent } from "./CreateParticleBox";
 import { ParticleGlyph } from "./ParticleGlyph";
-import { useSurfaceTheme } from "./use-theme";
+import { useTheme } from "./use-theme";
 import { ancestorIds, buildTree, type TreeItem } from "./sidebar-tree";
 
 export const TREE_CHANGED = "gauge:tree-changed";
@@ -34,7 +34,7 @@ export function Sidebar() {
   const [open, setOpen] = useState<Set<string>>(readOpen);
   const [version, setVersion] = useState(0);
   const [creating, setCreating] = useState<{ parent: CreateParent | null; kinds: ParticleKind[]; fieldOptions?: boolean } | null>(null);
-  const theme = useSurfaceTheme();
+  const theme = useTheme();
   // Dragging one of a field's hadrons or leptons: which one, and the row it would land before.
   const saves = useRef(oneAtATime());
   const [saving, setSaving] = useState(0);

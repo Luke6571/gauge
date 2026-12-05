@@ -5,11 +5,11 @@ import type { Decaying } from "@/lib/halflife";
 import { fieldColour } from "@/lib/theme";
 import { Excite } from "./Excite";
 import { ParticleGlyph } from "./ParticleGlyph";
-import { useSurfaceTheme } from "./use-theme";
+import { useTheme } from "./use-theme";
 
 /** Particles whose half-life has run down: excite them to bring them back. */
 export function DecayingList({ items, fieldOrder }: { items: Decaying[]; fieldOrder: string[] }) {
-  const theme = useSurfaceTheme();
+  const theme = useTheme();
   return (
     <section aria-label="Decaying" className="space-y-2">
       <h2 className="font-serif text-lg">Decaying</h2>

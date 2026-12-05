@@ -52,7 +52,7 @@ export function FileUpload({ nodeId }: { nodeId: string }) {
       </label>
       {progress !== null && (
         <div className="mt-2 h-2 w-full rounded bg-[var(--chip)]">
-          <div className="h-2 rounded bg-[var(--chip)]0" style={{ width: `${Math.round(progress * 100)}%` }} />
+          <div className="h-2 rounded bg-[var(--accent)]" style={{ width: `${Math.round(progress * 100)}%` }} />
         </div>
       )}
       {error && <p role="alert" className="mt-2 text-red-600">{error}</p>}

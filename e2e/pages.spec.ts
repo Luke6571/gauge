@@ -576,6 +576,11 @@ test("dark theme: a particle page has no light surfaces", async ({ page }) => {
     expect(await groundLuminance(peek)).toBeLessThan(0.3);
     if (process.env.SHOTS) await page.screenshot({ path: "docs/superpowers/screenshots/round5-dark.png" });
 
+    // The storage meter's fill is drawn (it is a coloured bar on the chip)
+    await page.goto("/settings");
+    const fills = page.locator("main .h-2.rounded > .h-2");
+    if (await fills.count()) expect(await fills.first().evaluate((e) => getComputedStyle(e).backgroundColor)).not.toMatch(/rgba\(0, 0, 0, 0\)/);
+
     // Light theme still works
     await setTheme(page, "light");
     await page.goto(`/node/${q}`);

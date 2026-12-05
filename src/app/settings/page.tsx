@@ -18,7 +18,7 @@ async function StorageMeter() {
           </div>
           <div className="mt-1 h-2 rounded bg-[var(--chip)]">
             <div
-              className={`h-2 rounded ${r.percent >= 90 ? "bg-red-500/100" : "bg-[var(--chip)]0"}`}
+              className={`h-2 rounded ${r.percent >= 90 ? "bg-red-500" : "bg-[var(--accent)]"}`}
               style={{ width: `${r.percent}%` }}
             />
           </div>
