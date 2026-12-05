@@ -29,19 +29,20 @@ async function nodesWithParents(sb: SupabaseClient, ids: string[]): Promise<Map<
   return new Map(rows.map((r) => [r.id, { ...r, kind: kindOf(r.level, r.parent_id ? (parentLevel.get(r.parent_id) ?? null) : null) }]));
 }
 
-/** Every approved interaction of a particle, both ways, strongest kinds first. */
+/** Every interaction of a particle that highlighted words make, both ways, strongest kinds first. */
 export async function listInteractions(sb: SupabaseClient, nodeId: string): Promise<Interaction[]> {
   const cols = "id, source_id, target_id, origin, evidence";
   const [out, inn] = await Promise.all([
-    sb.from("links").select(cols).eq("source_id", nodeId).eq("status", "approved"),
-    sb.from("links").select(cols).eq("target_id", nodeId).eq("status", "approved"),
+    sb.from("links").select(cols).eq("source_id", nodeId).eq("status", "approved").eq("origin", "text"),
+    sb.from("links").select(cols).eq("target_id", nodeId).eq("status", "approved").eq("origin", "text"),
   ]);
   if (out.error) throw out.error;
   if (inn.error) throw inn.error;
+  const seen = new Set<string>();
   const rows = [
     ...((out.data ?? []) as LinkRow[]).map((r) => ({ r, direction: "out" as const, otherId: r.target_id })),
     ...((inn.data ?? []) as LinkRow[]).map((r) => ({ r, direction: "in" as const, otherId: r.source_id })),
-  ];
+  ].filter((x) => !seen.has(`${x.direction}:${x.otherId}`) && !!seen.add(`${x.direction}:${x.otherId}`));
   const nodes = await nodesWithParents(sb, [nodeId, ...new Set(rows.map((x) => x.otherId))]);
   const self = nodes.get(nodeId);
   if (!self) return [];

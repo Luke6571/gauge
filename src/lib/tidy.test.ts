@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/storage", () => ({ deleteObject: async () => {} }));
 import { fakeSupabase } from "../../test/fakes/supabase";
 import { highlightedIds, highlightLine } from "./note-blocks";
-import { attachWordlessNeutrinos, deleteHandMade, neutrinosNeedingLines, tidyState, turnIntoWords, unlinkFieldWords } from "./tidy";
+import { attachWordlessNeutrinos, backfillTextLinks, deleteHandMade, neutrinosNeedingLines, tidyState, turnIntoWords, unlinkFieldWords } from "./tidy";
 
 const toField = { type: "paragraph", props: {}, content: [{ type: "text", text: "in " }, { type: "nodeLink", props: { targetId: "maths" }, content: [{ type: "text", text: "maths" }] }], children: [] };
 
@@ -108,5 +108,36 @@ describe("neutrinosNeedingLines", () => {
     s.db().notes.push({ id: "nu", node_id: "up", content: [fromUp], plain_text: "down" });
     const list = [{ id: "up", title: "Spin up" }, { id: "down", title: "Spin down" }];
     expect(await neutrinosNeedingLines(s as never, list)).toEqual([{ id: "up", title: "Spin up" }]);
+  });
+});
+
+describe("backfillTextLinks", () => {
+  const pair = (targetId: string) => ({ type: "paragraph", props: {}, content: [{ type: "nodeLink", props: { targetId }, content: [{ type: "text", text: targetId }] }], children: [] });
+  const s = () =>
+    fakeSupabase({
+      link_types: [{ id: "M", name: "mentions" }, { id: "R", name: "related" }],
+      nodes: [{ id: "a" }, { id: "b" }, { id: "c" }],
+      notes: [{ id: "na", node_id: "a", content: [pair("b")] }],
+      links: [
+        { id: "m1", source_id: "a", target_id: "b", type_id: "R", status: "approved", origin: "manual" },
+        { id: "m2", source_id: "a", target_id: "c", type_id: "R", status: "approved", origin: "manual" },
+        { id: "m3", source_id: "b", target_id: "a", type_id: "R", status: "approved", origin: "ai" },
+      ],
+    });
+  it("adds a text row for a hand-made interaction whose source note highlights the target, once", async () => {
+    const db = s();
+    expect(await backfillTextLinks(db as never)).toEqual({ added: 1 });
+    expect(db.db().links.filter((l) => l.origin === "text").map((l) => `${l.source_id}>${l.target_id}:${l.type_id}`)).toEqual(["a>b:M"]);
+    expect(await backfillTextLinks(db as never)).toEqual({ added: 0 });
+  });
+});
+
+describe("tidyState with words", () => {
+  it("does not list a hand-made interaction whose words exist", async () => {
+    const db = world();
+    db.db().notes.push({ id: "nq", node_id: "born", content: [{ type: "paragraph", props: {}, content: [{ type: "nodeLink", props: { targetId: "spin" }, content: [{ type: "text", text: "spin" }] }], children: [] }] });
+    db.db().notes.splice(db.db().notes.findIndex((n) => n.id === "nb"), 1);
+    db.db().links.push({ id: "m9", source_id: "born", target_id: "spin", type_id: "R", status: "approved", origin: "manual" });
+    expect((await tidyState(db as never)).handMade.map((h) => h.id)).not.toContain("m9");
   });
 });

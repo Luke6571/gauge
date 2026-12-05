@@ -48,7 +48,8 @@ export function extractLinks(content: unknown[]): ExtractedLink[] {
 }
 
 /**
- * Make the interactions this particle's text makes match its text. Only rows that came from the text
+ * Make the interactions this particle's text makes match its text. Words always get their own text row,
+ * even where a hand-made or AI interaction joins the pair. Only rows that came from the text
  * are ever removed: hand-made and AI interactions stay. An AI suggestion the user links by hand is
  * approved and becomes a text link.
  */
@@ -82,23 +83,7 @@ export async function syncTextLinks(sb: SupabaseClient, sourceId: string, links:
     if (delErr) throw delErr;
   }
 
-  // Particles this one already interacts with by hand or through AI (any direction): the text adds nothing there.
-  const others = [...wanted.keys()];
-  const [outRows, inRows] = others.length
-    ? await Promise.all([
-        sb.from("links").select("target_id, origin").eq("source_id", sourceId).eq("status", "approved").in("target_id", others),
-        sb.from("links").select("source_id, origin").eq("target_id", sourceId).eq("status", "approved").in("source_id", others),
-      ])
-    : [{ data: [], error: null }, { data: [], error: null }];
-  if (outRows.error) throw outRows.error;
-  if (inRows.error) throw inRows.error;
-  const joined = new Set([
-    ...((outRows.data ?? []) as { target_id: string; origin: string | null }[]).filter((r) => r.origin !== "text").map((r) => r.target_id),
-    ...((inRows.data ?? []) as { source_id: string; origin: string | null }[]).filter((r) => r.origin !== "text").map((r) => r.source_id),
-  ]);
-
   for (const [targetId, l] of wanted) {
-    if (joined.has(targetId)) continue;
     const evidence = { text: l.text, blockId: l.blockId, targetBlockId: l.targetBlockId };
     const row = existing.find((r) => r.target_id === targetId);
     const { error: writeErr } = row

@@ -8,7 +8,7 @@ export async function loadGraph(
   const [n, t, l] = await Promise.all([
     sb.from("nodes").select("id, title, level, parent_id, x, y, pinned, colour, sort_order, excited_at, symbol, hidden").order("title"),
     sb.from("link_types").select("id, name, colour").order("name"),
-    sb.from("links").select("source_id, target_id, type_id").eq("status", "approved"),
+    sb.from("links").select("source_id, target_id, type_id").eq("status", "approved").eq("origin", "text"),
   ]);
   for (const r of [n, t, l]) if (r.error) throw r.error;
   const nodes = (n.data ?? []) as MapNode[];

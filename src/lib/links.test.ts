@@ -70,13 +70,13 @@ describe("syncTextLinks", () => {
     await syncTextLinks(s as never, "S", []);
     expect(s.db().links.map((r) => r.target_id).sort()).toEqual(["T1", "T2"]);
   });
-  it("adds no text link where a hand-made interaction already joins the two, either way round", async () => {
+  it("writes a text row even when a hand-made interaction already joins the two, either way round", async () => {
     const s = db([
       { id: "h1", source_id: "S", target_id: "T1", type_id: "R", status: "approved", origin: "manual" },
       { id: "h2", source_id: "T2", target_id: "S", type_id: "R", status: "approved", origin: "manual" },
     ]);
     await syncTextLinks(s as never, "S", [ex("T1"), ex("T2"), ex("T3")]);
-    expect(s.db().links.map((r) => `${r.source_id}>${r.target_id}:${r.origin}`).sort()).toEqual(["S>T1:manual", "S>T3:text", "T2>S:manual"]);
+    expect(s.db().links.map((r) => `${r.source_id}>${r.target_id}:${r.origin}`).sort()).toEqual(["S>T1:manual", "S>T1:text", "S>T2:text", "S>T3:text", "T2>S:manual"]);
   });
   it("stores the phrase as evidence", async () => {
     const s = db([]);
