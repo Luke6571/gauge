@@ -7,6 +7,7 @@ import type { NodeLevel } from "@/lib/types";
 import * as fields from "@/lib/fields";
 import * as halflife from "@/lib/halflife";
 import * as moves from "@/lib/moves";
+import * as tidy from "@/lib/tidy";
 import * as interactions from "@/lib/interactions";
 import * as notes from "@/lib/notes";
 import * as samples from "@/lib/samples";
@@ -162,5 +163,22 @@ export async function reorderAction(parentId: string, ids: string[]) {
     await nodes.setOrder((await requireOwner()).supabase, parentId, ids);
     revalidatePath("/map");
     revalidatePath(`/node/${parentId}`);
+  }, "/");
+}
+
+// One-off tidy-up: every interaction comes from words.
+export async function turnIntoWordsAction(ids: string[]) {
+  return run(async () => tidy.turnIntoWords((await requireOwner()).supabase, ids), "/");
+}
+
+export async function deleteHandMadeAction(ids: string[]) {
+  return run(async () => tidy.deleteHandMade((await requireOwner()).supabase, ids), "/");
+}
+
+export async function tidyTextAction() {
+  return run(async () => {
+    const { supabase } = await requireOwner();
+    await tidy.unlinkFieldWords(supabase);
+    await tidy.attachWordlessNeutrinos(supabase);
   }, "/");
 }

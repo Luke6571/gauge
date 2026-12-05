@@ -365,3 +365,27 @@ test("quick neutrinos: jot one-liners, open later", async ({ page }) => {
     await cleanup(page, s);
   }
 });
+
+test("tidy: turn a hand-made interaction into words", async ({ page }) => {
+  const s = stamp + 11;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Tidy ${s}`, "field");
+    const a = await makeNode(`Pauli ${s}`, "concept", field);
+    const b = await makeNode(`Born ${s}`, "concept", field);
+    const { data: type } = await admin().from("link_types").select("id").eq("name", "related").single();
+    await admin().from("links").insert({ source_id: a, target_id: b, type_id: type!.id, status: "approved", origin: "manual", owner_id: process.env.ALLOWED_USER_ID });
+
+    await page.goto("/");
+    await page.getByRole("note").getByRole("link", { name: "Tidy up" }).click();
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("button", { name: `Turn Pauli ${s} → Born ${s} into words` }).click();
+    await expect(page.getByRole("button", { name: `Turn Pauli ${s} → Born ${s} into words` })).toHaveCount(0);
+
+    await page.goto(`/node/${a}`);
+    await expect(page.locator(".gauge-link", { hasText: `Born ${s}` })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Interactions" })).toContainText(`Born ${s}`);
+  } finally {
+    await cleanup(page, s);
+  }
+});
