@@ -32,6 +32,14 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   const before = exciteState({ level: node.level, excited_at: node.excited_at ?? now.toISOString(), excite_pending_at: node.excite_pending_at ?? null }, now);
   const halflife = before.decaying ? before : exciteState({ level: node.level, excited_at: now.toISOString(), excite_pending_at: null }, now);
   const kind = kindOf(node.level, ancestors.at(-1)?.level ?? null);
+  // Where the words in this note are, for Interact → Create.
+  const here = {
+    id: node.id,
+    kind,
+    fieldId: ancestors[0]?.id ?? node.id,
+    hadronId: kind === "hadron" ? node.id : kind === "quark" ? node.parent_id : null,
+    neutrinoParentId: kind === "neutrino" ? (node.parent_id ?? node.id) : node.id,
+  };
   const [page, interactions, children] = await Promise.all([getPage(supabase, id), listInteractions(supabase, id), listChildren(supabase, id)]);
   const pending = await listPending(supabase, id);
   const suggestions = pending.links
@@ -61,7 +69,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
         <QuickNeutrinos key={`nu-${node.id}`} parentId={node.id} initial={children.map((c) => ({ id: c.id, title: c.title, symbol: c.symbol ?? null }))} />
       )}
       <div className="-mx-12 pt-4">
-        <NoteEditor key={page.id} noteId={page.id} nodeId={node.id} initialContent={page.content} existingIds={existingIds} suggestions={suggestions} updatedAt={page.updated_at} />
+        <NoteEditor key={page.id} here={here} noteId={page.id} nodeId={node.id} initialContent={page.content} existingIds={existingIds} suggestions={suggestions} updatedAt={page.updated_at} />
       </div>
     </main>
   );

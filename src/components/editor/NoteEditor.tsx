@@ -9,12 +9,13 @@ import { BlockNoteView } from "@blocknote/mantine";
 import { FormattingToolbarController, getDefaultReactSlashMenuItems, SuggestionMenuController, useCreateBlockNote } from "@blocknote/react";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { rejectLinkAction, saveNoteAction, searchLinkTargetsAction } from "@/app/actions";
+import { createForInteractAction, rejectLinkAction, saveNoteAction, searchHadronsAction, searchLinkTargetsAction } from "@/app/actions";
+import { TREE_CHANGED } from "../Sidebar";
 import { INTERACTIONS_CHANGED } from "../Interactions";
 import type { LinkTarget } from "@/lib/notes";
 import { PAGE_CHANGED } from "@/lib/page-changed";
 import { uploadFile } from "@/lib/upload-client";
-import { LinkPicker } from "./link-picker";
+import { InteractPicker, type CreateRequest, type Here } from "./link-picker";
 import { GaugeFormattingToolbar, type SelectionForLink } from "./link-toolbar";
 import { groupItems } from "./menu-groups";
 import { ExistingPagesContext } from "./node-link";
@@ -86,7 +87,9 @@ export function NoteEditor({
   existingIds,
   suggestions = [],
   updatedAt,
+  here,
 }: {
+  here: Here;
   updatedAt?: string;
   noteId: string;
   nodeId: string;
@@ -110,6 +113,19 @@ export function NoteEditor({
       return res.ok ? res.data : [];
     },
     [nodeId],
+  );
+  const searchHadrons = useCallback(async (q: string) => {
+    const res = await searchHadronsAction(q);
+    return res.ok ? res.data : [];
+  }, []);
+  const createTarget = useCallback(
+    async (req: CreateRequest) => {
+      const res = await createForInteractAction(here, req);
+      if (!res.ok) throw new Error(res.error);
+      window.dispatchEvent(new Event(TREE_CHANGED));
+      return res.data;
+    },
+    [here],
   );
   useScrollToHash();
   const [doc, setDoc] = useState<unknown[]>(initialContent);
@@ -220,9 +236,12 @@ export function NoteEditor({
       </ExistingPagesContext.Provider>
       {linking &&
         createPortal(
-          <LinkPicker
+          <InteractPicker
             initialQuery={linking.text}
+            here={here}
             search={search}
+            searchHadrons={searchHadrons}
+            create={createTarget}
             style={{ position: "fixed", top: linking.top, left: linking.left }}
             onClose={() => setLinking(null)}
             onPick={(t) => {

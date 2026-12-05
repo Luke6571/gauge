@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { LinkPicker } from "./link-picker";
+import { InteractPicker, type Here } from "./link-picker";
 
 afterEach(cleanup);
 
 const page = { nodeId: "T", nodeTitle: "Quantum Tunneling", level: "concept" as const, blockId: "", heading: "" };
 const section = { ...page, blockId: "h1", heading: "In stellar cores" };
+const here: Here = { id: "Q", kind: "quark", fieldId: "F", hadronId: "H", neutrinoParentId: "Q" };
+const hadrons = [{ id: "H2", title: "Spectral theory" }, { id: "H", title: "Spin" }];
+const LinkPicker = (p: Omit<Parameters<typeof InteractPicker>[0], "here" | "create" | "searchHadrons"> & Partial<Parameters<typeof InteractPicker>[0]>) => (
+  <InteractPicker here={here} create={vi.fn()} searchHadrons={async () => hadrons} {...p} />
+);
 
 describe("LinkPicker", () => {
   it("searches for the selected words straight away and lists pages and sections", async () => {
@@ -38,5 +43,49 @@ describe("LinkPicker", () => {
   it("says so when nothing matches", async () => {
     render(<LinkPicker initialQuery="zzz" search={async () => []} onPick={vi.fn()} onClose={vi.fn()} />);
     expect(await screen.findByText("No matching particles")).toBeTruthy();
+  });
+
+  it("offers to create the particle when no name matches exactly", async () => {
+    render(<LinkPicker initialQuery="2x2 determinant" search={async () => [page]} onPick={vi.fn()} onClose={vi.fn()} />);
+    const group = await screen.findByRole("group", { name: "Create “2x2 determinant”" });
+    expect(["Neutrino", "Lepton", "Quark…"].every((n) => group.querySelector(`[aria-label="${n}"]`))).toBe(true);
+  });
+
+  it("offers nothing to create when a particle already has that name", async () => {
+    render(<LinkPicker initialQuery="quantum TUNNELING" search={async () => [page]} onPick={vi.fn()} onClose={vi.fn()} />);
+    await screen.findByRole("option", { name: "Quantum Tunneling" });
+    expect(screen.queryByRole("group", { name: /Create/ })).toBeNull();
+  });
+
+  it("creates a neutrino and links the words to it", async () => {
+    const made = { ...page, nodeId: "N", nodeTitle: "2x2 determinant", level: "detail" as const };
+    const create = vi.fn(async () => made);
+    const onPick = vi.fn();
+    render(<LinkPicker initialQuery="2x2 determinant" search={async () => []} create={create} onPick={onPick} onClose={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Neutrino" }));
+    await waitFor(() => expect(onPick).toHaveBeenCalledWith(made));
+    expect(create).toHaveBeenCalledWith({ kind: "neutrino", name: "2x2 determinant" });
+  });
+
+  it("for a quark, asks which hadron: its own first, or a new one", async () => {
+    const create = vi.fn(async () => page);
+    render(<LinkPicker initialQuery="Trace" search={async () => []} create={create} onPick={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Quark…" }));
+    const options = await screen.findAllByRole("option");
+    expect(options.map((o) => o.getAttribute("aria-label"))).toEqual(["Spin", "Spectral theory"]);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Which hadron?" }), { target: { value: "spin" } });
+    await screen.findByRole("option", { name: "Spin" });
+    expect(screen.queryByRole("button", { name: /New hadron/ })).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Which hadron?" }), { target: { value: "Traces" } });
+    fireEvent.click(await screen.findByRole("button", { name: "New hadron “Traces”" }));
+    await waitFor(() => expect(create).toHaveBeenCalledWith({ kind: "quark", name: "Trace", hadron: { newTitle: "Traces" } }));
+  });
+
+  it("puts a quark in a chosen hadron", async () => {
+    const create = vi.fn(async () => page);
+    render(<LinkPicker initialQuery="Trace" search={async () => []} create={create} onPick={vi.fn()} onClose={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Quark…" }));
+    fireEvent.mouseDown(await screen.findByRole("option", { name: "Spectral theory" }));
+    await waitFor(() => expect(create).toHaveBeenCalledWith({ kind: "quark", name: "Trace", hadron: { id: "H2" } }));
   });
 });

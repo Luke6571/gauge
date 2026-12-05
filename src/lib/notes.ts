@@ -25,7 +25,8 @@ export async function getPage(sb: SupabaseClient, nodeId: string): Promise<Note>
 /** For "Link to page": pages whose title matches, then headings (sections) whose text matches. */
 export async function searchLinkTargets(sb: SupabaseClient, query: string, excludeId?: string, limit = 12): Promise<LinkTarget[]> {
   const q = query.trim().replace(/[%_]/g, "");
-  let pageQuery = sb.from("nodes").select("id, title, level").order("title").limit(limit);
+  // Fields connect only through their particles, so they are never something words point at.
+  let pageQuery = sb.from("nodes").select("id, title, level").neq("level", "field").order("title").limit(limit);
   if (q) pageQuery = pageQuery.ilike("title", `%${q}%`);
   if (excludeId) pageQuery = pageQuery.neq("id", excludeId);
   const { data: pageRows, error } = await pageQuery;
@@ -49,7 +50,7 @@ export async function searchLinkTargets(sb: SupabaseClient, query: string, exclu
   if (oErr) throw oErr;
   const byId = new Map(((owners ?? []) as GraphNode[]).map((n) => [n.id, n]));
   const sections: LinkTarget[] = headingRows
-    .filter((r) => byId.has(r.node_id))
+    .filter((r) => byId.has(r.node_id) && byId.get(r.node_id)!.level !== "field")
     .map((r) => ({ nodeId: r.node_id, nodeTitle: byId.get(r.node_id)!.title, level: byId.get(r.node_id)!.level, blockId: r.block_id, heading: r.heading }));
   return [...pages, ...sections].slice(0, limit);
 }

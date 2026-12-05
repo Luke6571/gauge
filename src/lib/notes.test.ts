@@ -177,3 +177,11 @@ describe("writeNote", () => {
     expect(s.db().links).toEqual([expect.objectContaining({ source_id: "q", target_id: "x", origin: "text", status: "approved" })]);
   });
 });
+
+describe("Interact's search", () => {
+  it("never offers a field", async () => {
+    const s = fakeSupabase({ nodes: [{ id: "F", title: "Spin physics", level: "field" }, { id: "Q", title: "Spin", level: "concept" }] }, [], { search_headings: () => [] });
+    const r = await searchLinkTargets(s as never, "spin");
+    expect(r.map((t) => t.nodeId)).toEqual(["Q"]);
+  });
+});

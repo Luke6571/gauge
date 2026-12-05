@@ -170,3 +170,34 @@ export async function tidyTextAction() {
     await tidy.attachWordlessNeutrinos(supabase);
   }, "/");
 }
+
+export async function searchHadronsAction(query: string) {
+  return run(async () => {
+    const { supabase } = await requireOwner();
+    let q = supabase.from("nodes").select("id, title").eq("level", "topic").order("title").limit(20);
+    const clean = query.trim().replace(/[%_]/g, "");
+    if (clean) q = q.ilike("title", `%${clean}%`);
+    const { data, error } = await q;
+    if (error) throw error;
+    return (data ?? []) as { id: string; title: string }[];
+  });
+}
+
+/** Interact → Create: make the particle the highlighted words will point at (a quark may need a new hadron first). */
+export async function createForInteractAction(here: import("@/components/editor/link-picker").Here, req: import("@/components/editor/link-picker").CreateRequest) {
+  return run(async () => {
+    const { supabase } = await requireOwner();
+    let made;
+    if (req.kind === "quark") {
+      const hadronId =
+        "id" in req.hadron ? req.hadron.id : (await nodes.createParticle(supabase, { title: req.hadron.newTitle, parentId: here.fieldId, kind: "hadron" })).id;
+      made = await nodes.createParticle(supabase, { title: req.name, parentId: hadronId, kind: "quark" });
+    } else if (req.kind === "neutrino") {
+      made = await nodes.createParticle(supabase, { title: req.name, parentId: here.neutrinoParentId, kind: "neutrino" });
+    } else {
+      made = await nodes.createParticle(supabase, { title: req.name, parentId: here.fieldId, kind: "lepton" });
+    }
+    revalidatePath("/map");
+    return { nodeId: made.id, nodeTitle: made.title, level: made.level, blockId: "", heading: "" };
+  }, "/");
+}

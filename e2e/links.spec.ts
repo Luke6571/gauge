@@ -41,7 +41,7 @@ test("selecting a phrase links it to a section of another particle; interactions
     await page.keyboard.type("Protons fuse via quantum tunneling");
     // Select the words "quantum tunneling" and link them from the toolbar
     for (let i = 0; i < "quantum tunneling".length; i++) await page.keyboard.press("Shift+ArrowLeft");
-    await page.getByRole("button", { name: "Link to particle" }).click();
+    await page.getByRole("button", { name: "Interact" }).click();
     const box = page.getByRole("searchbox");
     await expect(box).toHaveValue("quantum tunneling");
     await box.fill(`stellar cores ${stamp}`);
@@ -89,5 +89,35 @@ test("selecting a phrase links it to a section of another particle; interactions
     await expect(page.getByRole("region", { name: "Interactions" })).toContainText("No interactions yet");
   } finally {
     await cleanup(page, stamp);
+  }
+});
+
+test("interact can create a quark in a new hadron", async ({ page }) => {
+  const s = stamp + 1;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Create ${s}`, "field");
+    const hadron = await makeNode(`Matrices ${s}`, "topic", field);
+    const q = await makeNode(`Eigenvalues ${s}`, "concept", hadron);
+    await page.goto(`/node/${q}`);
+    await page.waitForLoadState("networkidle");
+    await page.locator(".bn-editor").first().click();
+    await page.keyboard.type(`Uses the trace ${s}`);
+    for (let i = 0; i < `trace ${s}`.length; i++) await page.keyboard.press("Shift+ArrowLeft");
+    await page.getByRole("button", { name: "Interact" }).click();
+    const picker = page.getByRole("dialog", { name: "Interact" });
+    await picker.getByRole("button", { name: "Quark…" }).click();
+    await picker.getByRole("searchbox", { name: "Which hadron?" }).fill(`Traces ${s}`);
+    await picker.getByRole("button", { name: `New hadron “Traces ${s}”` }).click();
+
+    await expect(page.locator(".bn-editor .gauge-link")).toHaveText(`trace ${s}`);
+    await waitSaved(page);
+    const { data: made } = await admin().from("nodes").select("level, parent_id").eq("title", `trace ${s}`).single();
+    const { data: newHadron } = await admin().from("nodes").select("id, level, parent_id").eq("title", `Traces ${s}`).single();
+    expect(newHadron).toMatchObject({ level: "topic", parent_id: field });
+    expect(made).toEqual({ level: "concept", parent_id: newHadron!.id });
+    await expect(page.getByRole("region", { name: "Interactions" })).toContainText(`trace ${s}`);
+  } finally {
+    await cleanup(page, s);
   }
 });
