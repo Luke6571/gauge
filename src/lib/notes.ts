@@ -14,7 +14,11 @@ export async function getPage(sb: SupabaseClient, nodeId: string): Promise<Note>
   const { data: node, error: nodeErr } = await sb.from("nodes").select("level").eq("id", nodeId).maybeSingle();
   if (nodeErr) throw nodeErr;
   if ((node as { level?: string } | null)?.level === "field") throw new Error("Fields hold particles, not notes");
-  return createNote(sb, nodeId);
+  // Insert, or hand back the note another request just made (a link's prefetch and the click can both open it):
+  // one statement, so there is nothing to read back that might not show yet. Only node_id is "updated", so nothing changes.
+  const made = await sb.from("notes").upsert({ node_id: nodeId }, { onConflict: "node_id" }).select().single();
+  if (made.error) throw made.error;
+  return made.data as Note;
 }
 
 /** For "Link to page": pages whose title matches, then headings (sections) whose text matches. */

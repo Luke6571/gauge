@@ -249,10 +249,12 @@ test("moves: hadronize, deconfine, tunnel", async ({ page }) => {
 
     await page.goto(`/node/${q}`);
     await expect(kind).toHaveText("Quark");
+    await page.waitForLoadState("networkidle"); // buttons only work once the screen's scripts have loaded
     await page.getByRole("button", { name: "Hadronize" }).click();
     await expect(kind).toHaveText("Hadron");
     await page.goto(`/node/${nu}`);
     await expect(kind).toHaveText("Quark");
+    await page.waitForLoadState("networkidle");
 
     await page.getByRole("button", { name: "Deconfine" }).click();
     await expect(kind).toHaveText("Lepton");
@@ -284,16 +286,19 @@ test("field: colour, hide, overview", async ({ page }) => {
     await expect(page.getByRole("region", { name: "Most connected" })).toContainText(`E2E Other ${s}`);
     await expect(page.getByRole("region", { name: "Most connected" })).toContainText("1 interaction");
 
+    await page.waitForLoadState("networkidle"); // the picker only reacts once the screen's scripts have loaded
     await page.getByLabel("Field colour").fill("#12ab34");
     await expect(page.getByRole("button", { name: "Use palette colour" })).toBeVisible();
-    await page.waitForTimeout(800);
+    await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
     await page.getByLabel("Hidden from the map").check();
+    await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Saving…" })).toHaveCount(0);
     await page.reload();
     await expect(page.getByLabel("Field colour")).toHaveValue("#12ab34");
     await expect(page.getByLabel("Hidden from the map")).toBeChecked();
 
     await page.goto("/");
-    await expect(page.getByRole("link", { name: new RegExp(`E2E Colour ${s}`) })).toContainText("Hidden from map");
+    await expect(page.getByRole("main").getByRole("link", { name: new RegExp(`E2E Colour ${s}`) })).toContainText("Hidden from map");
     await page.goto("/map");
     await expect(page.getByRole("checkbox", { name: new RegExp(`E2E Colour ${s}`) })).not.toBeChecked();
     await expect(page.getByRole("checkbox", { name: new RegExp(`E2E Other ${s}`) })).toBeChecked();

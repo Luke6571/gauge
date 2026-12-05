@@ -12,7 +12,8 @@ export function fakeSupabase(
 
   function from(table: string) {
     db[table] ??= [];
-    let op: "select" | "insert" | "update" | "delete" = "select";
+    let op: "select" | "insert" | "update" | "delete" | "upsert" = "select";
+    let conflictOn: string | undefined;
     let payload: Row | Row[] | undefined;
     const filters: Filter[] = [];
     let orderBy: string | undefined;
@@ -22,7 +23,16 @@ export function fakeSupabase(
     const run = () => {
       const rows = db[table];
       let result: Row[];
-      if (op === "insert") {
+      if (op === "upsert") {
+        // ON CONFLICT (conflictOn) DO UPDATE with the given columns; returns the stored row either way.
+        result = (Array.isArray(payload) ? payload : [payload!]).map((r) => {
+          const found = rows.find((x) => x[conflictOn!] === r[conflictOn!]);
+          if (found) return Object.assign(found, r);
+          const fresh = { id: `id${++seq}`, ...r };
+          rows.push(fresh);
+          return fresh;
+        });
+      } else if (op === "insert") {
         const list = (Array.isArray(payload) ? payload : [payload!]).map((r) => ({ id: `id${++seq}`, ...r }));
         rows.push(...list);
         result = list;
@@ -43,6 +53,7 @@ export function fakeSupabase(
       select: () => b,
       insert: (r: Row | Row[]) => ((op = "insert"), (payload = r), b),
       update: (r: Row) => ((op = "update"), (payload = r), b),
+      upsert: (r: Row | Row[], o: { onConflict: string }) => ((op = "upsert"), (payload = r), (conflictOn = o.onConflict), b),
       delete: () => ((op = "delete"), b),
       eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), b),
       is: (c: string, v: unknown) => (filters.push((r) => (r[c] ?? null) === v), b),

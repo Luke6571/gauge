@@ -238,3 +238,23 @@ test("double-click inside a hadron, once its quarks show, makes a quark", async 
     await cleanup(page, s);
   }
 });
+
+test("the selected card leaves the Scale panel visible", async ({ page }) => {
+  const s = stamp + 30;
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await signIn(page);
+  try {
+    const field = await makeNode(`Card Field ${s}`, "field");
+    const hadron = await makeNode(`Card Hadron ${s}`, "topic", field);
+    await makeNode(`Card Quark ${s}`, "concept", hadron);
+    await page.goto("/map");
+    await page.getByRole("searchbox", { name: "Search the map" }).fill(`Card Quark ${s}`);
+    await page.keyboard.press("Enter");
+    const card = await page.getByRole("region", { name: "Selected" }).boundingBox();
+    const scale = await page.getByRole("navigation", { name: "Zoom level" }).boundingBox();
+    expect(card && scale).toBeTruthy();
+    expect(card!.y + card!.height).toBeLessThanOrEqual(scale!.y);
+  } finally {
+    await cleanup(page, s);
+  }
+});

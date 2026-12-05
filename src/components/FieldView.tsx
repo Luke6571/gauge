@@ -43,6 +43,8 @@ export function FieldView({
   const theme = useSurfaceTheme();
   const [chosen, setChosen] = useState(field.colour ?? null);
   const colourTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [saving, setSaving] = useState(0);
+  const [savedOnce, setSavedOnce] = useState(false);
   const [hidden, setHidden] = useState(!!field.hidden);
   const colour = fieldColour(chosen, colourIndex, theme);
   const [description, setDescription] = useState(field.description ?? "");
@@ -62,9 +64,12 @@ export function FieldView({
   }
 
   async function save(patch: { colour?: string | null; hidden?: boolean }) {
+    setSaving((n) => n + 1);
     const res = await updateNodeAction(field.id, patch);
+    setSaving((n) => n - 1);
     if (!res.ok) return setError(res.error);
     setError(null);
+    setSavedOnce(true);
     window.dispatchEvent(new Event(TREE_CHANGED));
     router.refresh();
   }
@@ -147,6 +152,11 @@ export function FieldView({
           />
           Hidden from the map
         </label>
+        {(saving > 0 || savedOnce) && (
+          <span role="status" className="text-xs text-[var(--muted)]">
+            {saving > 0 ? "Saving…" : "Saved"}
+          </span>
+        )}
       </div>
 
       {error && (

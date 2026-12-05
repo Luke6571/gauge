@@ -339,7 +339,7 @@ export function MapView({ nodes, links }: Props) {
         </ul>
       </div>
 
-      <nav aria-label="Zoom level" className={`absolute right-5 top-1/2 w-40 -translate-y-1/2 ${panel}`}>
+      <nav aria-label="Zoom level" className={`absolute bottom-5 right-5 w-40 ${panel}`}>
         <p className={heading.replace("mb-2", "mb-0.5")}>Scale</p>
         <p className="mb-2.5 font-serif text-[13px] italic text-[var(--muted)]">zoom in, finer structure resolves</p>
         {SCALES.map((s, i) => (
@@ -420,7 +420,7 @@ export function MapView({ nodes, links }: Props) {
       </div>
 
       {sel && (
-        <div role="region" aria-label="Selected" className={`absolute right-5 top-5 w-64 space-y-2 shadow-2xl ${panel}`} style={{ borderTop: `2px solid ${fieldColour(sel)}` }}>
+        <div role="region" aria-label="Selected" className={`absolute right-5 top-5 max-h-[calc(100%-330px)] w-64 space-y-2 overflow-y-auto shadow-2xl ${panel}`} style={{ borderTop: `2px solid ${fieldColour(sel)}` }}>
           <p className="font-mono text-[10.5px] font-medium uppercase tracking-[.1em]" style={{ color: fieldColour(sel) }}>{KIND_OF[particleOf(sel, byId)]}</p>
           <p className="font-serif text-[19px] font-semibold leading-tight">{sel.title} <Symbol tex={sel.symbol} className="ml-1 text-[16px] font-normal" /></p>
           <p className="text-[12.5px] text-[var(--muted)]">{pathOf(sel)}</p>

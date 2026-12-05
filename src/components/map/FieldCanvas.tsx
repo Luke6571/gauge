@@ -274,6 +274,15 @@ export function FieldCanvas({ ref, ...props }: Props) {
           const [sx, sy] = local(e);
           props.onSelect(hit(sx, sy));
         }}
+        onPointerCancel={(e) => {
+          // A touch the browser takes over (scroll, palm, system gesture): drop any half-drawn interaction, keep a moved particle where it is.
+          const g = gesture.current;
+          gesture.current = null;
+          e.currentTarget.style.cursor = "";
+          pending.current = null;
+          if (g?.mode === "drag" && g.moved > DRAG_SLOP) props.onDrag(g.id!, 0, 0, true);
+          kickRef.current();
+        }}
         onPointerLeave={() => {
           if (gesture.current) return;
           hovered.current = null;

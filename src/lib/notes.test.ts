@@ -153,3 +153,12 @@ describe("saving a page that changed elsewhere", () => {
     expect(s.db().notes[0].plain_text).toBeUndefined();
   });
 });
+
+describe("opening a particle twice at once", () => {
+  it("both requests get the same, single note", async () => {
+    const s = fakeSupabase({ nodes: [{ id: "q", level: "concept" }], notes: [] });
+    const [a, b] = await Promise.all([getPage(s as never, "q"), getPage(s as never, "q")]);
+    expect(a.id).toBe(b.id);
+    expect(s.db().notes).toHaveLength(1);
+  });
+});
