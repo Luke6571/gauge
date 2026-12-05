@@ -203,3 +203,38 @@ test("double-click creates where you click", async ({ page }) => {
     await cleanup(page, s);
   }
 });
+
+test("double-click inside a hadron, once its quarks show, makes a quark", async ({ page }) => {
+  const s = stamp + 30;
+  await signIn(page);
+  try {
+    const field = await makeNode(`Inside Field ${s}`, "field");
+    const hadron = await makeNode(`Inside Hadron ${s}`, "topic", field);
+    await makeNode(`Inside Quark ${s}`, "concept", hadron);
+    await page.goto("/map");
+    await page.getByRole("searchbox", { name: "Search the map" }).fill(`Inside Quark ${s}`);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(900);
+    const map = page.getByTestId("map");
+    await expect(map).toHaveAttribute("data-depth", /[23]/);
+    const box = (await map.boundingBox())!;
+    const centre = (await screenOf(page, hadron))!;
+    const spot = await page.evaluate(
+      ({ c, id }) => {
+        const m = (window as unknown as { __gaugeMap: { placeAt(x: number, y: number): { parent: { id: string } | null } | null } }).__gaugeMap;
+        for (let r = 25; r < 300; r += 10)
+          for (let a = 0; a < 6.28; a += 0.5) {
+            const x = c.x + r * Math.cos(a), y = c.y + r * Math.sin(a);
+            if (m.placeAt(x, y)?.parent?.id === id) return { x, y };
+          }
+        return null;
+      },
+      { c: centre, id: hadron },
+    );
+    expect(spot).not.toBeNull();
+    await page.mouse.dblclick(box.x + spot!.x, box.y + spot!.y);
+    await expect(page.getByRole("dialog", { name: `New quark in Inside Hadron ${s}` })).toBeVisible();
+  } finally {
+    await cleanup(page, s);
+  }
+});

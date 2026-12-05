@@ -282,7 +282,10 @@ export function FieldCanvas({ ref, ...props }: Props) {
         onDoubleClick={(e) => {
           const [sx, sy] = local(e);
           const id = hit(sx, sy);
-          if (id) return props.onOpen(id);
+          // Once a hadron's quarks show, empty space inside it is room for a new quark (its card still opens it).
+          const scene = latest.current.scene;
+          const roomInHadron = !!id && scene.depth >= 2 && scene.nodes.find((n) => n.id === id)?.particle === "hadron";
+          if (id && !roomInHadron) return props.onOpen(id);
           const c = cam.current;
           if (!c || !props.onCreateAt) return;
           const [x, y] = toWorld(c, sx, sy, size.current.w, size.current.h);
