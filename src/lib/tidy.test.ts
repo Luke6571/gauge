@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/storage", () => ({ deleteObject: async () => {} }));
 import { fakeSupabase } from "../../test/fakes/supabase";
 import { highlightedIds, highlightLine } from "./note-blocks";
-import { attachWordlessNeutrinos, deleteHandMade, tidyState, turnIntoWords, unlinkFieldWords } from "./tidy";
+import { attachWordlessNeutrinos, deleteHandMade, neutrinosNeedingLines, tidyState, turnIntoWords, unlinkFieldWords } from "./tidy";
 
 const toField = { type: "paragraph", props: {}, content: [{ type: "text", text: "in " }, { type: "nodeLink", props: { targetId: "maths" }, content: [{ type: "text", text: "maths" }] }], children: [] };
 
@@ -86,7 +86,27 @@ describe("attachWordlessNeutrinos", () => {
     expect(lines).toHaveLength(1);
     expect((await tidyState(s as never)).wordlessNeutrinos).toBe(0);
   });
+  it("leaves alone a neutrino whose words are in a sibling neutrino's note", async () => {
+    const s = world();
+    const db = s.db();
+    db.nodes.push({ id: "down", title: "Spin down", level: "detail", parent_id: "pauli" });
+    const fromUp = { type: "paragraph", props: {}, content: [{ type: "nodeLink", props: { targetId: "down" }, content: [{ type: "text", text: "down" }] }], children: [] };
+    db.notes.push({ id: "nu", node_id: "up", content: [fromUp], plain_text: "down" });
+    expect((await tidyState(s as never)).wordlessNeutrinos).toBe(1); // only "up"
+    await attachWordlessNeutrinos(s as never);
+    expect(note(s, "pauli").filter((b) => JSON.stringify(b).includes('"targetId":"down"'))).toHaveLength(0);
+  });
   it("uses the same line shape as everywhere else", () => {
     expect(highlightLine("", { id: "up", title: "Spin up" })).toMatchObject({ type: "paragraph" });
+  });
+});
+
+describe("neutrinosNeedingLines", () => {
+  it("leaves out neutrinos highlighted in a sibling neutrino's note", async () => {
+    const s = world();
+    const fromUp = { type: "paragraph", props: {}, content: [{ type: "nodeLink", props: { targetId: "down" }, content: [{ type: "text", text: "down" }] }], children: [] };
+    s.db().notes.push({ id: "nu", node_id: "up", content: [fromUp], plain_text: "down" });
+    const list = [{ id: "up", title: "Spin up" }, { id: "down", title: "Spin down" }];
+    expect(await neutrinosNeedingLines(s as never, list)).toEqual([{ id: "up", title: "Spin up" }]);
   });
 });

@@ -15,6 +15,9 @@ export type Here = {
   neutrinoParentId: string;
 };
 
+/** A hadron to put a new quark in, with the field it is in. */
+export type Hadron = { id: string; title: string; field: string };
+
 export type CreateRequest =
   | { kind: "neutrino" | "lepton"; name: string }
   | { kind: "quark"; name: string; hadron: { id: string } | { newTitle: string } };
@@ -36,7 +39,7 @@ export function InteractPicker({
   initialQuery: string;
   here: Here;
   search: (query: string) => Promise<LinkTarget[]>;
-  searchHadrons: (query: string) => Promise<{ id: string; title: string }[]>;
+  searchHadrons: (query: string) => Promise<Hadron[]>;
   create: (req: CreateRequest) => Promise<LinkTarget | null>;
   onPick: (target: LinkTarget) => void;
   onClose: () => void;
@@ -159,13 +162,13 @@ function HadronStep({
 }: {
   name: string;
   here: Here;
-  searchHadrons: (q: string) => Promise<{ id: string; title: string }[]>;
+  searchHadrons: (q: string) => Promise<Hadron[]>;
   busy: boolean;
   onBack: () => void;
   onChoose: (hadron: { id: string } | { newTitle: string }) => void;
 }) {
   const [q, setQ] = useState("");
-  const [list, setList] = useState<{ id: string; title: string }[] | null>(null);
+  const [list, setList] = useState<Hadron[] | null>(null);
   useEffect(() => {
     let cancelled = false;
     const t = setTimeout(async () => {
@@ -207,13 +210,14 @@ function HadronStep({
             className="cursor-pointer rounded px-2 py-1 hover:bg-[var(--chip)]"
           >
             {h.title}
-            {h.id === here.hadronId && <span className="ml-2 text-xs text-[var(--muted)]">this one</span>}
+            <span className="ml-2 text-xs text-[var(--muted)]">{h.id === here.hadronId ? "this one · " : ""}{h.field && `in ${h.field}`}</span>
           </li>
         ))}
       </ul>
-      {typed && list !== null && !list.some((h) => same(h.title, typed)) && (
-        <button type="button" disabled={busy} onClick={() => onChoose({ newTitle: typed })} className="mt-1 w-full rounded px-2 py-1 text-left hover:bg-[var(--chip)] disabled:opacity-50">
-          New hadron “{typed}”
+      {/* Always offered, under any hadron of the same name: a second one is made only on purpose. */}
+      {typed && list !== null && (
+        <button type="button" aria-label={`New hadron “${typed}”`} disabled={busy} onClick={() => onChoose({ newTitle: typed })} className="mt-1 w-full rounded px-2 py-1 text-left hover:bg-[var(--chip)] disabled:opacity-50">
+          New hadron “{typed}” <span className="text-xs text-[var(--muted)]">in this field</span>
         </button>
       )}
     </div>

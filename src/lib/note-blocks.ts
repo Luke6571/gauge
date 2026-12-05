@@ -30,6 +30,12 @@ export function pageBlockIds(content: unknown[]): string[] {
   return out;
 }
 
+/** The neutrinos whose words are in none of `notes` (a neutrino made in a sibling's peek is highlighted there, not in the parent). */
+export function notHighlightedIn<T extends { id: string }>(neutrinos: T[], notes: unknown[][]): T[] {
+  const seen = new Set(notes.flatMap((n) => [...highlightedIds(n)]));
+  return neutrinos.filter((n) => !seen.has(n.id));
+}
+
 /** Neutrinos with no words in the note get a line at the end, so they are never lost. */
 export function ensureNeutrinoLines(content: unknown[], neutrinos: { id: string; title: string }[]): { content: unknown[]; changed: boolean } {
   const have = highlightedIds(content);

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ensureNeutrinoLines, highlightedIds, highlightLine, type Block } from "./note-blocks";
+import { ensureNeutrinoLines, highlightedIds, highlightLine, notHighlightedIn, type Block } from "./note-blocks";
 import { getPage, writeNote } from "./notes";
 import type { NodeLevel } from "./types";
 
@@ -26,6 +26,12 @@ async function load(sb: SupabaseClient) {
   return { nodes, links: (l.data ?? []) as LinkRow[], notes };
 }
 
+function neutrinosByParent(nodes: Map<string, NodeRow>) {
+  const byParent = new Map<string, { id: string; title: string }[]>();
+  for (const n of nodes.values()) if (n.level === "detail" && n.parent_id) (byParent.get(n.parent_id) ?? byParent.set(n.parent_id, []).get(n.parent_id)!).push({ id: n.id, title: n.title });
+  return byParent;
+}
+
 export async function tidyState(sb: SupabaseClient): Promise<Tidy> {
   const { nodes, links, notes } = await load(sb);
   const words = (id: string) => highlightedIds(notes.get(id) ?? []);
@@ -42,7 +48,10 @@ export async function tidyState(sb: SupabaseClient): Promise<Tidy> {
     handMade.push({ id: l.id, source: { id: source.id, title: source.title }, target: { id: target.id, title: target.title }, fieldSource: source.level === "field" });
   }
   handMade.sort((a, b) => Number(a.fieldSource) - Number(b.fieldSource) || a.source.title.localeCompare(b.source.title));
-  const wordlessNeutrinos = [...nodes.values()].filter((n) => n.level === "detail" && n.parent_id && !words(n.parent_id).has(n.id)).length;
+  const wordlessNeutrinos = [...neutrinosByParent(nodes)].reduce(
+    (sum, [parentId, list]) => sum + notHighlightedIn(list, [notes.get(parentId) ?? [], ...list.map((n) => notes.get(n.id) ?? [])]).length,
+    0,
+  );
   return { handMade, fieldWords, wordlessNeutrinos };
 }
 
@@ -104,12 +113,18 @@ export async function unlinkFieldWords(sb: SupabaseClient): Promise<void> {
 
 /** Each neutrino with no words in its parent's note gets a line at the end of that note. */
 export async function attachWordlessNeutrinos(sb: SupabaseClient): Promise<void> {
-  const { nodes } = await load(sb);
-  const byParent = new Map<string, { id: string; title: string }[]>();
-  for (const n of nodes.values()) if (n.level === "detail" && n.parent_id) (byParent.get(n.parent_id) ?? byParent.set(n.parent_id, []).get(n.parent_id)!).push({ id: n.id, title: n.title });
-  for (const [parentId, list] of byParent) {
+  const { nodes, notes } = await load(sb);
+  for (const [parentId, list] of neutrinosByParent(nodes)) {
     const page = await getPage(sb, parentId);
-    const r = ensureNeutrinoLines(page.content as unknown[], list);
+    const r = ensureNeutrinoLines(page.content as unknown[], notHighlightedIn(list, list.map((n) => notes.get(n.id) ?? [])));
     if (r.changed) await writeNote(sb, parentId, r.content);
   }
+}
+
+/** A particle's own neutrinos that may need a line in its note: those not highlighted in a sibling neutrino's note. */
+export async function neutrinosNeedingLines<T extends { id: string }>(sb: SupabaseClient, neutrinos: T[]): Promise<T[]> {
+  if (!neutrinos.length) return neutrinos;
+  const { data, error } = await sb.from("notes").select("content").in("node_id", neutrinos.map((n) => n.id));
+  if (error) throw error;
+  return notHighlightedIn(neutrinos, ((data ?? []) as { content: unknown[] | null }[]).map((r) => r.content ?? []));
 }

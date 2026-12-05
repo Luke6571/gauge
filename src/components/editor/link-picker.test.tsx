@@ -8,7 +8,7 @@ afterEach(cleanup);
 const page = { nodeId: "T", nodeTitle: "Quantum Tunneling", level: "concept" as const, blockId: "", heading: "" };
 const section = { ...page, blockId: "h1", heading: "In stellar cores" };
 const here: Here = { id: "Q", kind: "quark", fieldId: "F", hadronId: "H", neutrinoParentId: "Q" };
-const hadrons = [{ id: "H2", title: "Spectral theory" }, { id: "H", title: "Spin" }];
+const hadrons = [{ id: "H2", title: "Spectral theory", field: "Maths" }, { id: "H", title: "Spin", field: "Physics" }];
 const LinkPicker = (p: Omit<Parameters<typeof InteractPicker>[0], "here" | "create" | "searchHadrons"> & Partial<Parameters<typeof InteractPicker>[0]>) => (
   <InteractPicker here={here} create={vi.fn()} searchHadrons={async () => hadrons} {...p} />
 );
@@ -74,8 +74,10 @@ describe("LinkPicker", () => {
     const options = await screen.findAllByRole("option");
     expect(options.map((o) => o.getAttribute("aria-label"))).toEqual(["Spin", "Spectral theory"]);
     fireEvent.change(screen.getByRole("searchbox", { name: "Which hadron?" }), { target: { value: "spin" } });
-    await screen.findByRole("option", { name: "Spin" });
-    expect(screen.queryByRole("button", { name: /New hadron/ })).toBeNull();
+    // Each hadron says which field it is in, and a same-name hadron can still be made on purpose.
+    expect((await screen.findByRole("option", { name: "Spin" })).textContent).toContain("Physics");
+    expect(screen.getByRole("option", { name: "Spectral theory" }).textContent).toContain("Maths");
+    expect(screen.getByRole("button", { name: "New hadron “spin”" }).textContent).toContain("in this field");
     fireEvent.change(screen.getByRole("searchbox", { name: "Which hadron?" }), { target: { value: "Traces" } });
     fireEvent.click(await screen.findByRole("button", { name: "New hadron “Traces”" }));
     await waitFor(() => expect(create).toHaveBeenCalledWith({ kind: "quark", name: "Trace", hadron: { newTitle: "Traces" } }));

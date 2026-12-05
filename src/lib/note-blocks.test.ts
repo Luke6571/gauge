@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ensureNeutrinoLines, ensureQuarkBlocks, highlightedIds, highlightLine, pageBlock, pageBlockIds } from "./note-blocks";
+import { ensureNeutrinoLines, ensureQuarkBlocks, highlightedIds, highlightLine, notHighlightedIn, pageBlock, pageBlockIds } from "./note-blocks";
 
 const para = (text: string) => ({ id: `b-${text}`, type: "paragraph", props: {}, content: [{ type: "text", text, styles: {} }], children: [] });
 const linked = (targetId: string, words: string) => ({
@@ -66,5 +66,13 @@ describe("ensureQuarkBlocks", () => {
   it("does nothing when every quark has exactly its block", () => {
     const start = [pageBlock("q1")];
     expect(ensureQuarkBlocks(start, ["q1"])).toEqual({ content: start, changed: false });
+  });
+});
+
+describe("notHighlightedIn", () => {
+  it("drops a neutrino whose words are in a sibling neutrino's note (made from that neutrino's peek)", () => {
+    const list = [{ id: "a", title: "A" }, { id: "b", title: "B" }];
+    expect(notHighlightedIn(list, [[linked("b", "the b words")]])).toEqual([{ id: "a", title: "A" }]);
+    expect(notHighlightedIn(list, [])).toEqual(list);
   });
 });

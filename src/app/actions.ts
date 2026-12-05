@@ -175,12 +175,18 @@ export async function tidyTextAction() {
 export async function searchHadronsAction(query: string) {
   return run(async () => {
     const { supabase } = await requireOwner();
-    let q = supabase.from("nodes").select("id, title").eq("level", "topic").order("title").limit(20);
+    let q = supabase.from("nodes").select("id, title, parent_id").eq("level", "topic").order("title").limit(20);
     const clean = query.trim().replace(/[%_]/g, "");
     if (clean) q = q.ilike("title", `%${clean}%`);
     const { data, error } = await q;
     if (error) throw error;
-    return (data ?? []) as { id: string; title: string }[];
+    const list = (data ?? []) as { id: string; title: string; parent_id: string | null }[];
+    // Which field each is in, so a same-name hadron elsewhere isn't picked by mistake.
+    const parents = [...new Set(list.map((h) => h.parent_id).filter((p): p is string => !!p))];
+    const { data: fields, error: e2 } = parents.length ? await supabase.from("nodes").select("id, title").in("id", parents) : { data: [], error: null };
+    if (e2) throw e2;
+    const title = new Map(((fields ?? []) as { id: string; title: string }[]).map((f) => [f.id, f.title]));
+    return list.map((h) => ({ id: h.id, title: h.title, field: (h.parent_id && title.get(h.parent_id)) || "" }));
   });
 }
 

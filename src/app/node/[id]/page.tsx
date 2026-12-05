@@ -11,6 +11,7 @@ import { byOrder, connectedFields, fieldContents, legacyFieldNote } from "@/lib/
 import { listPending } from "@/lib/ai/suggest";
 import { requireOwner } from "@/lib/auth";
 import { existingTargets } from "@/lib/links";
+import { neutrinosNeedingLines } from "@/lib/tidy";
 import { PeekHost } from "@/components/NeutrinoPeek";
 import { redirect } from "next/navigation";
 import { getNodeWithAncestors, listChildren } from "@/lib/nodes";
@@ -46,7 +47,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   const [page, children, interactions] = await Promise.all([getPage(supabase, id), listChildren(supabase, id), listInteractions(supabase, id)]);
   const neutrinos = children.filter((c) => c.level === "detail").map((c) => ({ id: c.id, title: c.title }));
   const quarks = kind === "hadron" ? children.filter((c) => c.level === "concept").map((c) => ({ id: c.id, title: c.title, symbol: c.symbol ?? null })) : undefined;
-  const pending = await listPending(supabase, id);
+  const [pending, needLines] = await Promise.all([listPending(supabase, id), neutrinosNeedingLines(supabase, neutrinos)]);
   const suggestions = pending.links
     .filter((l) => l.stillThere)
     .map(({ id, phrase, blockId, targetId, targetBlockId, targetTitle, rationale }) => ({ id, phrase, blockId, targetId, targetBlockId, targetTitle, rationale }));
@@ -73,7 +74,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
       <Moves key={`moves-${node.id}`} id={node.id} kind={kind} field={ancestors[0]?.title ?? ""} />
       <Interactions key={node.id} nodeId={node.id} initial={interactions} />
       <div className="-mx-12 pt-4">
-        <NoteEditor key={page.id} here={here} noteId={page.id} nodeId={node.id} initialContent={page.content} existing={existing} neutrinos={neutrinos} quarks={quarks} suggestions={suggestions} updatedAt={page.updated_at} />
+        <NoteEditor key={page.id} here={here} noteId={page.id} nodeId={node.id} initialContent={page.content} existing={existing} neutrinos={needLines} quarks={quarks} suggestions={suggestions} updatedAt={page.updated_at} />
       </div>
     </main>
     </PeekHost>
