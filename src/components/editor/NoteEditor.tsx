@@ -22,6 +22,7 @@ import { GaugeFormattingToolbar, type SelectionForLink } from "./link-toolbar";
 import { groupItems } from "./menu-groups";
 import { ExistingPagesContext, type ExistingTargets } from "./node-link";
 import { ensureNeutrinoLines, ensureQuarkBlocks, pageBlock } from "@/lib/note-blocks";
+import { ensureTabsShape, tabsBlock } from "@/lib/tabs-shape";
 import { ParticlesContext, type ParticleInfo } from "./particle-page";
 import { toPlainText } from "./plain-text";
 import { schema, type GaugeEditor } from "./schema";
@@ -95,6 +96,20 @@ function mathItems(editor: GaugeEditor) {
       aliases: ["pdf", "slides", "lecture"],
       group: "Media",
       onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type: "pdf" }),
+    },
+    {
+      title: "Tabs",
+      subtext: "Tabs inside the note, e.g. Definition / Example / Proof",
+      aliases: ["tab", "tabs"],
+      group: "Basic blocks",
+      onItemClick: () => {
+        const b = tabsBlock(["Definition", "Example", "Proof"]) as { id: string; children: { children: { id: string }[] }[] };
+        const here = editor.getTextCursorPosition().block;
+        const empty = here.type === "paragraph" && Array.isArray(here.content) && here.content.length === 0;
+        if (empty) editor.replaceBlocks([here], [b as never]);
+        else editor.insertBlocks([b as never], here, "after");
+        editor.setTextCursorPosition(b.children[0].children[0].id, "start");
+      },
     },
     {
       title: "Equation",
@@ -194,9 +209,10 @@ export function NoteEditor({
   useEffect(() => {
     if (repaired.current) return;
     repaired.current = true;
-    const q = quarks ? ensureQuarkBlocks(editor.document as unknown[], quarks.map((x) => x.id)) : { content: editor.document as unknown[], changed: false };
+    const t = ensureTabsShape(editor.document as unknown[]);
+    const q = quarks ? ensureQuarkBlocks(t.content, quarks.map((x) => x.id)) : { content: t.content, changed: false };
     const n = ensureNeutrinoLines(q.content, neutrinos);
-    if (!q.changed && !n.changed) return;
+    if (!t.changed && !q.changed && !n.changed) return;
     editor.replaceBlocks(editor.document, n.content as never);
     // Replacing everything can leave a whole block selected, which pops up the toolbar: put a plain cursor in the text.
     const view = editor.prosemirrorView;
@@ -289,6 +305,9 @@ export function NoteEditor({
       <BlockNoteView editor={editor} slashMenu={false} formattingToolbar={false} theme={theme} onChange={() => {
           setState((st) => (st === "conflict" ? st : "unsaved"));
           setDoc(editor.document as unknown[]);
+          // An indent, paste or delete that bent a tabs block's shape is put right at once.
+          const t = ensureTabsShape(editor.document as unknown[]);
+          if (t.changed) queueMicrotask(() => editor.replaceBlocks(editor.document, t.content as never));
         }}>
         <SuggestionMenuController
           triggerCharacter="/"

@@ -9,6 +9,7 @@ import { PdfBlock } from "./file-blocks";
 import { MathView } from "./math";
 import { NodeLink } from "./node-link";
 import { ParticlePage } from "./particle-page";
+import { TabBlock, TabsBlock } from "./tabs";
 
 type PmView = NonNullable<GaugeEditor["prosemirrorView"]>;
 
@@ -123,7 +124,7 @@ const Code = createStyleSpecFromTipTapMark(
 // `pdf` must come before the default `file` block: on drop/paste BlockNote uses the first block whose
 // fileBlockAccept matches the file.
 export const schema = BlockNoteSchema.create({
-  blockSpecs: { pdf: PdfBlock(), ...defaultBlockSpecs, equation: Equation(), particlePage: ParticlePage() },
+  blockSpecs: { pdf: PdfBlock(), ...defaultBlockSpecs, equation: Equation(), particlePage: ParticlePage(), tabs: TabsBlock(), tab: TabBlock() },
   inlineContentSpecs: { ...defaultInlineContentSpecs, math: InlineMath, nodeLink: NodeLink },
   styleSpecs: { ...defaultStyleSpecs, code: Code },
 });

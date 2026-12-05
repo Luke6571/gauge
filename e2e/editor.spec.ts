@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { cleanup, makeNode, signIn } from "./helpers";
+import { cleanup, makeNode, signIn, waitSaved } from "./helpers";
 
 const stamp = Date.now();
 const para = (text: string) => ({ type: "paragraph", props: {}, content: [{ type: "text", text, styles: {} }], children: [] });
@@ -112,6 +112,82 @@ test("inline math: type LaTeX with a live preview beside it", async ({ page }) =
     await page.keyboard.type("costs $5 and $10 today");
     await expect(editor).toContainText("costs $5 and $10 today");
     await expect(editor.locator(".katex")).toHaveCount(1);
+  } finally {
+    await cleanup(page, s);
+  }
+});
+
+test("tabs: switch, rename, add, delete; links inside count", async ({ page }) => {
+  const s = stamp + 4;
+  await signIn(page);
+  try {
+    const q = await quarkPage(page, s, ["intro"]);
+    await makeNode(`Kernel ${s}`, "concept", await makeNode(`E2E Maps ${s}`, "field"));
+    const editor = page.locator(".bn-editor").first();
+    await page.getByText("intro").click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/tabs");
+    await page.keyboard.press("Enter");
+    const bar = page.getByRole("tablist", { name: "Tabs" });
+    await expect(bar.getByRole("tab")).toHaveText(["Definition", "Example", "Proof"]);
+    await page.keyboard.type("an ideal absorbs products");
+
+    await bar.getByRole("tab", { name: "Example" }).click();
+    await expect(editor.getByText("an ideal absorbs products")).toBeHidden();
+    await editor.locator(".bn-block-outer:visible", { has: page.locator("[data-content-type='paragraph']") }).last().click();
+    await page.keyboard.type("even integers in Z");
+    await bar.getByRole("tab", { name: "Proof" }).click();
+    await expect(editor.getByText("even integers in Z")).toBeHidden();
+
+    // ⌘Z after switching undoes typing, not the switch
+    await bar.getByRole("tab", { name: "Example" }).click();
+    await editor.getByText("even integers in Z").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" zz");
+    await bar.getByRole("tab", { name: "Proof" }).click();
+    await bar.getByRole("tab", { name: "Example" }).click();
+    await editor.getByText("even integers in Z").click();
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(editor).not.toContainText("zz");
+    await expect(bar.getByRole("tab", { name: "Example" })).toHaveAttribute("aria-selected", "true");
+
+    // Reopens on the same tab
+    await bar.getByRole("tab", { name: "Proof" }).click();
+    await waitSaved(page);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("tab", { name: "Proof" })).toHaveAttribute("aria-selected", "true");
+
+    // Rename in place
+    await page.getByRole("tab", { name: "Proof" }).dblclick();
+    await page.getByLabel("Tab name").fill("Lemma");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("tab", { name: "Lemma" })).toBeVisible();
+
+    // Add a tab
+    await page.getByRole("button", { name: "Add tab" }).click();
+    await page.getByLabel("Tab name").press("Enter");
+    await expect(page.getByRole("tab")).toHaveText(["Definition", "Example", "Lemma", "New tab"]);
+
+    // Deleting a tab with content asks first
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("tab", { name: "Example" }).hover();
+    await page.getByRole("button", { name: "Delete tab Example" }).click();
+    await expect(page.getByRole("tab")).toHaveText(["Definition", "Lemma", "New tab"]);
+    await expect(editor).not.toContainText("even integers in Z");
+
+    // Words inside a tab are an interaction like any other
+    await page.getByRole("tab", { name: "Definition" }).click();
+    await editor.getByText("an ideal absorbs products").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" like a kernel");
+    for (let i = 0; i < "kernel".length; i++) await page.keyboard.press("Shift+ArrowLeft");
+    await page.getByRole("button", { name: /Interact/ }).click();
+    await page.getByRole("searchbox").fill(`Kernel ${s}`);
+    await page.getByRole("option", { name: `Kernel ${s}` }).click();
+    await expect(page.getByRole("region", { name: "Interactions" })).toContainText(`Kernel ${s}`, { timeout: 15_000 });
+    void q;
   } finally {
     await cleanup(page, s);
   }

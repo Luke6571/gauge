@@ -152,3 +152,20 @@ html .bn-root[data-color-scheme] {
   color: var(--accent);
   white-space: nowrap;
 }
+
+/* Tabs inside a note: no indent for the tabs' content, and a tab's own block is only a holder. */
+.bn-block-content[data-content-type="tabs"] + .bn-block-group,
+.bn-block-content[data-content-type="tab"] + .bn-block-group {
+  margin-left: 0;
+}
+.bn-block-content[data-content-type="tabs"] + .bn-block-group {
+  padding: 4px 0 6px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 6px;
+}
+.bn-block-content[data-content-type="tab"] {
+  display: none;
+}
+.bn-block-content[data-content-type="tabs"] + .bn-block-group .bn-block-outer:before {
+  display: none;
+}
