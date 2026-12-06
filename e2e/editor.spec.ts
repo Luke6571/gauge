@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { cleanup, makeNode, signIn, waitSaved } from "./helpers";
+import { cleanup, makeNode, setTheme, signIn, waitSaved } from "./helpers";
 
 const stamp = Date.now();
 const para = (text: string) => ({ type: "paragraph", props: {}, content: [{ type: "text", text, styles: {} }], children: [] });
@@ -130,37 +130,37 @@ test("tabs: switch, rename, add, delete; links inside count", async ({ page }) =
     await page.keyboard.type("/tabs");
     await page.keyboard.press("Enter");
     const bar = page.getByRole("tablist", { name: "Tabs" });
-    await expect(bar.getByRole("tab")).toHaveText(["Definition", "Example", "Proof"]);
+    await expect(bar.getByRole("tab")).toHaveText(["Tab 1", "Tab 2", "Tab 3"]);
     await page.keyboard.type("an ideal absorbs products");
 
-    await bar.getByRole("tab", { name: "Example" }).click();
+    await bar.getByRole("tab", { name: "Tab 2" }).click();
     await expect(editor.getByText("an ideal absorbs products")).toBeHidden();
     await editor.locator(".bn-block-outer:visible", { has: page.locator("[data-content-type='paragraph']") }).last().click();
     await page.keyboard.type("even integers in Z");
-    await bar.getByRole("tab", { name: "Proof" }).click();
+    await bar.getByRole("tab", { name: "Tab 3" }).click();
     await expect(editor.getByText("even integers in Z")).toBeHidden();
 
     // ⌘Z after switching undoes typing, not the switch
-    await bar.getByRole("tab", { name: "Example" }).click();
+    await bar.getByRole("tab", { name: "Tab 2" }).click();
     await editor.getByText("even integers in Z").click();
     await page.keyboard.press("End");
     await page.keyboard.type(" zz");
-    await bar.getByRole("tab", { name: "Proof" }).click();
-    await bar.getByRole("tab", { name: "Example" }).click();
+    await bar.getByRole("tab", { name: "Tab 3" }).click();
+    await bar.getByRole("tab", { name: "Tab 2" }).click();
     await editor.getByText("even integers in Z").click();
     await page.keyboard.press("ControlOrMeta+z");
     await expect(editor).not.toContainText("zz");
-    await expect(bar.getByRole("tab", { name: "Example" })).toHaveAttribute("aria-selected", "true");
+    await expect(bar.getByRole("tab", { name: "Tab 2" })).toHaveAttribute("aria-selected", "true");
 
     // Reopens on the same tab
-    await bar.getByRole("tab", { name: "Proof" }).click();
+    await bar.getByRole("tab", { name: "Tab 3" }).click();
     await waitSaved(page);
     await page.reload();
     await page.waitForLoadState("networkidle");
-    await expect(page.getByRole("tab", { name: "Proof" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tab", { name: "Tab 3" })).toHaveAttribute("aria-selected", "true");
 
     // Rename in place
-    await page.getByRole("tab", { name: "Proof" }).dblclick();
+    await page.getByRole("tab", { name: "Tab 3" }).dblclick();
     await page.getByLabel("Tab name").fill("Lemma");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("tab", { name: "Lemma" })).toBeVisible();
@@ -168,17 +168,17 @@ test("tabs: switch, rename, add, delete; links inside count", async ({ page }) =
     // Add a tab
     await page.getByRole("button", { name: "Add tab" }).click();
     await page.getByLabel("Tab name").press("Enter");
-    await expect(page.getByRole("tab")).toHaveText(["Definition", "Example", "Lemma", "New tab"]);
+    await expect(page.getByRole("tab")).toHaveText(["Tab 1", "Tab 2", "Lemma", "Tab 4"]);
 
     // Deleting a tab with content asks first
     page.once("dialog", (d) => d.accept());
-    await page.getByRole("tab", { name: "Example" }).hover();
-    await page.getByRole("button", { name: "Delete tab Example" }).click();
-    await expect(page.getByRole("tab")).toHaveText(["Definition", "Lemma", "New tab"]);
+    await page.getByRole("tab", { name: "Tab 2" }).hover();
+    await page.getByRole("button", { name: "Delete tab Tab 2" }).click();
+    await expect(page.getByRole("tab")).toHaveText(["Tab 1", "Lemma", "Tab 4"]);
     await expect(editor).not.toContainText("even integers in Z");
 
     // Words inside a tab are an interaction like any other
-    await page.getByRole("tab", { name: "Definition" }).click();
+    await page.getByRole("tab", { name: "Tab 1" }).click();
     await editor.getByText("an ideal absorbs products").click();
     await page.keyboard.press("End");
     await page.keyboard.type(" like a kernel");
@@ -242,7 +242,7 @@ test("tabs: Backspace and Shift-Tab never move text out of sight", async ({ page
     await page.keyboard.type("/tabs");
     await page.keyboard.press("Enter");
     await page.keyboard.type("first tab words");
-    await page.getByRole("tab", { name: "Example" }).click();
+    await page.getByRole("tab", { name: "Tab 2" }).click();
     await editor.locator("[data-content-type='paragraph']:visible").last().click();
     await page.keyboard.type("second tab words");
 
@@ -261,17 +261,102 @@ test("tabs: Backspace and Shift-Tab never move text out of sight", async ({ page
     await page.keyboard.type("later line");
     await page.keyboard.press("Shift+Tab");
     await expect(editor.getByText("later line")).toBeVisible();
-    await page.getByRole("tab", { name: "Definition" }).click();
+    await page.getByRole("tab", { name: "Tab 1" }).click();
     await expect(editor.getByText("first tab words")).toBeVisible();
     await expect(editor.getByText("second tab words")).toBeHidden();
 
     // Undo still works afterwards
-    await page.getByRole("tab", { name: "Example" }).click();
+    await page.getByRole("tab", { name: "Tab 2" }).click();
     await editor.getByText("second tab words").click();
     await page.keyboard.press("End");
     await page.keyboard.type(" qq");
     await page.keyboard.press("ControlOrMeta+z");
     await expect(editor).not.toContainText("qq");
+  } finally {
+    await cleanup(page, s);
+  }
+});
+
+test("tabs: Enter on empty lines, then Backspace, stays inside the tab", async ({ page }) => {
+  const s = stamp + 7;
+  await signIn(page);
+  try {
+    await quarkPage(page, s, ["intro"]);
+    const editor = page.locator(".bn-editor").first();
+    await page.getByText("intro").click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/tabs");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter"); // an empty tab, too
+    await page.keyboard.type("first");
+    for (let i = 0; i < 4; i++) await page.keyboard.press("Enter");
+    await page.keyboard.type("after the gap");
+    // The tab (by place) that holds a line, or -1 when it has left the tabs
+    const tabOf = (text: string) =>
+      editor.getByText(text).evaluate((e) => {
+        const tab = e.closest('.bn-block:has(> .node-tab)')?.closest(".bn-block-outer");
+        return tab ? [...tab.parentElement!.children].indexOf(tab) : -1;
+      });
+    expect(await tabOf("after the gap")).toBe(0);
+    // A list in the tab, ended with Enter, carries on in the tab
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("- item");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("past the list");
+    expect(await tabOf("past the list")).toBe(0);
+    // Backspace through an empty later line
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Backspace");
+    await page.keyboard.type(" still");
+    await expect(editor.getByText("past the list")).toBeVisible();
+    expect(await tabOf("still")).toBe(0);
+    await expect(editor.getByText("still")).toBeVisible();
+    if (process.env.TABS_SHOT) {
+      await page.screenshot({ path: `${process.env.TABS_SHOT}-dark.png` });
+      await waitSaved(page);
+      await setTheme(page, "light");
+      await page.reload();
+      await page.getByRole("tab", { name: "Tab 2" }).hover();
+      await page.screenshot({ path: `${process.env.TABS_SHOT}-light.png` });
+    }
+  } finally {
+    await cleanup(page, s);
+  }
+});
+
+test("a code block's text is readable in both themes", async ({ page }) => {
+  const s = stamp + 8;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Code ${s}`, "field");
+    const q = await makeNode(`Code ${s}`, "concept", field, [
+      { type: "codeBlock", props: { language: "python" }, content: [{ type: "text", text: "print(42)", styles: {} }], children: [] },
+    ]);
+    await page.goto(`/node/${q}`);
+    const block = page.locator('.bn-block-content[data-content-type="codeBlock"]');
+    for (const theme of ["dark", "light"] as const) {
+      await setTheme(page, theme);
+      await page.reload();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(block).toContainText("print(42)");
+      // Painted, because a mixed colour is not reported as plain rgb()
+      const [ink, ground] = await block.evaluate((e) => {
+        const ctx = document.createElement("canvas").getContext("2d")!;
+        return [getComputedStyle(e.querySelector("code")!).color, getComputedStyle(e).backgroundColor].map((c) => {
+          ctx.fillStyle = c;
+          ctx.fillRect(0, 0, 1, 1);
+          const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+          return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+        });
+      });
+      if (theme === "dark") expect(ink - ground).toBeGreaterThan(0.6);
+      else expect(ground - ink).toBeGreaterThan(0.6);
+      if (process.env.CODE_SHOT) await page.screenshot({ path: `${process.env.CODE_SHOT}-${theme}.png` });
+    }
+    await setTheme(page, "dark");
   } finally {
     await cleanup(page, s);
   }

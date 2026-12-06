@@ -101,11 +101,11 @@ function mathItems(editor: GaugeEditor) {
     },
     {
       title: "Tabs",
-      subtext: "Tabs inside the note, e.g. Definition / Example / Proof",
+      subtext: "Tabs inside the note, to keep several pages of text in one place",
       aliases: ["tab", "tabs"],
       group: "Basic blocks",
       onItemClick: () => {
-        const b = tabsBlock(["Definition", "Example", "Proof"]) as { id: string; children: { children: { id: string }[] }[] };
+        const b = tabsBlock(["Tab 1", "Tab 2", "Tab 3"]) as { id: string; children: { children: { id: string }[] }[] };
         const here = editor.getTextCursorPosition().block;
         const empty = here.type === "paragraph" && Array.isArray(here.content) && here.content.length === 0;
         if (empty) editor.replaceBlocks([here], [b as never]);

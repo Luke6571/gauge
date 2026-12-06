@@ -136,7 +136,7 @@ html :is([data-font="principia"], [data-font="readout"]) .bn-editor :is(h1, h2, 
   font-weight: 400;
 }
 /* Inline code: monospace on a soft chip, in both themes. */
-html .bn-editor code,
+html .bn-editor :not(pre) > code,
 html .bn-inline-content code {
   font-family: var(--face-mono);
   font-size: 0.88em;
@@ -144,6 +144,26 @@ html .bn-inline-content code {
   border: 1px solid var(--border);
   border-radius: 4px;
   padding: 0.05em 0.3em;
+  color: var(--ink);
+}
+/* Code blocks: ink on a soft ground, in both themes. */
+html .bn-editor .bn-block-content[data-content-type="codeBlock"] {
+  background: color-mix(in srgb, var(--ink) 6%, var(--page));
+  color: var(--ink);
+}
+html .bn-editor .bn-block-content[data-content-type="codeBlock"] > pre {
+  --bn-suggestion-surface: color-mix(in srgb, var(--ink) 6%, var(--page));
+  font-family: var(--face-mono);
+  font-size: 0.9em;
+}
+html .bn-editor .bn-block-content[data-content-type="codeBlock"] > pre code {
+  font-family: inherit;
+}
+html .bn-editor .bn-block-content[data-content-type="codeBlock"] > div > select {
+  color: var(--ink);
+}
+html .bn-editor .bn-block-content[data-content-type="codeBlock"] > div > select > option {
+  background: var(--menu);
   color: var(--ink);
 }
 /* A floating panel (hover card, maths box, contents list). */
@@ -166,20 +186,38 @@ html .bn-inline-content code {
   white-space: nowrap;
 }
 
-/* Tabs inside a note: no indent for the tabs' content, and a tab's own block is only a holder. */
-.bn-block-content[data-content-type="tabs"] + .bn-block-group,
-.bn-block-content[data-content-type="tab"] + .bn-block-group {
+/* Tabs inside a note: a rounded box with the tabs as pills along its top. */
+.bn-block:has(> .node-tabs) {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 26px 14px;
+  margin: 6px 0;
+}
+.gauge-tab-add {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.bn-block:has(> .node-tabs):is(:hover, :focus-within) > .node-tabs .gauge-tab-add,
+.gauge-tab-add:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .gauge-tab-add {
+    opacity: 1;
+  }
+}
+/* No indent (a React block's wrapper, .node-…, sits beside its children) for the tabs' content, and a tab's own block is only a holder. */
+html .bn-editor .node-tabs + .bn-block-group,
+html .bn-editor .node-tab + .bn-block-group {
   margin-left: 0;
 }
-.bn-block-content[data-content-type="tabs"] + .bn-block-group {
-  padding: 4px 0 6px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 6px;
+html .bn-editor .node-tabs + .bn-block-group {
+  padding-top: 8px;
 }
 .bn-block-content[data-content-type="tab"] {
   display: none;
 }
-.bn-block-content[data-content-type="tabs"] + .bn-block-group .bn-block-outer:before {
+html .bn-editor .node-tabs + .bn-block-group .bn-block-outer:before {
   display: none;
 }
 

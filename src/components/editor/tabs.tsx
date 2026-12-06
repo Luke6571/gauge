@@ -2,7 +2,7 @@
 
 import { createReactBlockSpec, useEditorChange } from "@blocknote/react";
 import { Extension } from "@tiptap/core";
-import type { EditorState } from "@tiptap/pm/state";
+import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { useEffect, useReducer, useState } from "react";
 
 export const TAB_CHANGED = "gauge:tab-changed";
@@ -31,6 +31,13 @@ export function tabHasContent(children: unknown[]): boolean {
   );
 }
 
+/** The name a new tab gets: "Tab 4" after three tabs, or the next number not in use. */
+export function newTabTitle(titles: string[]): string {
+  let n = titles.length + 1;
+  while (titles.includes(`Tab ${n}`)) n++;
+  return `Tab ${n}`;
+}
+
 function TabsBar({ block: given, editor }: { block: { id: string; children: TabChild[] }; editor: Ed }) {
   // A tab renamed, added or removed changes this block's children, not the block itself: follow every edit.
   const [, redraw] = useReducer((x: number) => x + 1, 0);
@@ -53,7 +60,7 @@ function TabsBar({ block: given, editor }: { block: { id: string; children: TabC
   const add = () => {
     const id = crypto.randomUUID();
     const last = tabs[tabs.length - 1];
-    editor.insertBlocks([{ id, type: "tab", props: { title: "New tab" }, children: [{ type: "paragraph" }] }], last.id, "after");
+    editor.insertBlocks([{ id, type: "tab", props: { title: newTabTitle(tabs.map((t) => t.props.title ?? "")) }, children: [{ type: "paragraph" }] }], last.id, "after");
     choose(tabs.length);
     setRenaming(id);
   };
@@ -70,7 +77,7 @@ function TabsBar({ block: given, editor }: { block: { id: string; children: TabC
     <div className="w-full" contentEditable={false}>
       {/* Only the open tab's blocks show; the others stay in the note. */}
       <style>{`.bn-block-outer[data-id="${block.id}"] > .bn-block > .bn-block-group > .bn-block-outer:not(:nth-child(${at + 1})) { display: none; }`}</style>
-      <div role="tablist" aria-label="Tabs" className="flex items-end gap-1 border-b border-[var(--border)]">
+      <div role="tablist" aria-label="Tabs" className="-mx-2.5 flex flex-wrap items-center gap-1">
         {tabs.map((t, i) => (
           <div key={t.id} className="group relative flex items-center">
             {renaming === t.id ? (
@@ -88,7 +95,8 @@ function TabsBar({ block: given, editor }: { block: { id: string; children: TabC
                 aria-selected={i === at}
                 onClick={() => choose(i)}
                 onDoubleClick={() => setRenaming(t.id)}
-                className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${i === at ? "border-[var(--ink)] font-medium text-[var(--ink)]" : "border-transparent text-[var(--muted)] hover:text-[var(--ink)]"}`}
+                title="Double-click to rename"
+                className={`h-8 max-w-60 truncate rounded-full px-2.5 text-[15px] transition-colors ${i === at ? "bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] text-[var(--ink)]" : "text-[var(--muted)] hover:bg-[var(--chip)] hover:text-[var(--ink)]"}`}
               >
                 {t.props.title || "Untitled"}
               </button>
@@ -97,13 +105,13 @@ function TabsBar({ block: given, editor }: { block: { id: string; children: TabC
               type="button"
               aria-label={`Delete tab ${t.props.title ?? ""}`}
               onClick={() => remove(t, i)}
-              className="invisible -ml-1 mr-1 rounded px-1 text-xs text-[var(--muted)] hover:bg-[var(--chip)] hover:text-[var(--ink)] group-hover:visible"
+              className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--menu)] text-[11px] leading-none text-[var(--muted)] opacity-0 transition-opacity hover:text-[var(--ink)] focus-visible:opacity-100 group-hover:opacity-100"
             >
               ×
             </button>
           </div>
         ))}
-        <button type="button" aria-label="Add tab" onClick={add} className="mb-1 rounded px-2 text-[var(--muted)] hover:bg-[var(--chip)] hover:text-[var(--ink)]">
+        <button type="button" aria-label="Add tab" onClick={add} className="gauge-tab-add flex h-7 w-7 items-center justify-center rounded-full text-lg leading-none text-[var(--muted)] hover:bg-[var(--chip)] hover:text-[var(--ink)]">
           +
         </button>
       </div>
@@ -125,12 +133,12 @@ function RenameBox({ title, onDone }: { title: string; onDone: (title: string | 
         else if (e.key === "Escape") onDone(null);
       }}
       onBlur={() => onDone(draft)}
-      className="mb-1 w-28 rounded border border-[var(--accent)] bg-[var(--chip)] px-2 py-0.5 text-sm text-[var(--ink)] outline-none"
+      className="h-8 w-32 rounded-full border border-[var(--accent)] bg-[var(--chip)] px-2.5 text-[15px] text-[var(--ink)] outline-none"
     />
   );
 }
 
-/** A block with tabs, e.g. Definition / Example / Proof. Its children are `tab` blocks. */
+/** A block with tabs along its top. Its children are `tab` blocks. */
 export const TabsBlock = createReactBlockSpec(
   { type: "tabs", propSchema: {}, content: "none" },
   {
@@ -155,11 +163,31 @@ export function cursorInTab(state: EditorState): boolean {
   return false;
 }
 
+/** These end themselves on Enter (an empty list item becomes a line; code keeps its line breaks). */
+const OWN_ENTER = /ListItem$|^codeBlock$/;
+
+/** Enter on an empty line would lift it out of its tab: start another line in the tab instead. */
+export function enterInTab(state: EditorState, dispatch: (tr: Transaction) => void): boolean {
+  const { $from, empty } = state.selection;
+  if (!empty || $from.parent.content.size > 0 || !$from.parent.isTextblock || OWN_ENTER.test($from.parent.type.name) || !cursorInTab(state)) return false;
+  let d = $from.depth;
+  while ($from.node(d).type.name !== "blockContainer") d--;
+  const line = state.schema.nodes.blockContainer.createAndFill();
+  if (!line) return false;
+  const at = $from.after(d);
+  const tr = state.tr.insert(at, line);
+  dispatch(tr.setSelection(TextSelection.create(tr.doc, at + 2)).scrollIntoView());
+  return true;
+}
+
 /** Shift-Tab would lift a line out of its tab (into another tab, out of sight): inside a tab it does nothing. */
 export const TabsKeys = Extension.create({
   name: "gaugeTabsKeys",
   priority: 1000,
   addKeyboardShortcuts() {
-    return { "Shift-Tab": ({ editor }) => cursorInTab(editor.state) };
+    return {
+      "Shift-Tab": ({ editor }) => cursorInTab(editor.state),
+      Enter: ({ editor }) => enterInTab(editor.state, editor.view.dispatch),
+    };
   },
 });
