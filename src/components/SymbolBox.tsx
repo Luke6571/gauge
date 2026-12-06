@@ -3,6 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { renderTex } from "./editor/math";
+import { TexInput } from "./TexInput";
 
 /** A particle's symbol as LaTeX, with the rendered result beside it (like the inline maths box). Empty removes it. */
 export function SymbolBox({ tex, anchor, onSave, onCancel }: { tex: string; anchor: DOMRect; onSave: (tex: string) => void; onCancel: () => void }) {
@@ -24,12 +25,11 @@ export function SymbolBox({ tex, anchor, onSave, onCancel }: { tex: string; anch
       style={{ top, left: Math.max(8, Math.min(anchor.left, window.innerWidth - 380)) }}
       onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onCancel())}
     >
-      <input
+      <TexInput
         autoFocus
         aria-label="LaTeX"
         value={draft}
         placeholder="\psi"
-        spellCheck={false}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
@@ -37,7 +37,7 @@ export function SymbolBox({ tex, anchor, onSave, onCancel }: { tex: string; anch
             onSave(draft.trim());
           }
         }}
-        className="w-36 rounded border border-[var(--border)] bg-[var(--chip)] px-2 py-1 font-mono text-sm text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+        className="w-36"
       />
       <div data-testid="symbol-preview" className="min-w-10 text-[var(--ink)]">
         {"html" in preview ? (

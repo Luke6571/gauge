@@ -29,3 +29,16 @@ export function ancestorIds(nodes: GraphNode[], id: string): string[] {
   }
   return out;
 }
+
+/** Particles whose name has `query` in it (names that start with it first), each with where it sits ("Physics / Quantum"). */
+export function searchParticles(nodes: GraphNode[], query: string, max = 30): (GraphNode & { where: string })[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const starts = (n: GraphNode) => (n.title.toLowerCase().startsWith(q) ? 0 : 1);
+  return nodes
+    .filter((n) => n.title.toLowerCase().includes(q))
+    .sort((a, b) => starts(a) - starts(b) || a.title.localeCompare(b.title))
+    .slice(0, max)
+    .map((n) => ({ ...n, where: ancestorIds(nodes, n.id).reverse().map((id) => byId.get(id)!.title).join(" / ") }));
+}

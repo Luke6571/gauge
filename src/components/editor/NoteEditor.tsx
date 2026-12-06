@@ -32,6 +32,8 @@ import { useUnsavedGuard } from "./use-unsaved-guard";
 import { useTheme } from "../use-theme";
 import { ContentsStrip } from "./contents-strip";
 import { TabsKeys } from "./tabs";
+import { EquationIcon, InlineMathIcon, PdfIcon, TabsIcon } from "./icons";
+import { ParticleGlyph } from "../ParticleGlyph";
 
 type SaveState = "saved" | "unsaved" | "saving" | "error" | "conflict";
 
@@ -73,6 +75,7 @@ function particleItems(editor: GaugeEditor, inHadron: boolean, setNaming: (n: Na
   const items = [
     {
       title: "Neutrino",
+      icon: <ParticleGlyph kind="neutrino" size={18} />,
       subtext: "A small fact, highlighted in the text; opens beside it",
       aliases: ["neutrino", "nu", "fact"],
       group: "Particles",
@@ -82,6 +85,7 @@ function particleItems(editor: GaugeEditor, inHadron: boolean, setNaming: (n: Na
   if (inHadron)
     items.push({
       title: "Quark",
+      icon: <ParticleGlyph kind="quark" size={18} />,
       subtext: "A new quark of this hadron, as a page right here",
       aliases: ["quark", "page", "subpage"],
       group: "Particles",
@@ -94,6 +98,7 @@ function mathItems(editor: GaugeEditor) {
   return [
     {
       title: "PDF",
+      icon: PdfIcon,
       subtext: "Show a PDF right here",
       aliases: ["pdf", "slides", "lecture"],
       group: "Media",
@@ -101,6 +106,7 @@ function mathItems(editor: GaugeEditor) {
     },
     {
       title: "Tabs",
+      icon: TabsIcon,
       subtext: "Tabs inside the note, to keep several pages of text in one place",
       aliases: ["tab", "tabs"],
       group: "Basic blocks",
@@ -115,6 +121,7 @@ function mathItems(editor: GaugeEditor) {
     },
     {
       title: "Equation",
+      icon: EquationIcon,
       subtext: "A LaTeX equation on its own line",
       aliases: ["latex", "math", "formula", "equation"],
       group: "Math",
@@ -122,6 +129,7 @@ function mathItems(editor: GaugeEditor) {
     },
     {
       title: "Inline math",
+      icon: InlineMathIcon,
       subtext: "LaTeX inside the line, with a live preview",
       aliases: ["inline latex", "inline equation"],
       group: "Math",

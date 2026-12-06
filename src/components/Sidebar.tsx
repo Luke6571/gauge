@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { listAllNodesAction, placeAction, renameNodeAction, updateNodeAction } from "@/app/actions";
-import { kindOf, kindsUnder, type ParticleKind } from "@/lib/particles";
+import { listAllNodesAction, moveAction, placeAction, renameNodeAction, updateNodeAction } from "@/app/actions";
+import type { Move } from "@/lib/moves";
+import { kindOf, type ParticleKind } from "@/lib/particles";
 import { dropRefusal, kindAfterDrop } from "@/lib/placing";
 import { startMove } from "@/lib/pending-moves";
 import { oneAtATime } from "@/lib/reorder";
@@ -14,8 +15,10 @@ import { ConvertDialog, type Conversion } from "./ConvertDialog";
 import { CreateParticleBox, type CreateParent } from "./CreateParticleBox";
 import { DeleteDialog } from "./DeleteDialog";
 import { ColourBox, FontBox } from "./FieldBox";
+import { MoveBox } from "./MoveBox";
 import { ParticleGlyph } from "./ParticleGlyph";
 import { RowMenu, type RowAction } from "./RowMenu";
+import { SidebarSearch } from "./SidebarSearch";
 import { SymbolBox } from "./SymbolBox";
 import { useTheme } from "./use-theme";
 import { ancestorIds, buildTree, type TreeItem } from "./sidebar-tree";
@@ -28,6 +31,11 @@ const toHex = (c: string) => (/^#[0-9a-fA-F]{6}$/.test(c) ? c : "#888888");
 type Drop = { id: string; parentId: string; beforeId: string | null; expect: ParticleKind };
 
 export const TREE_CHANGED = "gauge:tree-changed";
+/** A particle's symbol was set: { id, tex }. */
+export const SYMBOL_CHANGED = "gauge:symbol-changed";
+/** Ask for a particle's ⋯ menu from outside the sidebar (the one on its page). */
+export const OPEN_MENU = "gauge:open-menu";
+export type OpenMenu = { id: string; anchor: DOMRect; rename?: () => void };
 const OPEN_KEY = "gauge:sidebar-open";
 
 function readOpen(): Set<string> {
@@ -56,14 +64,17 @@ export function Sidebar() {
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<{ id: string; zone: Zone } | null>(null);
   const [asking, setAsking] = useState<{ drop: Drop; change: Conversion } | null>(null);
-  // The ⋯ menu, the rename box and the symbol box: which row, and where on screen.
-  const [menu, setMenu] = useState<{ id: string; anchor: DOMRect } | null>(null);
+  // The ⋯ menu (a row's, or the page's), the rename box and the symbol box: which particle, and where on screen.
+  const [menu, setMenu] = useState<OpenMenu | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const [moving, setMoving] = useState<{ id: string; move: "confine" | "tunnel"; anchor: DOMRect } | null>(null);
+  const closeMoving = useCallback(() => setMoving(null), []);
   const [renaming, setRenaming] = useState<string | null>(null);
   // A field's colour or font box, from its ⋯ menu.
   const [looks, setLooks] = useState<{ id: string; what: "colour" | "font"; anchor: DOMRect } | null>(null);
   const closeLooks = useCallback(() => setLooks(null), []);
   const colourTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const [deleting, setDeleting] = useState<TreeItem | null>(null);
+  const [deleting, setDeleting] = useState<GraphNode | null>(null);
   const [symbolFor, setSymbolFor] = useState<{ id: string; anchor: DOMRect } | null>(null);
 
   const load = () => setVersion((v) => v + 1);
@@ -80,7 +91,12 @@ export function Sidebar() {
 
   useEffect(() => {
     window.addEventListener(TREE_CHANGED, load);
-    return () => window.removeEventListener(TREE_CHANGED, load);
+    const onMenu = (e: Event) => setMenu((e as CustomEvent<OpenMenu>).detail);
+    window.addEventListener(OPEN_MENU, onMenu);
+    return () => {
+      window.removeEventListener(TREE_CHANGED, load);
+      window.removeEventListener(OPEN_MENU, onMenu);
+    };
   }, []);
 
   // Always reveal the current particle and what it holds.
@@ -113,20 +129,26 @@ export function Sidebar() {
   };
   const inside = (id: string, of: string): boolean => id === of || ancestorIds(nodes, id).includes(of);
 
-  /** Run a ⋯ menu action on a row. */
-  function act(item: TreeItem, a: RowAction, anchor: DOMRect) {
+  /** Run a ⋯ menu action on a particle. */
+  function act(item: GraphNode, a: RowAction, { anchor, rename: elsewhere }: OpenMenu) {
     setMenu(null);
     const kind = kindOfId(item.id);
+    if (typeof a === "object" && "move" in a) {
+      if (a.move === "confine" || a.move === "tunnel") return setMoving({ id: item.id, move: a.move, anchor });
+      return makeMove(item.id, a.move);
+    }
     if (typeof a === "object") return setCreating({ parent: { id: item.id, title: item.title, kind }, kinds: [a.add] });
-    if (a === "rename") return setRenaming(item.id);
+    if (a === "rename") return elsewhere ? elsewhere() : setRenaming(item.id);
     if (a === "symbol") return setSymbolFor({ id: item.id, anchor });
     if (a === "colour" || a === "font") return setLooks({ id: item.id, what: a, anchor });
     if (a === "hide") return void saveField(item.id, { hidden: !item.hidden });
     setDeleting(item);
   }
 
-  function deleted(item: TreeItem) {
+  function deleted(item: GraphNode) {
     setDeleting(null);
+    // A neutrino deleted from its side peek: close that.
+    if (new URLSearchParams(window.location.search).get("peek") === item.id) window.history.replaceState(null, "", pathname);
     load();
     if (currentId && inside(currentId, item.id)) router.push(item.parent_id ? `/node/${item.parent_id}` : "/");
     else router.refresh();
@@ -162,6 +184,7 @@ export function Sidebar() {
     setSymbolFor(null);
     const res = await updateNodeAction(id, { symbol: tex });
     if (!res.ok) return showNote(res.error);
+    window.dispatchEvent(new CustomEvent(SYMBOL_CHANGED, { detail: { id, tex } }));
     load();
     router.refresh();
   }
@@ -176,12 +199,17 @@ export function Sidebar() {
     return kindOfId(item.id) === "neutrino" ? null : "inside";
   }
 
-  /** Save a drop (one at a time, in order), then remember it for ⌘Z. */
-  function commit({ id, parentId, beforeId, expect }: Drop) {
+  const commit = ({ id, parentId, beforeId, expect }: Drop) => saveMove(() => placeAction(id, parentId, beforeId, expect));
+
+  /** Deconfine, Hadronize, Confine into…, Tunnel to…: change where a particle sits, in physics terms. */
+  const makeMove = (id: string, move: Move, targetId?: string) => saveMove(() => moveAction(id, move, targetId));
+
+  /** Save a move (one at a time, in order), then remember it for ⌘Z. */
+  function saveMove(save: () => ReturnType<typeof placeAction>) {
     setSaving((n) => n + 1);
     const settle = startMove();
     saves
-      .current(() => placeAction(id, parentId, beforeId, expect))
+      .current(save)
       .then((res) => {
         if (!res.ok) return showNote(res.error);
         pushUndo(res.data);
@@ -224,7 +252,6 @@ export function Sidebar() {
     const movable = item.level !== "field";
     const zone = over?.id === item.id ? over.zone : null;
     const ring = zone === "before" ? "inset 0 2px 0 var(--ink)" : zone === "after" ? "inset 0 -2px 0 var(--ink)" : zone === "inside" ? "inset 0 0 0 1px var(--ink)" : undefined;
-    const childKinds = kindsUnder(kind);
     const hasToggle = item.children.length > 0 || kind === "field";
     return (
       <li key={item.id}>
@@ -287,9 +314,6 @@ export function Sidebar() {
           >
             ⋯
           </button>
-          {menu?.id === item.id && (
-            <RowMenu anchor={menu.anchor} kinds={childKinds} field={kind === "field" ? { hidden: !!item.hidden } : undefined} onPick={(a) => void act(item, a, menu.anchor)} onClose={() => setMenu(null)} />
-          )}
         </div>
         {isOpen && item.children.length > 0 && (
           <ul>{item.children.map((c) => renderItem(c, depth + 1, item.level, colour, item.children))}</ul>
@@ -304,16 +328,45 @@ export function Sidebar() {
   };
 
   const tree = buildTree(nodes);
+  const colours = new Map(tree.map((t, i) => [t.id, fieldColour(t.colour, i, theme)]));
+  const fieldIdOf = (id: string) => [id, ...ancestorIds(nodes, id)].find((x) => colours.has(x)) ?? id;
+  const look = (id: string) => ({ kind: kindOfId(id), colour: colours.get(fieldIdOf(id)) ?? "currentColor" });
+  const menuFor = menu ? byId.get(menu.id) : undefined;
   const looksAt = looks ? tree.find((t) => t.id === looks.id) : undefined;
   return (
     <aside className="w-64 shrink-0 overflow-y-auto border-r border-[var(--border)] bg-[var(--panel)] p-2" aria-label="Particles" aria-busy={saving > 0}>
-      <ul>{tree.map((t, i) => renderItem(t, 0, null, fieldColour(t.colour, i, theme)))}</ul>
+      <SidebarSearch nodes={nodes} look={look}>
+        <ul>{tree.map((t) => renderItem(t, 0, null, colours.get(t.id)!))}</ul>
+      </SidebarSearch>
       <button
         onClick={() => setCreating({ parent: null, kinds: ["field"], fieldOptions: true })}
         className="mt-2 w-full rounded px-2 py-1 text-left text-sm text-[var(--muted)] hover:bg-[var(--chip)]"
       >
         + Add field
       </button>
+      {menu && menuFor && (
+        <RowMenu
+          key={menu.id}
+          anchor={menu.anchor}
+          kind={kindOfId(menu.id)}
+          hidden={!!menuFor.hidden}
+          fieldTitle={byId.get(fieldIdOf(menu.id))?.title ?? ""}
+          onPick={(a) => void act(menuFor, a, menu)}
+          onClose={closeMenu}
+        />
+      )}
+      {moving && (
+        <MoveBox
+          id={moving.id}
+          move={moving.move}
+          anchor={moving.anchor}
+          onGo={(targetId) => {
+            closeMoving();
+            makeMove(moving.id, moving.move, targetId);
+          }}
+          onClose={closeMoving}
+        />
+      )}
       {symbolFor && (
         <SymbolBox
           tex={byId.get(symbolFor.id)?.symbol ?? ""}

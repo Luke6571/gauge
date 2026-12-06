@@ -17,7 +17,8 @@ test("⌘Z undoes a move, not typing", async ({ page }) => {
     await page.goto(`/node/${q}`);
     await expect(kind).toHaveText("Quark");
     await page.waitForLoadState("networkidle");
-    await page.getByRole("button", { name: "Deconfine" }).click();
+    await page.getByRole("main").getByRole("button", { name: /^Options for/ }).click();
+    await page.getByRole("menuitem", { name: "Deconfine" }).click();
     await expect(page.getByRole("status").filter({ hasText: `Deconfined Pauli ${s} · ⌘Z to undo` })).toBeVisible({ timeout: 15_000 });
     await expect(kind).toHaveText("Lepton", { timeout: 15_000 });
 
@@ -139,7 +140,7 @@ test("the ⋯ menu adds, renames, sets a symbol and deletes", async ({ page }) =
     // What fits inside a hadron, then the rest
     await row(page, `Hmenu ${s}`).hover();
     await more(`Hmenu ${s}`).click();
-    await expect(menu.getByRole("menuitem")).toHaveText(["Add quark", "Add neutrino", "Rename", "Symbol", "Delete"]);
+    await expect(menu.getByRole("menuitem")).toHaveText(["Add quark", "Add neutrino", "Rename", "Symbol", "Tunnel to…", "Delete"]);
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
 

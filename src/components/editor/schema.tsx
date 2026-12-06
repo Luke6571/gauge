@@ -87,7 +87,7 @@ function EquationEditor({ tex, onChange }: { tex: string; onChange: (tex: string
       {editing ? (
         <textarea
           autoFocus
-          className="w-full rounded-md border border-[var(--border)] bg-[var(--chip)] p-2 font-mono text-sm text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+          className="w-full rounded-md border border-[var(--border)] bg-[var(--chip)] p-2 font-mono text-sm text-[var(--ink)] caret-[var(--accent)] outline-none focus:border-[var(--accent)]"
           rows={Math.max(2, draft.split("\n").length)}
           value={draft}
           placeholder="LaTeX, e.g. \int_0^\infty e^{-x^2}\,dx"

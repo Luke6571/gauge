@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ancestorIds, buildTree } from "./sidebar-tree";
+import { ancestorIds, buildTree, searchParticles } from "./sidebar-tree";
 
 const n = (id: string, title: string, parent_id: string | null) => ({ id, title, parent_id, level: "topic" as const });
 
@@ -27,5 +27,18 @@ describe("buildTree order", () => {
   it("puts chosen order first, then names", () => {
     const t = buildTree([n("a", "Alpha"), n("b", "Beta", 5), n("c", "Gamma", 2), n("d", "Delta", 5)]);
     expect(t.map((x) => x.id)).toEqual(["c", "b", "d", "a"]);
+  });
+});
+
+describe("searchParticles", () => {
+  const all = [n("f", "Physics", null), n("t", "Quantum", "f"), n("c", "Tunneling", "t"), n("d", "The quantum eraser", "t")];
+  it("finds names by any part, whatever the case, those starting with it first, and says where they are", () => {
+    expect(searchParticles(all, " QUANT ").map((r) => [r.title, r.where])).toEqual([
+      ["Quantum", "Physics"],
+      ["The quantum eraser", "Physics / Quantum"],
+    ]);
+  });
+  it("finds nothing for a blank search", () => {
+    expect(searchParticles(all, "  ")).toEqual([]);
   });
 });

@@ -8,6 +8,7 @@ import { NoteEditor } from "./client-only";
 import { PeekContext } from "./editor/node-link";
 import { Interactions } from "./Interactions";
 import { NodeTitle } from "./NodeControls";
+import { PageMenu } from "./PageMenu";
 
 type Peeked = Extract<Awaited<ReturnType<typeof peekAction>>, { ok: true }>["data"];
 
@@ -30,13 +31,17 @@ export function NeutrinoPeek({ id, title, font, onClose }: { id: string; title?:
   }, [id]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const onKey = (e: KeyboardEvent) => {
+      // Escape first closes a menu or box that is open over it.
+      if (e.key === "Escape" && !document.querySelector("[role=menu], .gauge-pop[role=dialog]")) onClose();
+    };
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () => window.removeEventListener("keydown", onKey, { capture: true });
   }, [onClose]);
 
   return (
     <aside
+      data-particle
       data-font={font}
       role="dialog"
       aria-label={data?.node.title ?? title ?? "Neutrino"}
@@ -44,9 +49,12 @@ export function NeutrinoPeek({ id, title, font, onClose }: { id: string; title?:
     >
       <div className="flex items-center justify-between border-b border-[var(--border)] px-6 py-2 font-mono text-xs uppercase tracking-wide text-[var(--muted)]">
         <span>Neutrino{data?.node.parentTitle ? ` · in ${data.node.parentTitle}` : ""}</span>
-        <button type="button" aria-label="Close" onClick={onClose} className="px-1 text-base hover:text-[var(--ink)]">
-          ✕
-        </button>
+        <span className="flex items-center gap-1">
+          <PageMenu id={id} title={data?.node.title ?? title ?? "neutrino"} />
+          <button type="button" aria-label="Close" onClick={onClose} className="px-1 text-base hover:text-[var(--ink)]">
+            ✕
+          </button>
+        </span>
       </div>
       <div className="flex-1 space-y-3 overflow-y-auto px-6 py-4">
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}

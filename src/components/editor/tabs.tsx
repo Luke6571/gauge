@@ -3,7 +3,8 @@
 import { createReactBlockSpec, useEditorChange } from "@blocknote/react";
 import { Extension } from "@tiptap/core";
 import { TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
-import { useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useReducer, useState } from "react";
+import { PopItem, PopMenu } from "../PopMenu";
 
 export const TAB_CHANGED = "gauge:tab-changed";
 const KEY = (id: string) => `gauge:tab:${id}`;
@@ -46,6 +47,10 @@ function TabsBar({ block: given, editor }: { block: { id: string; children: TabC
   const tabs = block.children.filter((c) => c.type === "tab");
   const [open, setOpen] = useState(() => openTabOf(block.id, tabs.length));
   const [renaming, setRenaming] = useState<string | null>(null);
+  // Double-clicking a tab offers to rename or delete it.
+  const [menu, setMenu] = useState<{ id: string; anchor: DOMRect } | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const asked = tabs.findIndex((t) => t.id === menu?.id);
   const at = Math.min(open, Math.max(0, tabs.length - 1));
 
   const choose = (i: number) => {
@@ -79,7 +84,7 @@ function TabsBar({ block: given, editor }: { block: { id: string; children: TabC
       <style>{`.bn-block-outer[data-id="${block.id}"] > .bn-block > .bn-block-group > .bn-block-outer:not(:nth-child(${at + 1})) { display: none; }`}</style>
       <div role="tablist" aria-label="Tabs" className="-mx-2.5 flex flex-wrap items-center gap-1">
         {tabs.map((t, i) => (
-          <div key={t.id} className="group relative flex items-center">
+          <div key={t.id} className="flex items-center">
             {renaming === t.id ? (
               <RenameBox
                 title={t.props.title ?? ""}
@@ -94,27 +99,38 @@ function TabsBar({ block: given, editor }: { block: { id: string; children: TabC
                 role="tab"
                 aria-selected={i === at}
                 onClick={() => choose(i)}
-                onDoubleClick={() => setRenaming(t.id)}
-                title="Double-click to rename"
+                onDoubleClick={(e) => setMenu({ id: t.id, anchor: e.currentTarget.getBoundingClientRect() })}
+                title="Double-click to rename or delete"
                 className={`h-8 max-w-60 truncate rounded-full px-2.5 text-[15px] transition-colors ${i === at ? "bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] text-[var(--ink)]" : "text-[var(--muted)] hover:bg-[var(--chip)] hover:text-[var(--ink)]"}`}
               >
                 {t.props.title || "Untitled"}
               </button>
             )}
-            <button
-              type="button"
-              aria-label={`Delete tab ${t.props.title ?? ""}`}
-              onClick={() => remove(t, i)}
-              className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--menu)] text-[11px] leading-none text-[var(--muted)] opacity-0 transition-opacity hover:text-[var(--ink)] focus-visible:opacity-100 group-hover:opacity-100"
-            >
-              ×
-            </button>
           </div>
         ))}
         <button type="button" aria-label="Add tab" onClick={add} className="gauge-tab-add flex h-7 w-7 items-center justify-center rounded-full text-lg leading-none text-[var(--muted)] hover:bg-[var(--chip)] hover:text-[var(--ink)]">
           +
         </button>
       </div>
+      {menu && asked >= 0 && (
+        <PopMenu anchor={menu.anchor} label="Tab" width={128} onClose={closeMenu}>
+          <PopItem
+            label="Rename"
+            onPick={() => {
+              closeMenu();
+              setRenaming(menu.id);
+            }}
+          />
+          <PopItem
+            label="Delete"
+            danger
+            onPick={() => {
+              closeMenu();
+              remove(tabs[asked], asked);
+            }}
+          />
+        </PopMenu>
+      )}
     </div>
   );
 }

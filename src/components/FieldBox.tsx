@@ -4,8 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { createPortal } from "react-dom";
 import { FONTS, type FontId } from "@/lib/theme";
 
-/** A small box beside a sidebar row; Escape or a click elsewhere closes it. */
-function Box({ label, anchor, width, onClose, children }: { label: string; anchor: DOMRect; width: number; onClose: () => void; children: ReactNode }) {
+/** A small box beside a ⋯ button; Escape or a click elsewhere closes it. */
+export function Box({ label, anchor, width, onClose, children }: { label: string; anchor: DOMRect; width: number; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(anchor.bottom + 4);
   useLayoutEffect(() => {

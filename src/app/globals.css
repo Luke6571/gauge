@@ -135,6 +135,27 @@ html .bn-editor :is(h1, h2, h3, h4, h5, h6),
 html :is([data-font="principia"], [data-font="readout"]) .bn-editor :is(h1, h2, h3, h4, h5, h6) {
   font-weight: 400;
 }
+/* Table lines: as faint as the app's other lines. */
+html .bn-editor [data-content-type="table"] :is(th, td) {
+  border-color: var(--border);
+}
+/* The cursor in a LaTeX box. */
+.gauge-caret {
+  width: 2px;
+  height: 1.35em;
+  flex: none;
+  border-radius: 1px;
+  background: var(--accent);
+  animation: gauge-caret 1.1s steps(1) infinite;
+}
+@keyframes gauge-caret {
+  60% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gauge-caret {
+    animation: none;
+  }
+}
 /* Inline code: monospace on a soft chip, in both themes. */
 html .bn-editor :not(pre) > code,
 html .bn-inline-content code {

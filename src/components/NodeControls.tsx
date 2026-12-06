@@ -1,11 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
-import { createNodeAction, renameNodeAction, updateNodeAction } from "@/app/actions";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { createNodeAction, renameNodeAction } from "@/app/actions";
 import { DeleteDialog } from "./DeleteDialog";
 import { SymbolTex } from "./SymbolTex";
-import { TREE_CHANGED } from "./Sidebar";
+import { SYMBOL_CHANGED, TREE_CHANGED } from "./Sidebar";
 
 function useAction() {
   const router = useRouter();
@@ -56,12 +56,19 @@ export function AddNodeForm({ parentId, levelLabel }: { parentId: string | null;
   );
 }
 
+/** Its symbol is set in its ⋯ menu, which says so here at once (a side peek isn't part of the page that reloads). */
 export function NodeTitle({ id, title, symbol = null }: { id: string; title: string; symbol?: string | null }) {
   const [value, setValue] = useState(title);
-  const [tex, setTex] = useState(symbol ?? "");
-  const [shown, setShown] = useState(symbol ?? "");
+  const [changed, setChanged] = useState<string | null>(null);
   const { error, run } = useAction();
-  const saveSymbol = () => tex.trim() !== shown && run(() => updateNodeAction(id, { symbol: tex }), () => setShown(tex.trim()));
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ id: string; tex: string }>).detail;
+      if (d.id === id) setChanged(d.tex);
+    };
+    window.addEventListener(SYMBOL_CHANGED, on);
+    return () => window.removeEventListener(SYMBOL_CHANGED, on);
+  }, [id]);
   return (
     <div className="space-y-1">
       <div className="flex items-baseline gap-3">
@@ -72,20 +79,8 @@ export function NodeTitle({ id, title, symbol = null }: { id: string; title: str
           onBlur={() => value.trim() && value !== title && run(() => renameNodeAction(id, value))}
           className="gauge-title min-w-0 flex-1 bg-transparent text-3xl font-semibold outline-none"
         />
-        <SymbolTex tex={shown} className="shrink-0 text-2xl" />
+        <SymbolTex tex={changed ?? symbol ?? ""} className="shrink-0 text-2xl" />
       </div>
-      <label className="flex items-center gap-2 text-xs text-[var(--muted)]">
-        Symbol
-        <input
-          aria-label="Symbol"
-          value={tex}
-          maxLength={16}
-          placeholder="e.g. \hbar"
-          onChange={(e) => setTex(e.target.value)}
-          onBlur={saveSymbol}
-          className="w-36 rounded border border-[var(--border)] bg-transparent px-1.5 py-0.5 font-mono"
-        />
-      </label>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     </div>
   );

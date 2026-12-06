@@ -159,8 +159,10 @@ test("tabs: switch, rename, add, delete; links inside count", async ({ page }) =
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("tab", { name: "Tab 3" })).toHaveAttribute("aria-selected", "true");
 
-    // Rename in place
+    // Double-click: rename or delete
     await page.getByRole("tab", { name: "Tab 3" }).dblclick();
+    await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText(["Rename", "Delete"]);
+    await page.getByRole("menuitem", { name: "Rename" }).click();
     await page.getByLabel("Tab name").fill("Lemma");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("tab", { name: "Lemma" })).toBeVisible();
@@ -172,8 +174,8 @@ test("tabs: switch, rename, add, delete; links inside count", async ({ page }) =
 
     // Deleting a tab with content asks first
     page.once("dialog", (d) => d.accept());
-    await page.getByRole("tab", { name: "Tab 2" }).hover();
-    await page.getByRole("button", { name: "Delete tab Tab 2" }).click();
+    await page.getByRole("tab", { name: "Tab 2" }).dblclick();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
     await expect(page.getByRole("tab")).toHaveText(["Tab 1", "Lemma", "Tab 4"]);
     await expect(editor).not.toContainText("even integers in Z");
 
@@ -184,7 +186,7 @@ test("tabs: switch, rename, add, delete; links inside count", async ({ page }) =
     await page.keyboard.type(" like a kernel");
     for (let i = 0; i < "kernel".length; i++) await page.keyboard.press("Shift+ArrowLeft");
     await page.getByRole("button", { name: /Interact/ }).click();
-    await page.getByRole("searchbox").fill(`Kernel ${s}`);
+    await page.getByRole("searchbox", { name: "Interact with…" }).fill(`Kernel ${s}`);
     await page.getByRole("option", { name: `Kernel ${s}` }).click();
     await expect(page.getByRole("region", { name: "Interactions" })).toContainText(`Kernel ${s}`, { timeout: 15_000 });
     void q;

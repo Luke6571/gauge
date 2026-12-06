@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { TexInput } from "../TexInput";
 import { renderTex } from "./math";
 
 type Props = {
@@ -41,12 +42,11 @@ export function MathBox({ tex, anchor, onSave, onCancel }: Props) {
       style={{ top, left: Math.max(8, Math.min(anchor.left, window.innerWidth - 420)) }}
       onMouseDown={(e) => e.stopPropagation()}
     >
-      <input
+      <TexInput
         autoFocus
         aria-label="LaTeX"
         value={draft}
         placeholder="x^2 + y^2"
-        spellCheck={false}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
@@ -58,7 +58,7 @@ export function MathBox({ tex, anchor, onSave, onCancel }: Props) {
           }
         }}
         onBlur={() => finish(true)}
-        className="w-56 rounded border border-[var(--border)] bg-[var(--chip)] px-2 py-1 font-mono text-sm text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+        className="w-56"
       />
       <div data-testid="math-preview" className="min-w-16 max-w-80 overflow-x-auto text-[var(--ink)]">
         {"html" in preview ? (

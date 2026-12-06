@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
 import { admin, cleanup, groundLuminance, inkLuminance, makeNode, setTheme, signIn, waitSaved } from "./helpers";
 
@@ -217,6 +217,44 @@ test("half-life: a decaying particle needs two Excites", async ({ page }) => {
   }
 });
 
+/** Choose from the ⋯ at the top right of the page. */
+async function pageMenu(page: Page, item: string) {
+  await page.getByRole("main").getByRole("button", { name: /^Options for/ }).click();
+  await page.getByRole("menuitem", { name: item, exact: true }).click();
+}
+
+test("the sidebar's search finds particles; the page's ⋯ renames in the title", async ({ page }) => {
+  const s = stamp + 60;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Search ${s}`, "field");
+    const hadron = await makeNode(`Optics ${s}`, "topic", field);
+    const q = await makeNode(`Snell ${s}`, "concept", hadron);
+    await page.goto(`/node/${field}`);
+    await page.waitForLoadState("networkidle");
+    const bar = page.getByRole("complementary", { name: "Particles" });
+    const search = bar.getByRole("searchbox", { name: "Search particles" });
+    await search.fill(`snell ${s}`);
+    const found = bar.getByRole("list", { name: "Found particles" });
+    await expect(found.getByRole("link")).toHaveCount(1);
+    await expect(found).toContainText(`E2E Search ${s} / Optics ${s}`);
+    await search.fill(`nothing like this ${s}`);
+    await expect(bar.getByText("No matching particles")).toBeVisible();
+    await search.press("Escape");
+    await expect(search).toHaveValue("");
+    await search.fill(`snell ${s}`);
+    await search.press("Enter");
+    await expect(page).toHaveURL(new RegExp(q), { timeout: 15_000 });
+    await expect(search).toHaveValue("");
+    await expect(bar.getByRole("link", { name: `Optics ${s}` })).toBeVisible(); // the tree is back
+
+    await pageMenu(page, "Rename");
+    await expect(page.getByRole("main").getByLabel("Title")).toBeFocused();
+  } finally {
+    await cleanup(page, s);
+  }
+});
+
 test("a symbol shows after the name", async ({ page }) => {
   const s = stamp + 6;
   await signIn(page);
@@ -224,12 +262,15 @@ test("a symbol shows after the name", async ({ page }) => {
     const field = await makeNode(`E2E Symbol ${s}`, "field");
     const q = await makeNode(`Planck ${s}`, "concept", field);
     await page.goto(`/node/${q}`);
-    await page.getByLabel("Symbol", { exact: true }).fill("\\hbar");
-    await page.getByLabel("Title").click();
+    await page.waitForLoadState("networkidle");
+    // From the ⋯ at the top right of the page
+    await pageMenu(page, "Symbol");
+    await page.getByRole("textbox", { name: "LaTeX" }).fill("\\hbar");
+    await page.getByRole("button", { name: "Done" }).click();
     await expect(page.locator("main .katex").first()).toBeVisible();
     await page.reload();
     await expect(page.locator("main .katex").first()).toBeVisible();
-    await expect(page.getByLabel("Symbol", { exact: true })).toHaveValue("\\hbar");
+    await expect(page.locator("main").getByLabel("Symbol", { exact: true })).toHaveCount(0);
   } finally {
     await cleanup(page, s);
   }
@@ -250,7 +291,7 @@ test("moves: hadronize, deconfine, tunnel", async ({ page }) => {
     await page.goto(`/node/${q}`);
     await expect(kind).toHaveText("Quark");
     await page.waitForLoadState("networkidle"); // buttons only work once the screen's scripts have loaded
-    await page.getByRole("button", { name: "Hadronize" }).click();
+    await pageMenu(page, "Hadronize");
     await expect(kind).toHaveText("Hadron", { timeout: 15_000 }); // the screen refreshes after the move; slow in dev
     const { data: kept } = await admin().from("nodes").select("level, parent_id").eq("title", `Sigma x ${s}`).single();
     expect(kept).toEqual({ level: "detail", parent_id: q }); // its neutrino stays a neutrino of the new hadron
@@ -258,20 +299,21 @@ test("moves: hadronize, deconfine, tunnel", async ({ page }) => {
     await expect(kind).toHaveText("Quark");
     await page.waitForLoadState("networkidle");
 
-    // A move's description shows only while its button is hovered
-    const deconfine = page.getByRole("button", { name: "Deconfine" });
-    const moves = page.getByRole("region", { name: "Moves" });
+    // A move's description shows only while it is hovered
+    await page.getByRole("main").getByRole("button", { name: /^Options for/ }).click();
+    const deconfine = page.getByRole("menuitem", { name: "Deconfine" });
+    const moves = page.getByRole("menu");
     await expect(deconfine).not.toHaveAttribute("title");
     await expect(moves.getByText(/Leaves its hadron/)).toHaveCount(0);
     await deconfine.hover();
     await expect(moves.getByText(/Leaves its hadron/)).toBeVisible();
-    await page.getByRole("navigation", { name: "Breadcrumb" }).hover();
+    await moves.getByRole("menuitem", { name: "Rename" }).hover();
     await expect(moves.getByText(/Leaves its hadron/)).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Deconfine" }).click();
+    await deconfine.click();
     await expect(kind).toHaveText("Lepton", { timeout: 15_000 });
 
-    await page.getByRole("button", { name: "Tunnel to…" }).click();
+    await pageMenu(page, "Tunnel to…");
     await page.getByLabel("Field to tunnel to").selectOption({ label: `E2E Elsewhere ${s}` });
     await page.getByRole("button", { name: "Tunnel", exact: true }).click();
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(`E2E Elsewhere ${s}`, { timeout: 15_000 });
@@ -510,7 +552,7 @@ test("a hadron holds its quarks as blocks", async ({ page }) => {
 
     // A quark that leaves the hadron leaves its text too
     await page.waitForLoadState("networkidle");
-    await page.getByRole("button", { name: "Deconfine" }).click();
+    await pageMenu(page, "Deconfine");
     await expect(page.locator("main").getByText("Lepton", { exact: true })).toBeVisible({ timeout: 15_000 });
     await page.goto(`/node/${hadron}`);
     await expect(block(`Basis ${s}`)).toBeVisible();
