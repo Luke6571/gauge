@@ -31,3 +31,13 @@ describe("feynPoints", () => {
   it("maps interactions to shapes", () =>
     expect(SHAPE_OF).toEqual({ em: "photon", strong: "gluon", weak: "zigzag", higgs: "scalar" }));
 });
+
+describe("ends of different sizes", () => {
+  for (const shape of ["photon", "gluon", "zigzag", "scalar"] as const)
+    it(`${shape}: stops at each particle's own edge`, () => {
+      const pts = feynPoints(shape, 0, 0, 500, 0, 200, 6); // a big hadron on the left, a quark on the right
+      expect(pts[0]).toEqual([200, 0]);
+      expect(pts.at(-1)![0]).toBeCloseTo(494);
+      expect(pts.at(-1)![1]).toBeCloseTo(0);
+    });
+});

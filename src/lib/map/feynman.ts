@@ -12,12 +12,12 @@ const GLUON_PITCH = 9;
 const ZIG_STEP = 3;
 const ZIG_AMP = 3;
 
-/** Points (screen px) of a line of the given shape from (x1,y1) to (x2,y2), pulled in by `trim` at both ends. */
-export function feynPoints(shape: Shape, x1: number, y1: number, x2: number, y2: number, trim: number): [number, number][] {
+/** Points (screen px) of a line of the given shape from (x1,y1) to (x2,y2), pulled in by `trim` at its start and `trimEnd` (the same unless given) at its end. */
+export function feynPoints(shape: Shape, x1: number, y1: number, x2: number, y2: number, trim: number, trimEnd = trim): [number, number][] {
   const L = Math.hypot(x2 - x1, y2 - y1) || 1;
   const ux = (x2 - x1) / L;
   const uy = (y2 - y1) / L;
-  const l = L - 2 * trim;
+  const l = L - trim - trimEnd;
   if (l <= 2) return [[x1, y1], [x2, y2]];
   const sx = x1 + ux * trim;
   const sy = y1 + uy * trim;

@@ -262,7 +262,7 @@ function drawInteraction(
   if (!onScreen(a) && !onScreen(b) && !crosses(a, b, view)) return;
   const trim = (n: SceneNode) =>
     n.particle === "hadron" ? n.radius * cam.k + 3 : n.particle === "field" ? 26 : n.particle === "lepton" ? 9 : n.particle === "quark" ? 6 : 4;
-  const pts = feynPoints(SHAPE_OF[i.kind], a.sx, a.sy, b.sx, b.sy, Math.max(trim(a.n), trim(b.n)));
+  const pts = feynPoints(SHAPE_OF[i.kind], a.sx, a.sy, b.sx, b.sy, trim(a.n), trim(b.n));
   const touches = !!state.focus && (i.source === state.focus || i.target === state.focus);
   const focusNode = state.focus ? at.get(state.focus)?.n : undefined;
   let colour = i.kind === "strong" ? col(a.n) : look.tokens.ink;
