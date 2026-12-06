@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { AppShell } from "@/components/AppShell";
 import { AcceptAll, ReviewBusyProvider, ReviewButtons } from "@/components/ReviewButtons";
 import { listPending, type PendingLink } from "@/lib/ai/suggest";
 import { requireOwner } from "@/lib/auth";
@@ -69,13 +68,13 @@ async function ReviewList() {
 
 export default function ReviewPage() {
   return (
-    <AppShell>
+    <>
       <main className="gauge-page mx-auto max-w-3xl space-y-6 px-12 py-8">
         <h1 className="text-2xl font-semibold">Review</h1>
         <Suspense fallback={<p className="text-[var(--muted)]">Loading…</p>}>
           <ReviewList />
         </Suspense>
       </main>
-    </AppShell>
+    </>
   );
 }

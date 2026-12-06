@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { AppShell } from "@/components/AppShell";
 import { TidyView } from "@/components/TidyView";
 import { requireOwner } from "@/lib/auth";
 import { tidyState } from "@/lib/tidy";
@@ -11,7 +10,7 @@ async function Tidy() {
 
 export default function TidyPage() {
   return (
-    <AppShell>
+    <>
       <main className="gauge-page mx-auto max-w-3xl space-y-6 px-12 py-14">
         <header className="space-y-2">
           <h1 className="font-serif text-3xl">Tidy up</h1>
@@ -21,6 +20,6 @@ export default function TidyPage() {
           <Tidy />
         </Suspense>
       </main>
-    </AppShell>
+    </>
   );
 }

@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { AppShell } from "@/components/AppShell";
 import { FieldCards, NewFieldForm, SampleControls } from "@/components/FieldCards";
 import { requireOwner } from "@/lib/auth";
 import { universe } from "@/lib/fields";
@@ -30,7 +29,7 @@ async function Universe() {
 
 export default function Home() {
   return (
-    <AppShell>
+    <>
       <main className="gauge-page mx-auto max-w-3xl space-y-8 px-12 py-14">
         <header className="space-y-2">
           <h1 className="font-serif text-3xl">Your universe</h1>
@@ -44,6 +43,6 @@ export default function Home() {
           <Universe />
         </Suspense>
       </main>
-    </AppShell>
+    </>
   );
 }

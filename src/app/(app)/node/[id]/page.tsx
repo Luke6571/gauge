@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { AppShell } from "@/components/AppShell";
 import { NoteEditor } from "@/components/client-only";
 import { FieldView } from "@/components/FieldView";
 import { Interactions } from "@/components/Interactions";
@@ -30,8 +29,8 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   if (node.level === "field") return <FieldScreen node={node} />;
   // A neutrino has no screen of its own: it opens beside its parent's text.
   if (node.level === "detail" && node.parent_id) redirect(`/node/${node.parent_id}?peek=${node.id}`);
-  // Opening a particle re-excites it (a decaying one needs Excite instead).
-  await touchParticle(supabase, id);
+  // Opening a particle re-excites it (a decaying one needs Excite instead). Saved alongside the reads below, not before them.
+  const touched = touchParticle(supabase, id);
   const now = new Date();
   const before = exciteState({ level: node.level, excited_at: node.excited_at ?? now.toISOString(), excite_pending_at: node.excite_pending_at ?? null }, now);
   const halflife = before.decaying ? before : exciteState({ level: node.level, excited_at: now.toISOString(), excite_pending_at: null }, now);
@@ -44,15 +43,26 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
     hadronId: kind === "hadron" ? node.id : kind === "quark" ? node.parent_id : null,
     neutrinoParentId: kind === "neutrino" ? (node.parent_id ?? node.id) : node.id,
   };
-  const [page, children, interactions] = await Promise.all([getPage(supabase, id), listChildren(supabase, id), listInteractions(supabase, id)]);
-  const neutrinos = children.filter((c) => c.level === "detail").map((c) => ({ id: c.id, title: c.title }));
+  // Everything that only needs the id is asked at once; the two that need an answer first follow straight after it.
+  const pageP = getPage(supabase, id);
+  const childrenP = listChildren(supabase, id);
+  const neutrinosP = childrenP.then((children) => children.filter((c) => c.level === "detail").map((c) => ({ id: c.id, title: c.title })));
+  const [page, children, interactions, pending, neutrinos, needLines, targets] = await Promise.all([
+    pageP,
+    childrenP,
+    listInteractions(supabase, id),
+    listPending(supabase, id),
+    neutrinosP,
+    neutrinosP.then((n) => neutrinosNeedingLines(supabase, n)),
+    pageP.then((p) => existingTargets(supabase, p.content)),
+    touched,
+  ]);
   const quarks = kind === "hadron" ? children.filter((c) => c.level === "concept").map((c) => ({ id: c.id, title: c.title, symbol: c.symbol ?? null })) : undefined;
-  const [pending, needLines] = await Promise.all([listPending(supabase, id), neutrinosNeedingLines(supabase, neutrinos)]);
   const suggestions = pending.links
     .filter((l) => l.stillThere)
     .map(({ id, phrase, blockId, targetId, targetBlockId, targetTitle, rationale }) => ({ id, phrase, blockId, targetId, targetBlockId, targetTitle, rationale }));
   // Its own neutrinos count as existing too: the editor adds a line for any whose words were deleted.
-  const existing = { ...(await existingTargets(supabase, page.content)), ...Object.fromEntries(neutrinos.map((n) => [n.id, { level: "detail" as const }])) };
+  const existing = { ...targets, ...Object.fromEntries(neutrinos.map((n) => [n.id, { level: "detail" as const }])) };
 
   return (
     <PeekHost>
@@ -100,10 +110,10 @@ async function FieldScreen({ node }: { node: Awaited<ReturnType<typeof getNodeWi
 
 export default function NodePage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <AppShell>
+    <>
       <Suspense fallback={<p className="p-8 text-[var(--muted)]">Loading…</p>}>
         <NodeView params={params} />
       </Suspense>
-    </AppShell>
+    </>
   );
 }
