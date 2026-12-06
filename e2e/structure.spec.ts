@@ -95,7 +95,7 @@ test("a hadron with quarks can't be dropped into a hadron", async ({ page }) => 
     await page.goto(`/node/${field}`);
     await page.waitForLoadState("networkidle");
     await drag(page, `Hone ${s}`, `Htwo ${s}`, "inside");
-    await expect(page.getByRole("status")).toContainText("Move its 1 quark out first.");
+    await expect(page.getByRole("status").filter({ hasText: "Move its 1 quark out first." })).toBeVisible();
     await expect(page.getByRole("dialog", { name: "Change particle?" })).toHaveCount(0);
     expect(await parentOf(`Hone ${s}`)).toEqual({ level: "topic", parent_id: field });
   } finally {
@@ -181,7 +181,7 @@ test("the ⋯ menu adds, renames, sets a symbol and deletes", async ({ page }) =
     const del = menu.getByRole("menuitem", { name: "Delete" });
     await expect(del).toHaveClass(/text-red/);
     await del.click();
-    await expect(page.getByRole("status")).toContainText("Move or delete its children first");
+    await expect(page.getByRole("status").filter({ hasText: "Move or delete its children first" })).toBeVisible();
     await expect(row(page, `Hrenamed ${s}`)).toBeVisible();
 
     // Delete the empty quark, after confirming
