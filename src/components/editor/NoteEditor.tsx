@@ -234,7 +234,7 @@ export function NoteEditor({
     (blocks: unknown[]) => {
       queue.current = queue.current.then(async () => {
         setState((s) => (s === "conflict" ? s : "saving"));
-        const res = await saveNoteAction(noteId, blocks, toPlainText(blocks as never), version.current);
+        const res = await saveNoteAction(noteId, nodeId, blocks, toPlainText(blocks as never), version.current);
         if (res.ok) {
           version.current = res.data.updatedAt;
           setState("saved");

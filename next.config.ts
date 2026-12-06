@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Pages opened in the last 5 minutes come straight from the browser. Saving or changing anything discards them (revalidatePath, router.refresh).
+  experimental: { staleTimes: { dynamic: 300 } },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

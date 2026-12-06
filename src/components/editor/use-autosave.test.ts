@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { renderHook } from "@testing-library/react";
+import { Activity, createElement } from "react";
+import { render, renderHook } from "@testing-library/react";
 import { useAutosave } from "./use-autosave";
 
 beforeEach(() => vi.useFakeTimers());
@@ -30,5 +31,24 @@ describe("useAutosave", () => {
     rerender({ v: "b" });
     unmount();
     expect(save).toHaveBeenCalledWith("b");
+  });
+  it("saves a change once when the page is hidden, and not again when it is shown (Next keeps recent pages alive)", () => {
+    const save = vi.fn();
+    const Page = ({ v }: { v: string }) => (useAutosave(v, save, 1000), null);
+    // eslint-disable-next-line react/no-children-prop -- Activity's types want children in the props
+    const at = (mode: "visible" | "hidden", v: string) => createElement(Activity, { mode, children: createElement(Page, { v }) });
+    const { rerender } = render(at("visible", "a"));
+    rerender(at("hidden", "a"));
+    rerender(at("visible", "a"));
+    vi.advanceTimersByTime(5000);
+    expect(save).not.toHaveBeenCalled();
+
+    rerender(at("visible", "b"));
+    rerender(at("hidden", "b"));
+    expect(save).toHaveBeenCalledTimes(1);
+    rerender(at("visible", "b"));
+    vi.advanceTimersByTime(5000);
+    rerender(at("hidden", "b"));
+    expect(save).toHaveBeenCalledTimes(1);
   });
 });

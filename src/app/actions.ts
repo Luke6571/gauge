@@ -54,8 +54,9 @@ export async function createNoteAction(nodeId: string) {
   return run(async () => notes.createNote((await requireOwner()).supabase, nodeId), `/node/${nodeId}`);
 }
 
-export async function saveNoteAction(id: string, content: unknown[], plainText: string, expectedUpdatedAt?: string) {
-  return run(async () => notes.saveNote((await requireOwner()).supabase, id, content, plainText, expectedUpdatedAt));
+/** Also discards the browser's remembered pages (staleTimes): coming back to this one must show what was just saved. */
+export async function saveNoteAction(id: string, nodeId: string, content: unknown[], plainText: string, expectedUpdatedAt?: string) {
+  return run(async () => notes.saveNote((await requireOwner()).supabase, id, content, plainText, expectedUpdatedAt), `/node/${nodeId}`);
 }
 
 export async function deleteNoteAction(id: string, nodeId: string) {
