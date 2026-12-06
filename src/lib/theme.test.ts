@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { colourForField, fieldColour, FIELD_COLOURS, MAP_TOKENS, readTheme } from "./theme";
+import { colourForField, fieldColour, FIELD_COLOURS, FONTS, MAP_TOKENS, readFont, readTheme } from "./theme";
 
 const hue = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -38,4 +39,16 @@ describe("fieldColour", () => {
   it("shows a chosen palette colour in the current theme's tone", () =>
     expect(fieldColour(FIELD_COLOURS.dark[3], 0, "light")).toBe(FIELD_COLOURS.light[3]));
   it("keeps any other chosen colour as it is", () => expect(fieldColour("#123456", 0, "light")).toBe("#123456"));
+});
+
+describe("fonts", () => {
+  it("falls back to the original for anything unknown", () => {
+    expect(readFont("book")).toBe("book");
+    expect(readFont("wingdings")).toBe("original");
+    expect(readFont(undefined)).toBe("original");
+  });
+  it("gives every set its fonts in fonts.css", () => {
+    const css = readFileSync("src/app/fonts.css", "utf8");
+    for (const f of FONTS) expect(css).toContain(`[data-font="${f.id}"]`);
+  });
 });

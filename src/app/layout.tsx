@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { ReviewCount } from "@/components/ReviewCount";
 import { CommandPalette, PaletteButton } from "@/components/CommandPalette";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { THEME_COOKIE, WIDE_COOKIE } from "@/lib/theme";
+import { FONT_COOKIE, FONTS, THEME_COOKIE, WIDE_COOKIE } from "@/lib/theme";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 
@@ -36,8 +36,8 @@ function Vertex() {
   );
 }
 
-/** Applies the remembered theme and page width before the first paint (reading the cookie on the server would stop pages being pre-built). */
-const THEME_SCRIPT = `(function(){var m=document.cookie.match(/(?:^|; )${THEME_COOKIE}=(light|dark)/);if(m)document.documentElement.dataset.theme=m[1];if(/(?:^|; )${WIDE_COOKIE}=1/.test(document.cookie))document.documentElement.dataset.wide=""})()`;
+/** Applies the remembered theme, page width and font before the first paint (reading the cookie on the server would stop pages being pre-built). */
+const THEME_SCRIPT = `(function(){var m=document.cookie.match(/(?:^|; )${THEME_COOKIE}=(light|dark)/);if(m)document.documentElement.dataset.theme=m[1];if(/(?:^|; )${WIDE_COOKIE}=1/.test(document.cookie))document.documentElement.dataset.wide="";var f=document.cookie.match(/(?:^|; )${FONT_COOKIE}=(${FONTS.map((f) => f.id).join("|")})(?:;|$)/);if(f)document.documentElement.dataset.font=f[1]})()`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

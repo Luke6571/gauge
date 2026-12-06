@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./fonts.css";
 
 :root,
 [data-theme="dark"] {
@@ -35,15 +36,15 @@
 @theme inline {
   --color-background: var(--bg);
   --color-foreground: var(--ink);
-  --font-sans: var(--font-plex), system-ui, sans-serif;
-  --font-serif: var(--font-stix), Georgia, serif;
-  --font-mono: var(--font-plexmono), ui-monospace, monospace;
+  --font-sans: var(--face-ui);
+  --font-serif: var(--face-head);
+  --font-mono: var(--face-mono);
 }
 
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: var(--font-plex), system-ui, sans-serif;
+  font-family: var(--face-ui);
 }
 
 /* In-text links to other pages */
@@ -120,12 +121,24 @@ html .bn-root[data-color-scheme] {
   --bn-colors-shadow: var(--shadow);
   --bn-colors-border: var(--border);
   --bn-colors-side-menu: var(--muted);
-  --bn-font-family: var(--font-plex), system-ui, sans-serif;
+  --bn-font-family: var(--face-ui);
+}
+/* Notes: their text and headings in the chosen fonts (Settings → Font). */
+html .bn-editor {
+  font-family: var(--face-text);
+}
+html .bn-editor :is(h1, h2, h3, h4, h5, h6),
+.gauge-title {
+  font-family: var(--face-title);
+}
+/* These heading fonts have one weight: no smeared fake bold. */
+html:is([data-font="principia"], [data-font="readout"]) .bn-editor :is(h1, h2, h3, h4, h5, h6) {
+  font-weight: 400;
 }
 /* Inline code: monospace on a soft chip, in both themes. */
-.bn-editor code,
-.bn-inline-content code {
-  font-family: var(--font-plexmono), ui-monospace, monospace;
+html .bn-editor code,
+html .bn-inline-content code {
+  font-family: var(--face-mono);
   font-size: 0.88em;
   background: var(--chip);
   border: 1px solid var(--border);

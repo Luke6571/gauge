@@ -108,14 +108,18 @@ export function FieldCanvas({ ref, ...props }: Props) {
     });
     ro.observe(box.current!);
 
-    void document.fonts.ready.then(() => {
+    const readFonts = () => {
       const css = getComputedStyle(document.documentElement);
       const read = (v: string, fallback: string) => css.getPropertyValue(v).trim() || fallback;
-      fonts.current = { serif: read("--font-stix", "serif"), sans: read("--font-plex", "sans-serif"), mono: read("--font-plexmono", "monospace") };
+      fonts.current = { serif: read("--face-head", "serif"), sans: read("--face-ui", "sans-serif"), mono: read("--face-mono", "monospace") };
       kick();
-    });
+    };
+    void document.fonts.ready.then(readFonts);
+    // The canvas itself can be what first asks for a font: draw again once it has arrived.
+    document.fonts.addEventListener("loadingdone", readFonts);
 
     return () => {
+      document.fonts.removeEventListener("loadingdone", readFonts);
       cancelAnimationFrame(raf);
       ro.disconnect();
       reduce.removeEventListener("change", kick);

@@ -3,6 +3,23 @@ export type Theme = "dark" | "light";
 /** Wide pages (Settings), remembered per browser like the theme. */
 export const WIDE_COOKIE = "gauge-wide";
 
+/** The font set (Settings), remembered per browser. What each one looks like is in app/fonts.css. */
+export const FONT_COOKIE = "gauge-font";
+export const FONTS = [
+  { id: "original", name: "Original", about: "Plain and scientific" },
+  { id: "book", name: "Book", about: "Made for long reading" },
+  { id: "draft", name: "Draft", about: "Like a writing app" },
+  { id: "principia", name: "Principia", about: "A science book from Newton's time" },
+  { id: "concrete", name: "Concrete", about: "A sturdy maths textbook" },
+  { id: "preprint", name: "Preprint", about: "A typewritten 1960s paper" },
+  { id: "blackboard", name: "Blackboard", about: "Neat handwriting" },
+  { id: "readout", name: "Readout", about: "An old lab instrument" },
+] as const;
+export type FontId = (typeof FONTS)[number]["id"];
+
+/** The font set a remembered value asks for; anything else is the original. */
+export const readFont = (v: string | undefined): FontId => FONTS.find((f) => f.id === v)?.id ?? "original";
+
 export const THEME_COOKIE = "gauge-theme";
 
 /** The theme a cookie value asks for; anything else is the default, dark. */

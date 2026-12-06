@@ -1,0 +1,207 @@
+/* The fonts Settings → Font can switch to (all SIL Open Font License). A browser downloads one only when something on the page uses it. */
+@font-face {
+  font-family: "Literata";
+  src: url("./fonts/literata-normal.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Literata";
+  src: url("./fonts/literata-italic.woff2") format("woff2");
+  font-weight: 200 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "EB Garamond";
+  src: url("./fonts/eb-garamond-normal.woff2") format("woff2");
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 112%;
+}
+@font-face {
+  font-family: "EB Garamond";
+  src: url("./fonts/eb-garamond-italic.woff2") format("woff2");
+  font-weight: 400 800;
+  font-style: italic;
+  font-display: swap;
+  size-adjust: 112%;
+}
+@font-face {
+  font-family: "IM Fell English";
+  src: url("./fonts/im-fell-english-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IM Fell English";
+  src: url("./fonts/im-fell-english-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "CMU Concrete";
+  src: url("./fonts/cmu-concrete-500-normal.woff2") format("woff2");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 108%;
+}
+@font-face {
+  font-family: "CMU Concrete";
+  src: url("./fonts/cmu-concrete-500-italic.woff2") format("woff2");
+  font-weight: 400 500;
+  font-style: italic;
+  font-display: swap;
+  size-adjust: 108%;
+}
+@font-face {
+  font-family: "CMU Concrete";
+  src: url("./fonts/cmu-concrete-700-normal.woff2") format("woff2");
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 108%;
+}
+@font-face {
+  font-family: "CMU Typewriter";
+  src: url("./fonts/cmu-typewriter-text-500-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Courier Prime";
+  src: url("./fonts/courier-prime-400-normal.woff2") format("woff2");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Courier Prime";
+  src: url("./fonts/courier-prime-400-italic.woff2") format("woff2");
+  font-weight: 400 500;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Courier Prime";
+  src: url("./fonts/courier-prime-700-normal.woff2") format("woff2");
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "iA Writer Quattro";
+  src: url("./fonts/ia-writer-quattro-400-normal.woff2") format("woff2");
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "iA Writer Quattro";
+  src: url("./fonts/ia-writer-quattro-400-italic.woff2") format("woff2");
+  font-weight: 400 500;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "iA Writer Quattro";
+  src: url("./fonts/ia-writer-quattro-700-normal.woff2") format("woff2");
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "iA Writer Mono";
+  src: url("./fonts/ia-writer-mono-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Shantell Sans";
+  src: url("./fonts/shantell-sans-normal.woff2") format("woff2");
+  font-weight: 300 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Shantell Sans";
+  src: url("./fonts/shantell-sans-italic.woff2") format("woff2");
+  font-weight: 300 800;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Departure Mono";
+  src: url("./fonts/departure-mono-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Each set gives every job a font: headings, page titles and notes' headings, notes' text, menus and code. */
+:root,
+[data-font="original"] {
+  --face-head: var(--font-stix), Georgia, serif;
+  --face-title: var(--font-plex), system-ui, sans-serif;
+  --face-text: var(--font-plex), system-ui, sans-serif;
+  --face-ui: var(--font-plex), system-ui, sans-serif;
+  --face-mono: var(--font-plexmono), ui-monospace, monospace;
+}
+[data-font="draft"] {
+  --face-head: "iA Writer Quattro", system-ui, sans-serif;
+  --face-title: "iA Writer Quattro", system-ui, sans-serif;
+  --face-text: "iA Writer Quattro", system-ui, sans-serif;
+  --face-ui: "iA Writer Quattro", system-ui, sans-serif;
+  --face-mono: "iA Writer Mono", ui-monospace, monospace;
+}
+[data-font="book"] {
+  --face-head: "Literata", Georgia, serif;
+  --face-title: "Literata", Georgia, serif;
+  --face-text: "Literata", Georgia, serif;
+  --face-ui: var(--font-plex), system-ui, sans-serif;
+  --face-mono: var(--font-plexmono), ui-monospace, monospace;
+}
+[data-font="principia"] {
+  --face-head: "IM Fell English", Georgia, serif;
+  --face-title: "IM Fell English", Georgia, serif;
+  --face-text: "EB Garamond", Georgia, serif;
+  --face-ui: var(--font-plex), system-ui, sans-serif;
+  --face-mono: var(--font-plexmono), ui-monospace, monospace;
+  font-synthesis-weight: none; /* one weight only: no smeared fake bold */
+}
+[data-font="concrete"] {
+  --face-head: "CMU Concrete", Georgia, serif;
+  --face-title: "CMU Concrete", Georgia, serif;
+  --face-text: "CMU Concrete", Georgia, serif;
+  --face-ui: var(--font-plex), system-ui, sans-serif;
+  --face-mono: "CMU Typewriter", ui-monospace, monospace;
+}
+[data-font="preprint"] {
+  --face-head: "Courier Prime", "Courier New", monospace;
+  --face-title: "Courier Prime", "Courier New", monospace;
+  --face-text: "Courier Prime", "Courier New", monospace;
+  --face-ui: "Courier Prime", "Courier New", monospace;
+  --face-mono: "Courier Prime", "Courier New", monospace;
+}
+[data-font="blackboard"] {
+  --face-head: "Shantell Sans", system-ui, sans-serif;
+  --face-title: "Shantell Sans", system-ui, sans-serif;
+  --face-text: "Shantell Sans", system-ui, sans-serif;
+  --face-ui: "Shantell Sans", system-ui, sans-serif;
+  --face-mono: var(--font-plexmono), ui-monospace, monospace;
+}
+[data-font="readout"] {
+  --face-head: "Departure Mono", ui-monospace, monospace;
+  --face-title: "Departure Mono", ui-monospace, monospace;
+  --face-text: var(--font-plex), system-ui, sans-serif;
+  --face-ui: var(--font-plex), system-ui, sans-serif;
+  --face-mono: "Departure Mono", ui-monospace, monospace;
+  font-synthesis-weight: none; /* one weight only: no smeared fake bold */
+}
