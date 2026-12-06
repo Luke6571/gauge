@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import { Sidebar } from "./Sidebar";
+import { UndoHost } from "./UndoHost";
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
@@ -8,6 +9,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Sidebar />
       </Suspense>
       <div className="min-w-0 flex-1 bg-[var(--page)]">{children}</div>
+      <UndoHost />
     </div>
   );
 }
