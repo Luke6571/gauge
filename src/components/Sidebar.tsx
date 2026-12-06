@@ -3,15 +3,21 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { listAllNodesAction, reorderAction } from "@/app/actions";
-import { moveInList, oneAtATime } from "@/lib/reorder";
+import { listAllNodesAction, placeAction } from "@/app/actions";
 import { kindOf, kindsUnder, kindWord, type ParticleKind } from "@/lib/particles";
+import { dropRefusal, kindAfterDrop } from "@/lib/placing";
+import { oneAtATime } from "@/lib/reorder";
 import { fieldColour } from "@/lib/theme";
 import type { GraphNode } from "@/lib/types";
+import { ConvertDialog, type Conversion } from "./ConvertDialog";
 import { CreateParticleBox, type CreateParent } from "./CreateParticleBox";
 import { ParticleGlyph } from "./ParticleGlyph";
 import { useTheme } from "./use-theme";
 import { ancestorIds, buildTree, type TreeItem } from "./sidebar-tree";
+import { pushUndo, showNote } from "./UndoHost";
+
+type Zone = "before" | "after" | "inside";
+type Drop = { id: string; parentId: string; beforeId: string | null };
 
 export const TREE_CHANGED = "gauge:tree-changed";
 const OPEN_KEY = "gauge:sidebar-open";
@@ -38,7 +44,10 @@ export function Sidebar() {
   // Dragging one of a field's hadrons or leptons: which one, and the row it would land before.
   const saves = useRef(oneAtATime());
   const [saving, setSaving] = useState(0);
-  const [drag, setDrag] = useState<{ id: string; parent: string; before: string | null } | null>(null);
+  // Dragging a particle: which one, and the row and part of it it would land on.
+  const [drag, setDrag] = useState<string | null>(null);
+  const [over, setOver] = useState<{ id: string; zone: Zone } | null>(null);
+  const [asking, setAsking] = useState<{ drop: Drop; change: Conversion } | null>(null);
 
   const load = () => setVersion((v) => v + 1);
 
@@ -80,29 +89,69 @@ export function Sidebar() {
     router.push(`/node/${node.id}`);
   }
 
-  /** Put a field's particles in a new order: at once here, then saved (reloaded if saving fails). */
-  function reorder(parent: string, ids: string[]) {
-    setNodes((prev) => prev.map((n) => (ids.includes(n.id) ? { ...n, sort_order: ids.indexOf(n.id) } : n)));
-    // One save at a time, in order: two quick moves must not land out of order.
+  const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
+  const kindOfId = (id: string): ParticleKind => {
+    const n = byId.get(id)!;
+    return kindOf(n.level, n.parent_id ? (byId.get(n.parent_id)?.level ?? null) : null);
+  };
+  const inside = (id: string, of: string): boolean => id === of || ancestorIds(nodes, id).includes(of);
+
+  /** Which part of the row the pointer is over: its middle puts it inside; its edges, before or after (not on fields). */
+  function zoneAt(e: React.DragEvent, item: TreeItem): Zone | null {
+    if (!drag || inside(item.id, drag)) return null;
+    const r = e.currentTarget.getBoundingClientRect();
+    const y = (e.clientY - r.top) / r.height;
+    if (item.level !== "field" && y < 0.25) return "before";
+    if (item.level !== "field" && y > 0.75) return "after";
+    return kindOfId(item.id) === "neutrino" ? null : "inside";
+  }
+
+  /** Save a drop (one at a time, in order), then remember it for ⌘Z. */
+  function commit({ id, parentId, beforeId }: Drop) {
     setSaving((n) => n + 1);
     saves
-      .current(() => reorderAction(parent, ids))
+      .current(() => placeAction(id, parentId, beforeId))
       .then((res) => {
-        if (!res.ok) load();
-        else router.refresh();
+        if (!res.ok) return showNote(res.error);
+        pushUndo(res.data);
+        router.refresh();
       })
-      .catch(() => load()) // not saved (e.g. offline): show what is stored
-      .finally(() => setSaving((n) => n - 1));
+      .catch(() => showNote("Couldn't save that move"))
+      .finally(() => {
+        setSaving((n) => n - 1);
+        load();
+      });
+  }
+
+  /** A drop on a row: check it here (the server checks again), ask when the kind changes, else save. */
+  function dropOn(item: TreeItem, zone: Zone, siblings: TreeItem[]) {
+    const id = drag!;
+    const parentId = zone === "inside" ? item.id : item.parent_id!;
+    const rest = (zone === "inside" ? item.children : siblings).filter((x) => x.id !== id);
+    const at = rest.findIndex((x) => x.id === item.id);
+    const beforeId = zone === "inside" ? null : zone === "before" ? item.id : (rest[at + 1]?.id ?? null);
+    const node = byId.get(id)!;
+    if (zone !== "inside" && node.parent_id === parentId) {
+      const now = siblings.findIndex((x) => x.id === id);
+      if ((siblings[now + 1]?.id ?? null) === beforeId) return; // already there
+    }
+    const from = kindOfId(id);
+    const into = kindOfId(parentId);
+    const refusal = dropRefusal(from, nodes.filter((n) => n.parent_id === id).map((n) => kindOfId(n.id)), into);
+    if (refusal) return showNote(refusal);
+    const to = kindAfterDrop(from, into)!;
+    const drop = { id, parentId, beforeId };
+    if (to === from) commit(drop);
+    else setAsking({ drop, change: { title: node.title, from, to, where: byId.get(parentId)!.title } });
   }
 
   const renderItem = (item: TreeItem, depth: number, parentLevel: GraphNode["level"] | null, colour: string, siblings: TreeItem[] = []) => {
     const isOpen = shown.has(item.id);
     const kind = kindOf(item.level, parentLevel);
-    // Only a field's own hadrons and leptons can be reordered, and only among themselves.
-    const movable = parentLevel === "field" && !!item.parent_id;
-    const ids = siblings.map((x) => x.id);
-    const at = ids.indexOf(item.id);
-    const dropHere = drag && movable && drag.parent === item.parent_id && drag.before === item.id && drag.id !== item.id;
+    // Anything but a field can be dragged: onto a row's middle (inside it) or its edges (before or after it).
+    const movable = item.level !== "field";
+    const zone = over?.id === item.id ? over.zone : null;
+    const ring = zone === "before" ? "inset 0 2px 0 var(--ink)" : zone === "after" ? "inset 0 -2px 0 var(--ink)" : zone === "inside" ? "inset 0 0 0 1px var(--ink)" : undefined;
     const childKinds = kindsUnder(kind);
     const hasToggle = item.children.length > 0 || kind === "field";
     return (
@@ -111,27 +160,34 @@ export function Sidebar() {
           className={`group flex items-center gap-1.5 rounded px-1 py-0.5 text-sm hover:bg-[var(--chip)] ${
             item.id === currentId ? "bg-[var(--chip)] font-medium" : ""
           }`}
-          style={{ paddingLeft: depth * 12 + 4, boxShadow: dropHere ? "inset 0 2px 0 var(--ink)" : undefined }}
+          style={{ paddingLeft: depth * 12 + 4, boxShadow: ring }}
+          data-drop={zone ?? undefined}
           draggable={movable}
           onDragStart={(e) => {
             if (!movable) return;
             e.dataTransfer.effectAllowed = "move";
             e.dataTransfer.setData("text/plain", item.id);
-            setDrag({ id: item.id, parent: item.parent_id!, before: null });
+            setDrag(item.id);
           }}
           onDragOver={(e) => {
-            if (!drag || !movable || drag.parent !== item.parent_id) return;
+            const z = zoneAt(e, item);
+            if (!z) return;
             e.preventDefault();
-            if (drag.before !== item.id) setDrag({ ...drag, before: item.id });
+            if (zone !== z) setOver({ id: item.id, zone: z });
           }}
+          onDragLeave={() => over?.id === item.id && setOver(null)}
           onDrop={(e) => {
-            if (!drag || !movable || drag.parent !== item.parent_id) return;
+            const z = zoneAt(e, item);
+            if (!z) return;
             e.preventDefault();
-            const next = moveInList(ids, drag.id, item.id);
+            setOver(null);
+            dropOn(item, z, siblings);
             setDrag(null);
-            if (next !== ids) reorder(drag.parent, next);
           }}
-          onDragEnd={() => setDrag(null)}
+          onDragEnd={() => {
+            setDrag(null);
+            setOver(null);
+          }}
         >
           <button
             aria-label={`${isOpen ? "Collapse" : "Expand"} ${item.title}`}
@@ -145,26 +201,6 @@ export function Sidebar() {
           <Link href={`/node/${item.id}`} className="flex-1 truncate">
             {item.title}
           </Link>
-          {movable && (
-            <span className="invisible flex group-hover:visible group-focus-within:visible">
-              <button
-                aria-label={`Move ${item.title} up`}
-                disabled={at <= 0}
-                onClick={() => reorder(item.parent_id!, moveInList(ids, item.id, ids[at - 1]))}
-                className="px-0.5 text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-30"
-              >
-                ↑
-              </button>
-              <button
-                aria-label={`Move ${item.title} down`}
-                disabled={at < 0 || at >= ids.length - 1}
-                onClick={() => reorder(item.parent_id!, moveInList(ids, item.id, ids[at + 2] ?? null))}
-                className="px-0.5 text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-30"
-              >
-                ↓
-              </button>
-            </span>
-          )}
           {childKinds.length > 0 && (
             <button
               aria-label={`Add ${childKinds.map(kindWord).join(" or ")} to ${item.title}`}
@@ -197,6 +233,16 @@ export function Sidebar() {
       >
         + Add field
       </button>
+      {asking && (
+        <ConvertDialog
+          change={asking.change}
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            commit(asking.drop);
+            setAsking(null);
+          }}
+        />
+      )}
       {creating && (
         <CreateParticleBox
           parent={creating.parent}

@@ -329,11 +329,12 @@ test("sidebar: reorder a field's particles", async ({ page }) => {
     const bar = page.getByRole("complementary", { name: "Particles" });
     const names = () => bar.getByRole("link", { name: new RegExp(`hadron ${s}`) }).allTextContents();
     await expect.poll(names).toEqual([`A hadron ${s}`, `B hadron ${s}`, `C hadron ${s}`]);
-    for (let i = 0; i < 2; i++) {
-      await bar.getByRole("link", { name: `C hadron ${s}` }).hover();
-      await bar.getByRole("button", { name: `Move C hadron ${s} up` }).click();
-    }
-    await expect.poll(names).toEqual([`C hadron ${s}`, `A hadron ${s}`, `B hadron ${s}`]);
+    await page.waitForLoadState("networkidle");
+    // Drag C onto A's top edge (the ↑/↓ buttons are gone)
+    const rowOf = (t: string) => bar.locator("li > div").filter({ has: page.getByRole("link", { name: t, exact: true }) });
+    const a = (await rowOf(`A hadron ${s}`).boundingBox())!;
+    await rowOf(`C hadron ${s}`).dragTo(rowOf(`A hadron ${s}`), { targetPosition: { x: a.width / 2, y: 2 } });
+    await expect.poll(names, { timeout: 15_000 }).toEqual([`C hadron ${s}`, `A hadron ${s}`, `B hadron ${s}`]);
     await expect(bar).toHaveAttribute("aria-busy", "false");
     await page.reload();
     await expect.poll(names).toEqual([`C hadron ${s}`, `A hadron ${s}`, `B hadron ${s}`]);

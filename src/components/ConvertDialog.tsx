@@ -1,0 +1,42 @@
+"use client";
+
+import { useEffect } from "react";
+import { KIND_LABEL, type ParticleKind } from "@/lib/particles";
+import { ParticleGlyph } from "./ParticleGlyph";
+
+export type Conversion = { title: string; from: ParticleKind; to: ParticleKind; where: string };
+
+/** Asks before a drop changes a particle's kind: "Quark Span → Lepton Span", and where it lands. */
+export function ConvertDialog({ change, onConfirm, onCancel }: { change: Conversion; onConfirm: () => void; onCancel: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCancel();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
+
+  const side = (kind: ParticleKind) => (
+    <span className="inline-flex items-center gap-1.5">
+      <ParticleGlyph kind={kind} size={12} />
+      {KIND_LABEL[kind]} {change.title}
+    </span>
+  );
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" onMouseDown={onCancel}>
+      <div role="dialog" aria-modal="true" aria-label="Change particle?" className="gauge-pop w-96 space-y-3 p-4 text-sm" onMouseDown={(e) => e.stopPropagation()}>
+        <h2 className="font-serif text-lg">Change particle?</h2>
+        <p className="flex flex-wrap items-center gap-2">
+          {side(change.from)} <span className="text-[var(--muted)]">→</span> {side(change.to)}
+        </p>
+        <p className="text-[var(--muted)]">in {change.where}</p>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onCancel} className="rounded px-3 py-1 text-[var(--muted)] hover:bg-[var(--chip)] hover:text-[var(--ink)]">
+            Cancel
+          </button>
+          <button type="button" autoFocus onClick={onConfirm} className="rounded bg-[var(--accent)] px-3 py-1 text-white">
+            Confirm
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
