@@ -592,3 +592,35 @@ test("dark theme: a particle page has no light surfaces", async ({ page }) => {
     await cleanup(page, s);
   }
 });
+
+test("a field shows everything in it in an outline", async ({ page }) => {
+  const s = stamp + 40;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Outline ${s}`, "field");
+    const h = await makeNode(`Ohadron ${s}`, "topic", field);
+    const q = await makeNode(`Oquark ${s}`, "concept", h);
+    await makeNode(`Oneutrino ${s}`, "detail", q);
+    await page.goto(`/node/${field}`);
+    const section = page.getByRole("region", { name: "Everything in this field" });
+    const toggle = section.getByRole("button", { name: /Everything in this field · 3/ });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(section.getByRole("link")).toHaveCount(0);
+
+    await page.waitForLoadState("networkidle");
+    await toggle.click();
+    const link = (t: string) => section.getByRole("link", { name: t, exact: true });
+    await expect(link(`Oquark ${s}`)).toBeVisible();
+    await expect(link(`Oneutrino ${s}`)).toBeVisible();
+    const left = async (t: string) => (await link(t).locator("svg").boundingBox())!.x;
+    expect(await left(`Oquark ${s}`)).toBeGreaterThan(await left(`Ohadron ${s}`));
+    expect(await left(`Oneutrino ${s}`)).toBeGreaterThan(await left(`Oquark ${s}`));
+
+    await link(`Oquark ${s}`).click();
+    await expect(page).toHaveURL(new RegExp(`/node/${q}$`), { timeout: 15_000 });
+    await page.goto(`/node/${field}`);
+    await expect(toggle).toHaveAttribute("aria-expanded", "true"); // remembered
+  } finally {
+    await cleanup(page, s);
+  }
+});

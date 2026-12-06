@@ -9,6 +9,7 @@ import type { ParticleKind } from "@/lib/particles";
 import { fieldColour } from "@/lib/theme";
 import type { GraphNode } from "@/lib/types";
 import { CreateParticleBox } from "./CreateParticleBox";
+import { FieldOutline } from "./FieldOutline";
 import { DeleteNodeButton, NodeTitle } from "./NodeControls";
 import { ParticleGlyph } from "./ParticleGlyph";
 import { TREE_CHANGED } from "./Sidebar";
@@ -238,6 +239,8 @@ export function FieldView({
           <p className="text-sm text-[var(--muted)]">No leptons yet. A lepton is an idea that stands on its own in this field.</p>
         )}
       </section>
+
+      <FieldOutline fieldId={field.id} items={contents.outline} colour={colour} />
 
       <section aria-label="Most connected" className="space-y-2">
         <h2 className="font-serif text-lg">Most connected</h2>
