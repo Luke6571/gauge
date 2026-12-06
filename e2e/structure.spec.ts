@@ -124,3 +124,77 @@ test("reordering in a field needs no confirmation, and rows have no up/down butt
     await cleanup(page, s);
   }
 });
+
+test("the ⋯ menu adds, renames, sets a symbol and deletes", async ({ page }) => {
+  const s = stamp + 5;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Menu ${s}`, "field");
+    const h = await makeNode(`Hmenu ${s}`, "topic", field);
+    await page.goto(`/node/${h}`);
+    await page.waitForLoadState("networkidle");
+    const more = (t: string) => bar(page).getByRole("button", { name: `More for ${t}` });
+    const menu = page.getByRole("menu");
+
+    // What fits inside a hadron, then the rest
+    await row(page, `Hmenu ${s}`).hover();
+    await more(`Hmenu ${s}`).click();
+    await expect(menu.getByRole("menuitem")).toHaveText(["Add quark", "Add neutrino", "Rename", "Symbol", "Delete"]);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+
+    // Rename in place; ⌘Z in the box doesn't undo anything structural
+    await more(`Hmenu ${s}`).click();
+    await menu.getByRole("menuitem", { name: "Rename" }).click();
+    const box = bar(page).getByRole("textbox", { name: `Rename Hmenu ${s}` });
+    await expect(box).toBeFocused();
+    await box.fill(`Hrenamed ${s}`);
+    await undoKey(page);
+    await box.fill(`Hrenamed ${s}`);
+    await box.press("Enter");
+    await expect.poll(async () => (await admin().from("nodes").select("title").eq("id", h).single()).data?.title).toBe(`Hrenamed ${s}`);
+    await expect(row(page, `Hrenamed ${s}`)).toBeVisible();
+
+    // Symbol: LaTeX with a preview
+    await row(page, `Hrenamed ${s}`).hover();
+    await more(`Hrenamed ${s}`).click();
+    await menu.getByRole("menuitem", { name: "Symbol" }).click();
+    const sym = page.getByRole("dialog", { name: "Symbol" });
+    await sym.getByRole("textbox", { name: "LaTeX" }).fill("\\psi");
+    await expect(sym.getByTestId("symbol-preview").locator(".katex")).toBeVisible();
+    await sym.getByRole("button", { name: "Done" }).click();
+    await expect.poll(async () => (await admin().from("nodes").select("symbol").eq("id", h).single()).data?.symbol).toBe("\\psi");
+
+    // Add a quark through the menu
+    await row(page, `Hrenamed ${s}`).hover();
+    await more(`Hrenamed ${s}`).click();
+    await menu.getByRole("menuitem", { name: "Add quark" }).click();
+    const create = page.getByRole("dialog", { name: `New quark in Hrenamed ${s}` });
+    await create.getByLabel("Name").fill(`Qmenu ${s}`);
+    await create.getByRole("button", { name: "Add quark" }).click();
+    await expect(row(page, `Qmenu ${s}`)).toBeVisible({ timeout: 15_000 });
+
+    // Delete in red: a particle with things inside says so and stays
+    page.once("dialog", (d) => d.accept());
+    await row(page, `Hrenamed ${s}`).hover();
+    await more(`Hrenamed ${s}`).click();
+    const del = menu.getByRole("menuitem", { name: "Delete" });
+    await expect(del).toHaveClass(/text-red/);
+    await del.click();
+    await expect(page.getByRole("status")).toContainText("Move or delete its children first");
+    await expect(row(page, `Hrenamed ${s}`)).toBeVisible();
+
+    // Delete the empty quark, after confirming
+    page.once("dialog", (d) => {
+      expect(d.message()).toBe(`Delete Qmenu ${s}, its notes and attached files?`);
+      void d.accept();
+    });
+    await row(page, `Qmenu ${s}`).hover();
+    await more(`Qmenu ${s}`).click();
+    await menu.getByRole("menuitem", { name: "Delete" }).click();
+    await expect(row(page, `Qmenu ${s}`)).toHaveCount(0, { timeout: 15_000 });
+    expect((await admin().from("nodes").select("id").eq("title", `Qmenu ${s}`)).data).toEqual([]);
+  } finally {
+    await cleanup(page, s);
+  }
+});

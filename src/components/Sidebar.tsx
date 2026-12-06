@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { listAllNodesAction, placeAction } from "@/app/actions";
-import { kindOf, kindsUnder, kindWord, type ParticleKind } from "@/lib/particles";
+import { deleteNodeAction, listAllNodesAction, placeAction, renameNodeAction, updateNodeAction } from "@/app/actions";
+import { kindOf, kindsUnder, type ParticleKind } from "@/lib/particles";
 import { dropRefusal, kindAfterDrop } from "@/lib/placing";
 import { oneAtATime } from "@/lib/reorder";
 import { fieldColour } from "@/lib/theme";
@@ -12,6 +12,8 @@ import type { GraphNode } from "@/lib/types";
 import { ConvertDialog, type Conversion } from "./ConvertDialog";
 import { CreateParticleBox, type CreateParent } from "./CreateParticleBox";
 import { ParticleGlyph } from "./ParticleGlyph";
+import { RowMenu, type RowAction } from "./RowMenu";
+import { SymbolBox } from "./SymbolBox";
 import { useTheme } from "./use-theme";
 import { ancestorIds, buildTree, type TreeItem } from "./sidebar-tree";
 import { pushUndo, showNote } from "./UndoHost";
@@ -48,6 +50,10 @@ export function Sidebar() {
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<{ id: string; zone: Zone } | null>(null);
   const [asking, setAsking] = useState<{ drop: Drop; change: Conversion } | null>(null);
+  // The ⋯ menu, the rename box and the symbol box: which row, and where on screen.
+  const [menu, setMenu] = useState<{ id: string; anchor: DOMRect } | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [symbolFor, setSymbolFor] = useState<{ id: string; anchor: DOMRect } | null>(null);
 
   const load = () => setVersion((v) => v + 1);
 
@@ -95,6 +101,39 @@ export function Sidebar() {
     return kindOf(n.level, n.parent_id ? (byId.get(n.parent_id)?.level ?? null) : null);
   };
   const inside = (id: string, of: string): boolean => id === of || ancestorIds(nodes, id).includes(of);
+
+  /** Run a ⋯ menu action on a row. */
+  async function act(item: TreeItem, a: RowAction, anchor: DOMRect) {
+    setMenu(null);
+    const kind = kindOfId(item.id);
+    if (typeof a === "object") return setCreating({ parent: { id: item.id, title: item.title, kind }, kinds: [a.add] });
+    if (a === "rename") return setRenaming(item.id);
+    if (a === "symbol") return setSymbolFor({ id: item.id, anchor });
+    if (!window.confirm(`Delete ${item.title}, its notes and attached files?`)) return;
+    const res = await deleteNodeAction(item.id);
+    if (!res.ok) return showNote(res.error);
+    load();
+    if (currentId && inside(currentId, item.id)) router.push(item.parent_id ? `/node/${item.parent_id}` : "/");
+    else router.refresh();
+  }
+
+  async function rename(item: TreeItem, title: string | null) {
+    setRenaming(null);
+    if (title === null || !title.trim() || title.trim() === item.title) return;
+    setNodes((prev) => prev.map((n) => (n.id === item.id ? { ...n, title: title.trim() } : n)));
+    const res = await renameNodeAction(item.id, title.trim());
+    if (!res.ok) showNote(res.error);
+    load();
+    router.refresh();
+  }
+
+  async function saveSymbol(id: string, tex: string) {
+    setSymbolFor(null);
+    const res = await updateNodeAction(id, { symbol: tex });
+    if (!res.ok) return showNote(res.error);
+    load();
+    router.refresh();
+  }
 
   /** Which part of the row the pointer is over: its middle puts it inside; its edges, before or after (not on fields). */
   function zoneAt(e: React.DragEvent, item: TreeItem): Zone | null {
@@ -198,17 +237,25 @@ export function Sidebar() {
             {isOpen ? "▾" : "▸"}
           </button>
           <ParticleGlyph kind={kind} size={kind === "field" ? 14 : 12} colour={colour} />
-          <Link href={`/node/${item.id}`} className="flex-1 truncate">
-            {item.title}
-          </Link>
-          {childKinds.length > 0 && (
-            <button
-              aria-label={`Add ${childKinds.map(kindWord).join(" or ")} to ${item.title}`}
-              onClick={() => setCreating({ parent: { id: item.id, title: item.title, kind }, kinds: childKinds })}
-              className="invisible px-1 text-[var(--muted)] hover:text-[var(--ink)] group-hover:visible focus:visible"
-            >
-              +
-            </button>
+          {renaming === item.id ? (
+            <RenameInput title={item.title} onDone={(t) => void rename(item, t)} />
+          ) : (
+            <Link href={`/node/${item.id}`} className="flex-1 truncate">
+              {item.title}
+            </Link>
+          )}
+          <button
+            type="button"
+            aria-label={`More for ${item.title}`}
+            aria-haspopup="menu"
+            aria-expanded={menu?.id === item.id}
+            onClick={(e) => setMenu({ id: item.id, anchor: e.currentTarget.getBoundingClientRect() })}
+            className={`px-1 text-[var(--muted)] hover:text-[var(--ink)] focus:visible group-hover:visible ${menu?.id === item.id ? "visible" : "invisible"}`}
+          >
+            ⋯
+          </button>
+          {menu?.id === item.id && (
+            <RowMenu anchor={menu.anchor} kinds={childKinds} onPick={(a) => void act(item, a, menu.anchor)} onClose={() => setMenu(null)} />
           )}
         </div>
         {isOpen && item.children.length > 0 && (
@@ -233,6 +280,14 @@ export function Sidebar() {
       >
         + Add field
       </button>
+      {symbolFor && (
+        <SymbolBox
+          tex={byId.get(symbolFor.id)?.symbol ?? ""}
+          anchor={symbolFor.anchor}
+          onSave={(tex) => void saveSymbol(symbolFor.id, tex)}
+          onCancel={() => setSymbolFor(null)}
+        />
+      )}
       {asking && (
         <ConvertDialog
           change={asking.change}
@@ -252,5 +307,31 @@ export function Sidebar() {
         />
       )}
     </aside>
+  );
+}
+
+/** The row's name as a text box: Enter or leaving saves, Escape cancels. */
+function RenameInput({ title, onDone }: { title: string; onDone: (title: string | null) => void }) {
+  const [draft, setDraft] = useState(title);
+  const done = useRef(false);
+  const finish = (t: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(t);
+  };
+  return (
+    <input
+      autoFocus
+      aria-label={`Rename ${title}`}
+      value={draft}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => setDraft(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") finish(draft);
+        else if (e.key === "Escape") finish(null);
+      }}
+      onBlur={() => finish(draft)}
+      className="min-w-0 flex-1 rounded border border-[var(--accent)] bg-[var(--chip)] px-1 text-sm text-[var(--ink)] outline-none"
+    />
   );
 }
