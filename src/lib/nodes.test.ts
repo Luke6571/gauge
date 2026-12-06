@@ -7,7 +7,7 @@ vi.mock("@/lib/storage", () => ({
 }));
 
 import { allowedChildLevels } from "./levels";
-import { childLevel, createNode, createParticle, updateNode, deleteNode, getNodeWithAncestors, listChildren } from "./nodes";
+import { childLevel, createNode, createParticle, updateNode, deleteNode, getNodeWithAncestors, listChildren, whatGoes } from "./nodes";
 
 const sb = (t?: Parameters<typeof fakeSupabase>[0]) => fakeSupabase(t) as never;
 
@@ -76,9 +76,32 @@ describe("listChildren / ancestors", () => {
 });
 
 describe("deleteNode", () => {
-  it("refuses while children exist", async () => {
-    const s = sb({ nodes: [{ id: "f", level: "field", parent_id: null }, { id: "t", level: "topic", parent_id: "f" }] });
-    await expect(deleteNode(s, "f")).rejects.toThrow("Move or delete its children first");
+  const family = () =>
+    fakeSupabase({
+      nodes: [
+        { id: "f", title: "Physics", level: "field", parent_id: null },
+        { id: "t", title: "QM", level: "topic", parent_id: "f" },
+        { id: "c", title: "Spin", level: "concept", parent_id: "t" },
+        { id: "other", title: "Maths", level: "field", parent_id: null },
+      ],
+      notes: [{ id: "n1", node_id: "c" }],
+      files: [{ id: "a", node_id: null, note_id: "n1", bucket: "r2", key: "o/a.pdf" }],
+    }, [], { note_referencing_file: () => null });
+  it("says everything that would go", async () =>
+    expect(await whatGoes(family() as never, "f")).toMatchObject({ title: "Physics", inside: [{ id: "t" }, { id: "c" }] }));
+  it("deletes what's inside too, files and all, and nothing else", async () => {
+    h.deleted.length = 0;
+    const fake = family();
+    await deleteNode(fake as never, "f", ["t", "c"]);
+    expect(fake.db().nodes.map((n) => n.id)).toEqual(["other"]);
+    expect(h.deleted).toEqual(["r2:o/a.pdf"]);
+  });
+  it("touches nothing when something inside wasn't agreed to", async () => {
+    h.deleted.length = 0;
+    const fake = family();
+    await expect(deleteNode(fake as never, "f", ["t"])).rejects.toThrow("Something new is inside it");
+    expect(fake.db().nodes).toHaveLength(4);
+    expect(h.deleted).toEqual([]);
   });
   it("deletes stored objects of the node and its notes before the rows", async () => {
     h.deleted.length = 0;

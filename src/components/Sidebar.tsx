@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { deleteNodeAction, listAllNodesAction, placeAction, renameNodeAction, updateNodeAction } from "@/app/actions";
+import { listAllNodesAction, placeAction, renameNodeAction, updateNodeAction } from "@/app/actions";
 import { kindOf, kindsUnder, type ParticleKind } from "@/lib/particles";
 import { dropRefusal, kindAfterDrop } from "@/lib/placing";
 import { startMove } from "@/lib/pending-moves";
@@ -12,6 +12,7 @@ import { fieldColour } from "@/lib/theme";
 import type { GraphNode } from "@/lib/types";
 import { ConvertDialog, type Conversion } from "./ConvertDialog";
 import { CreateParticleBox, type CreateParent } from "./CreateParticleBox";
+import { DeleteDialog } from "./DeleteDialog";
 import { ParticleGlyph } from "./ParticleGlyph";
 import { RowMenu, type RowAction } from "./RowMenu";
 import { SymbolBox } from "./SymbolBox";
@@ -54,6 +55,7 @@ export function Sidebar() {
   // The ⋯ menu, the rename box and the symbol box: which row, and where on screen.
   const [menu, setMenu] = useState<{ id: string; anchor: DOMRect } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<TreeItem | null>(null);
   const [symbolFor, setSymbolFor] = useState<{ id: string; anchor: DOMRect } | null>(null);
 
   const load = () => setVersion((v) => v + 1);
@@ -104,15 +106,17 @@ export function Sidebar() {
   const inside = (id: string, of: string): boolean => id === of || ancestorIds(nodes, id).includes(of);
 
   /** Run a ⋯ menu action on a row. */
-  async function act(item: TreeItem, a: RowAction, anchor: DOMRect) {
+  function act(item: TreeItem, a: RowAction, anchor: DOMRect) {
     setMenu(null);
     const kind = kindOfId(item.id);
     if (typeof a === "object") return setCreating({ parent: { id: item.id, title: item.title, kind }, kinds: [a.add] });
     if (a === "rename") return setRenaming(item.id);
     if (a === "symbol") return setSymbolFor({ id: item.id, anchor });
-    if (!window.confirm(`Delete ${item.title}, its notes and attached files?`)) return;
-    const res = await deleteNodeAction(item.id);
-    if (!res.ok) return showNote(res.error);
+    setDeleting(item);
+  }
+
+  function deleted(item: TreeItem) {
+    setDeleting(null);
     load();
     if (currentId && inside(currentId, item.id)) router.push(item.parent_id ? `/node/${item.parent_id}` : "/");
     else router.refresh();
@@ -291,6 +295,7 @@ export function Sidebar() {
           onCancel={() => setSymbolFor(null)}
         />
       )}
+      {deleting && <DeleteDialog id={deleting.id} onCancel={() => setDeleting(null)} onDeleted={() => deleted(deleting)} />}
       {asking && (
         <ConvertDialog
           change={asking.change}

@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
-import { createNodeAction, deleteNodeAction, renameNodeAction, updateNodeAction } from "@/app/actions";
+import { createNodeAction, renameNodeAction, updateNodeAction } from "@/app/actions";
+import { DeleteDialog } from "./DeleteDialog";
 import { SymbolTex } from "./SymbolTex";
 import { TREE_CHANGED } from "./Sidebar";
 
@@ -69,7 +70,7 @@ export function NodeTitle({ id, title, symbol = null }: { id: string; title: str
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onBlur={() => value.trim() && value !== title && run(() => renameNodeAction(id, value))}
-          className="min-w-0 flex-1 bg-transparent text-3xl font-semibold outline-none"
+          className="gauge-title min-w-0 flex-1 bg-transparent text-3xl font-semibold outline-none"
         />
         <SymbolTex tex={shown} className="shrink-0 text-2xl" />
       </div>
@@ -92,20 +93,24 @@ export function NodeTitle({ id, title, symbol = null }: { id: string; title: str
 
 export function DeleteNodeButton({ id, parentId }: { id: string; parentId: string | null }) {
   const router = useRouter();
-  const { pending, error, run } = useAction();
+  const [asking, setAsking] = useState(false);
   return (
     <span>
-      <button
-        disabled={pending}
-        className="text-sm text-red-600 underline"
-        onClick={() =>
-          confirm("Delete this particle, its notes and attached files?") &&
-          run(() => deleteNodeAction(id), () => router.push(parentId ? `/node/${parentId}` : "/"))
-        }
-      >
+      <button className="text-sm text-red-600 underline" onClick={() => setAsking(true)}>
         Delete
       </button>
-      {error && <span role="alert" className="ml-2 text-sm text-red-600">{error}</span>}
+      {asking && (
+        <DeleteDialog
+          id={id}
+          onCancel={() => setAsking(false)}
+          onDeleted={() => {
+            setAsking(false);
+            router.push(parentId ? `/node/${parentId}` : "/");
+            window.dispatchEvent(new Event(TREE_CHANGED));
+            router.refresh();
+          }}
+        />
+      )}
     </span>
   );
 }

@@ -174,26 +174,38 @@ test("the ⋯ menu adds, renames, sets a symbol and deletes", async ({ page }) =
     await create.getByRole("button", { name: "Add quark" }).click();
     await expect(row(page, `Qmenu ${s}`)).toBeVisible({ timeout: 15_000 });
 
-    // Delete in red: a particle with things inside says so and stays
-    page.once("dialog", (d) => d.accept());
+    // Delete in red: a particle with things inside asks first, and Cancel keeps it all
+    const sure = page.getByRole("alertdialog", { name: "Are you sure?" });
     await row(page, `Hrenamed ${s}`).hover();
     await more(`Hrenamed ${s}`).click();
     const del = menu.getByRole("menuitem", { name: "Delete" });
     await expect(del).toHaveClass(/text-red/);
     await del.click();
-    await expect(page.getByRole("status").filter({ hasText: "Move or delete its children first" })).toBeVisible();
+    await expect(sure).toContainText(`Qmenu ${s}`);
+    await expect(sure.getByRole("button", { name: /^Delete all/ })).toBeEnabled();
+    await sure.getByRole("button", { name: "Cancel" }).click();
+    await expect(sure).toHaveCount(0);
     await expect(row(page, `Hrenamed ${s}`)).toBeVisible();
 
     // Delete the empty quark, after confirming
-    page.once("dialog", (d) => {
-      expect(d.message()).toBe(`Delete Qmenu ${s}, its notes and attached files?`);
-      void d.accept();
-    });
     await row(page, `Qmenu ${s}`).hover();
     await more(`Qmenu ${s}`).click();
     await menu.getByRole("menuitem", { name: "Delete" }).click();
+    await sure.getByRole("button", { name: "Delete", exact: true }).click();
     await expect(row(page, `Qmenu ${s}`)).toHaveCount(0, { timeout: 15_000 });
     expect((await admin().from("nodes").select("id").eq("title", `Qmenu ${s}`)).data).toEqual([]);
+
+    // Saying yes takes what's inside as well; here from the particle's own page
+    const inner = await makeNode(`Inner ${s}`, "concept", h);
+    const deepest = await makeNode(`Deepest ${s}`, "detail", inner);
+    await page.goto(`/node/${h}`);
+    await page.locator("main").getByRole("button", { name: "Delete", exact: true }).click();
+    await expect(sure).toContainText(`Deepest ${s}`);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+    await sure.getByRole("button", { name: /^Delete all/ }).click();
+    await expect(page).not.toHaveURL(new RegExp(h), { timeout: 15_000 });
+    expect((await admin().from("nodes").select("id").in("id", [h, inner, deepest])).data).toEqual([]);
+    await expect(row(page, `Hrenamed ${s}`)).toHaveCount(0, { timeout: 15_000 });
   } finally {
     await cleanup(page, s);
   }

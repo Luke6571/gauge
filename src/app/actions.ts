@@ -46,8 +46,14 @@ export async function renameNodeAction(id: string, title: string) {
   return run(async () => nodes.renameNode((await requireOwner()).supabase, id, title), `/node/${id}`);
 }
 
-export async function deleteNodeAction(id: string) {
-  return run(async () => nodes.deleteNode((await requireOwner()).supabase, id), "/");
+/** Deletes a particle and the ones inside it that the user agreed to. */
+export async function deleteNodeAction(id: string, agreed: string[]) {
+  return run(async () => nodes.deleteNode((await requireOwner()).supabase, id, agreed), "/");
+}
+
+/** What deleting a particle would take with it. */
+export async function insideAction(id: string) {
+  return run(async () => nodes.whatGoes((await requireOwner()).supabase, id));
 }
 
 export async function createNoteAction(nodeId: string) {

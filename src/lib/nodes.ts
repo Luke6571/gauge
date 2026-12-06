@@ -116,11 +116,35 @@ export async function renameNode(sb: SupabaseClient, id: string, title: string):
   if (error) throw error;
 }
 
-export async function deleteNode(sb: SupabaseClient, id: string): Promise<void> {
-  const { data: kids, error: kidsErr } = await sb.from("nodes").select("id").eq("parent_id", id).limit(1);
-  if (kidsErr) throw kidsErr;
-  if (kids?.length) throw new Error("Move or delete its children first");
+/** Everything inside a particle, at any depth: each one after what holds it. */
+export async function listInside(sb: SupabaseClient, id: string): Promise<Pick<GraphNode, "id" | "title">[]> {
+  const found: Pick<GraphNode, "id" | "title">[] = [];
+  let parents = [id];
+  while (parents.length) {
+    const { data, error } = await sb.from("nodes").select("id, title").in("parent_id", parents).order("title");
+    if (error) throw error;
+    const kids = (data ?? []) as Pick<GraphNode, "id" | "title">[];
+    found.push(...kids);
+    parents = kids.map((k) => k.id);
+  }
+  return found;
+}
 
+/** What a delete would take: the particle's name and everything inside it. */
+export async function whatGoes(sb: SupabaseClient, id: string) {
+  return { title: (await getNode(sb, id)).title, inside: await listInside(sb, id) };
+}
+
+/** Delete a particle and what's inside it: only what the user was shown and agreed to (`agreed`). */
+export async function deleteNode(sb: SupabaseClient, id: string, agreed: string[] = []): Promise<void> {
+  const inside = await listInside(sb, id);
+  if (inside.some((n) => !agreed.includes(n.id))) throw new Error("Something new is inside it. Check the list and try again");
+  // Deepest first: the database won't delete a particle that still holds others.
+  for (const n of inside.reverse()) await deleteOne(sb, n.id);
+  await deleteOne(sb, id);
+}
+
+async function deleteOne(sb: SupabaseClient, id: string): Promise<void> {
   const { data: notes } = await sb.from("notes").select("id").eq("node_id", id);
   const noteIds = (notes ?? []).map((n: { id: string }) => n.id);
   const { data: nodeFiles } = await sb.from("files").select("id, bucket, key").eq("node_id", id);
