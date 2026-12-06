@@ -47,7 +47,7 @@ function TabsBar({ block: given, editor }: { block: { id: string; children: TabC
   const tabs = block.children.filter((c) => c.type === "tab");
   const [open, setOpen] = useState(() => openTabOf(block.id, tabs.length));
   const [renaming, setRenaming] = useState<string | null>(null);
-  // Double-clicking a tab offers to rename or delete it.
+  // Right-clicking a tab offers to rename or delete it.
   const [menu, setMenu] = useState<{ id: string; anchor: DOMRect } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
   const asked = tabs.findIndex((t) => t.id === menu?.id);
@@ -99,8 +99,11 @@ function TabsBar({ block: given, editor }: { block: { id: string; children: TabC
                 role="tab"
                 aria-selected={i === at}
                 onClick={() => choose(i)}
-                onDoubleClick={(e) => setMenu({ id: t.id, anchor: e.currentTarget.getBoundingClientRect() })}
-                title="Double-click to rename or delete"
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setMenu({ id: t.id, anchor: e.currentTarget.getBoundingClientRect() });
+                }}
+                title="Right-click to rename or delete"
                 className={`h-8 max-w-60 truncate rounded-full px-2.5 text-[15px] transition-colors ${i === at ? "bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] text-[var(--ink)]" : "text-[var(--muted)] hover:bg-[var(--chip)] hover:text-[var(--ink)]"}`}
               >
                 {t.props.title || "Untitled"}

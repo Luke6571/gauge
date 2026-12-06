@@ -159,8 +159,8 @@ test("tabs: switch, rename, add, delete; links inside count", async ({ page }) =
     await page.waitForLoadState("networkidle");
     await expect(page.getByRole("tab", { name: "Tab 3" })).toHaveAttribute("aria-selected", "true");
 
-    // Double-click: rename or delete
-    await page.getByRole("tab", { name: "Tab 3" }).dblclick();
+    // Right-click: rename or delete
+    await page.getByRole("tab", { name: "Tab 3" }).click({ button: "right" });
     await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText(["Rename", "Delete"]);
     await page.getByRole("menuitem", { name: "Rename" }).click();
     await page.getByLabel("Tab name").fill("Lemma");
@@ -174,7 +174,7 @@ test("tabs: switch, rename, add, delete; links inside count", async ({ page }) =
 
     // Deleting a tab with content asks first
     page.once("dialog", (d) => d.accept());
-    await page.getByRole("tab", { name: "Tab 2" }).dblclick();
+    await page.getByRole("tab", { name: "Tab 2" }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Delete" }).click();
     await expect(page.getByRole("tab")).toHaveText(["Tab 1", "Lemma", "Tab 4"]);
     await expect(editor).not.toContainText("even integers in Z");
