@@ -201,7 +201,6 @@ test("the ⋯ menu adds, renames, sets a symbol and deletes", async ({ page }) =
     await page.goto(`/node/${h}`);
     await page.locator("main").getByRole("button", { name: "Delete", exact: true }).click();
     await expect(sure).toContainText(`Deepest ${s}`);
-    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
     await sure.getByRole("button", { name: /^Delete all/ }).click();
     await expect(page).not.toHaveURL(new RegExp(h), { timeout: 15_000 });
     expect((await admin().from("nodes").select("id").in("id", [h, inner, deepest])).data).toEqual([]);

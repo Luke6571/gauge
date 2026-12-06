@@ -3,8 +3,7 @@ export type Theme = "dark" | "light";
 /** Wide pages (Settings), remembered per browser like the theme. */
 export const WIDE_COOKIE = "gauge-wide";
 
-/** The font set (Settings), remembered per browser. What each one looks like is in app/fonts.css. */
-export const FONT_COOKIE = "gauge-font";
+/** The fonts a field can be set in. What each one looks like is in app/fonts.css. */
 export const FONTS = [
   { id: "original", name: "Original", about: "Plain and scientific" },
   { id: "book", name: "Book", about: "Made for long reading" },
@@ -17,8 +16,8 @@ export const FONTS = [
 ] as const;
 export type FontId = (typeof FONTS)[number]["id"];
 
-/** The font set a remembered value asks for; anything else is the original. */
-export const readFont = (v: string | undefined): FontId => FONTS.find((f) => f.id === v)?.id ?? "original";
+/** The font set a field's saved value asks for; anything else is the original. */
+export const readFont = (v: string | null | undefined): FontId => FONTS.find((f) => f.id === v)?.id ?? "original";
 
 export const THEME_COOKIE = "gauge-theme";
 

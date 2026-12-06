@@ -3,6 +3,7 @@ import { releaseFiles } from "@/lib/files";
 import type { GraphNode, NodeLevel, StoredFile } from "@/lib/types";
 
 import { allowedChildLevels, childLevel, LEVELS } from "@/lib/levels";
+import { FONTS, type FontId } from "@/lib/theme";
 import { cleanSymbol } from "@/lib/symbol";
 import { kindOfLevel, kindsUnder, levelOf, type ParticleKind } from "@/lib/particles";
 
@@ -74,9 +75,9 @@ export async function createParticle(sb: SupabaseClient, input: NewParticle): Pr
   return data as GraphNode;
 }
 
-export type NodePatch = { description?: string | null; symbol?: string | null; colour?: string | null; hidden?: boolean };
+export type NodePatch = { description?: string | null; symbol?: string | null; colour?: string | null; font?: FontId; hidden?: boolean };
 
-/** Change a particle's description, symbol, colour (fields) or whether it is hidden from the map (fields). */
+/** Change a particle's description, symbol, colour and fonts (fields) or whether it is hidden from the map (fields). */
 export async function updateNode(
   sb: SupabaseClient,
   id: string,
@@ -86,6 +87,7 @@ export async function updateNode(
   if ("description" in patch) row.description = clean(patch.description);
   if ("symbol" in patch) row.symbol = cleanSymbol(patch.symbol);
   if (patch.colour != null && !/^#[0-9a-fA-F]{6}$/.test(patch.colour)) throw new Error("Pick a colour like #4FC3E0");
+  if (patch.font !== undefined && !FONTS.some((f) => f.id === patch.font)) throw new Error("There is no such font");
   const { error } = await sb.from("nodes").update(row).eq("id", id);
   if (error) throw error;
 }

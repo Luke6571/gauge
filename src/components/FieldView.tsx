@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { deleteLegacyFieldNoteAction, updateNodeAction } from "@/app/actions";
 import type { ConnectedField, FieldContents, LegacyFieldNote } from "@/lib/fields";
 import type { ParticleKind } from "@/lib/particles";
-import { fieldColour } from "@/lib/theme";
+import { fieldColour, readFont } from "@/lib/theme";
 import type { GraphNode } from "@/lib/types";
 import { CreateParticleBox } from "./CreateParticleBox";
 import { FieldOutline } from "./FieldOutline";
@@ -17,9 +17,6 @@ import { useTheme } from "./use-theme";
 
 const MAX = 500;
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-/** A colour input needs #rrggbb; palette colours may be written otherwise. */
-const toHex = (c: string) => (/^#[0-9a-fA-F]{6}$/.test(c) ? c : "#888888");
-
 /** A field is a folder: a name, a short description, and an outline of everything it holds. Nothing else is written here. */
 export function FieldView({
   field,
@@ -29,7 +26,7 @@ export function FieldView({
   connected,
   fieldOrder,
 }: {
-  field: Pick<GraphNode, "id" | "title" | "parent_id" | "description" | "colour" | "symbol" | "hidden">;
+  field: Pick<GraphNode, "id" | "title" | "parent_id" | "description" | "colour" | "font" | "symbol">;
   connected: ConnectedField[];
   fieldOrder: string[];
   colourIndex: number;
@@ -38,12 +35,9 @@ export function FieldView({
 }) {
   const router = useRouter();
   const theme = useTheme();
-  const [chosen, setChosen] = useState(field.colour ?? null);
-  const colourTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const [saving, setSaving] = useState(0);
-  const [savedOnce, setSavedOnce] = useState(false);
-  const [hidden, setHidden] = useState(!!field.hidden);
-  const colour = fieldColour(chosen, colourIndex, theme);
+  // Colour, font and the map are set in the sidebar's ⋯ menu.
+  const font = readFont(field.font);
+  const colour = fieldColour(field.colour, colourIndex, theme);
   const [description, setDescription] = useState(field.description ?? "");
   const [saved, setSaved] = useState(field.description ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -60,17 +54,6 @@ export function FieldView({
     setSaved(description);
   }
 
-  async function save(patch: { colour?: string | null; hidden?: boolean }) {
-    setSaving((n) => n + 1);
-    const res = await updateNodeAction(field.id, patch);
-    setSaving((n) => n - 1);
-    if (!res.ok) return setError(res.error);
-    setError(null);
-    setSavedOnce(true);
-    window.dispatchEvent(new Event(TREE_CHANGED));
-    router.refresh();
-  }
-
   async function deleteLegacy() {
     const res = await deleteLegacyFieldNoteAction(field.id);
     setConfirming(false);
@@ -79,7 +62,7 @@ export function FieldView({
   }
 
   return (
-    <div className="space-y-6">
+    <div data-font={font} className="space-y-6">
       <div className="flex items-center gap-3 font-mono text-xs uppercase tracking-wide text-[var(--muted)]">
         <ParticleGlyph kind="field" size={16} colour={colour} />
         <span>
@@ -109,52 +92,6 @@ export function FieldView({
         {count(counts.hadrons, "hadron")} · {count(counts.quarks, "quark")} · {count(counts.leptons, "lepton")} · {count(counts.neutrinos, "neutrino")}
       </p>
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-        <label className="flex items-center gap-2">
-          <input
-            type="color"
-            aria-label="Field colour"
-            value={toHex(colour)}
-            onChange={(e) => {
-              const c = e.target.value;
-              setChosen(c);
-              // The picker reports every shade while dragging; save once it settles.
-              clearTimeout(colourTimer.current);
-              colourTimer.current = setTimeout(() => save({ colour: c }), 400);
-            }}
-            className="h-7 w-9 cursor-pointer rounded border border-[var(--border)] bg-transparent"
-          />
-          Colour
-        </label>
-        {chosen && (
-          <button
-            type="button"
-            onClick={() => {
-              setChosen(null);
-              save({ colour: null });
-            }}
-            className="text-[var(--muted)] underline-offset-4 hover:underline"
-          >
-            Use palette colour
-          </button>
-        )}
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={hidden}
-            onChange={(e) => {
-              setHidden(e.target.checked);
-              save({ hidden: e.target.checked });
-            }}
-          />
-          Hidden from the map
-        </label>
-        {(saving > 0 || savedOnce) && (
-          <span role="status" className="text-xs text-[var(--muted)]">
-            {saving > 0 ? "Saving…" : "Saved"}
-          </span>
-        )}
-      </div>
 
       {error && (
         <p role="alert" className="text-sm text-red-500">

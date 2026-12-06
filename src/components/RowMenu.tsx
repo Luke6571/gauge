@@ -4,10 +4,10 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { kindWord, type ParticleKind } from "@/lib/particles";
 
-export type RowAction = { add: ParticleKind } | "rename" | "symbol" | "delete";
+export type RowAction = { add: ParticleKind } | "rename" | "symbol" | "colour" | "font" | "hide" | "delete";
 
-/** A sidebar row's ⋯ menu: add what fits inside, rename, symbol, and delete (in red). */
-export function RowMenu({ anchor, kinds, onPick, onClose }: { anchor: DOMRect; kinds: ParticleKind[]; onPick: (a: RowAction) => void; onClose: () => void }) {
+/** A sidebar row's ⋯ menu: add what fits inside, rename, symbol, a field's looks, and delete (in red). */
+export function RowMenu({ anchor, kinds, field, onPick, onClose }: { anchor: DOMRect; kinds: ParticleKind[]; field?: { hidden: boolean }; onPick: (a: RowAction) => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
@@ -38,6 +38,13 @@ export function RowMenu({ anchor, kinds, onPick, onClose }: { anchor: DOMRect; k
       {kinds.length > 0 && <hr className="my-1 border-[var(--border)]" />}
       {item("Rename", "rename")}
       {item("Symbol", "symbol")}
+      {field && (
+        <>
+          {item("Colour", "colour")}
+          {item("Font", "font")}
+          {item(field.hidden ? "Show on the map" : "Hide from the map", "hide")}
+        </>
+      )}
       {item("Delete", "delete", true)}
     </div>,
     document.body,

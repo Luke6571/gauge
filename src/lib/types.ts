@@ -11,6 +11,7 @@ export interface GraphNode {
   description?: string | null;
   symbol?: string | null;
   colour?: string | null;
+  font?: string | null;
   hidden?: boolean;
   sort_order?: number | null;
   excited_at?: string;

@@ -1,4 +1,4 @@
-/* The fonts Settings → Font can switch to (all SIL Open Font License). A browser downloads one only when something on the page uses it. */
+/* The fonts a field can be set in (sidebar → its ⋯ menu → Font) (all SIL Open Font License). A browser downloads one only when something on the page uses it. */
 @font-face {
   font-family: "Literata";
   src: url("./fonts/literata-normal.woff2") format("woff2");
@@ -145,7 +145,7 @@
   font-display: swap;
 }
 
-/* Each set gives every job a font: headings, page titles and notes' headings, notes' text, menus and code. */
+/* Each set gives every job a font: headings; page titles and notes' headings; text; code. Menus keep the app's own. */
 :root,
 [data-font="original"] {
   --face-head: var(--font-stix), Georgia, serif;
@@ -158,21 +158,18 @@
   --face-head: "iA Writer Quattro", system-ui, sans-serif;
   --face-title: "iA Writer Quattro", system-ui, sans-serif;
   --face-text: "iA Writer Quattro", system-ui, sans-serif;
-  --face-ui: "iA Writer Quattro", system-ui, sans-serif;
   --face-mono: "iA Writer Mono", ui-monospace, monospace;
 }
 [data-font="book"] {
   --face-head: "Literata", Georgia, serif;
   --face-title: "Literata", Georgia, serif;
   --face-text: "Literata", Georgia, serif;
-  --face-ui: var(--font-plex), system-ui, sans-serif;
   --face-mono: var(--font-plexmono), ui-monospace, monospace;
 }
 [data-font="principia"] {
   --face-head: "IM Fell English", Georgia, serif;
   --face-title: "IM Fell English", Georgia, serif;
   --face-text: "EB Garamond", Georgia, serif;
-  --face-ui: var(--font-plex), system-ui, sans-serif;
   --face-mono: var(--font-plexmono), ui-monospace, monospace;
   font-synthesis-weight: none; /* one weight only: no smeared fake bold */
 }
@@ -180,28 +177,29 @@
   --face-head: "CMU Concrete", Georgia, serif;
   --face-title: "CMU Concrete", Georgia, serif;
   --face-text: "CMU Concrete", Georgia, serif;
-  --face-ui: var(--font-plex), system-ui, sans-serif;
   --face-mono: "CMU Typewriter", ui-monospace, monospace;
 }
 [data-font="preprint"] {
   --face-head: "Courier Prime", "Courier New", monospace;
   --face-title: "Courier Prime", "Courier New", monospace;
   --face-text: "Courier Prime", "Courier New", monospace;
-  --face-ui: "Courier Prime", "Courier New", monospace;
   --face-mono: "Courier Prime", "Courier New", monospace;
 }
 [data-font="blackboard"] {
   --face-head: "Shantell Sans", system-ui, sans-serif;
   --face-title: "Shantell Sans", system-ui, sans-serif;
   --face-text: "Shantell Sans", system-ui, sans-serif;
-  --face-ui: "Shantell Sans", system-ui, sans-serif;
   --face-mono: var(--font-plexmono), ui-monospace, monospace;
 }
 [data-font="readout"] {
   --face-head: "Departure Mono", ui-monospace, monospace;
   --face-title: "Departure Mono", ui-monospace, monospace;
-  --face-text: var(--font-plex), system-ui, sans-serif;
-  --face-ui: var(--font-plex), system-ui, sans-serif;
+  --face-text: "Departure Mono", ui-monospace, monospace;
   --face-mono: "Departure Mono", ui-monospace, monospace;
   font-synthesis-weight: none; /* one weight only: no smeared fake bold */
+}
+
+/* A field, and every particle in it, is set in its own fonts. */
+[data-font] {
+  font-family: var(--face-text);
 }

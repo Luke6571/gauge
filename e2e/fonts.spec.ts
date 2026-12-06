@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { FONTS } from "../src/lib/theme";
-import { cleanup, makeNode, signIn } from "./helpers";
+import { admin, cleanup, makeNode, signIn, waitSaved } from "./helpers";
 
 const SHOTS = process.env.FONT_SHOTS; // a folder to save a picture of each font set in
 
@@ -13,10 +13,10 @@ const FACES: Record<string, { head: string; text: string }> = {
   concrete: { head: "CMU Concrete", text: "CMU Concrete" },
   preprint: { head: "Courier Prime", text: "Courier Prime" },
   blackboard: { head: "Shantell Sans", text: "Shantell Sans" },
-  readout: { head: "Departure Mono", text: "IBM Plex Sans" },
+  readout: { head: "Departure Mono", text: "Departure Mono" },
 };
 
-test("Settings → Font changes notes, headings and the map, and is remembered", async ({ page }) => {
+test("a field's font changes everything typed in it, and no other field", async ({ page }) => {
   test.setTimeout(240_000);
   const s = Date.now();
   await signIn(page);
@@ -33,19 +33,30 @@ test("Settings → Font changes notes, headings and the map, and is remembered",
     ]);
     // The original is what's on already, so going back to it comes last.
     for (const { id, name } of [...FONTS.slice(1), FONTS[0]]) {
-      await page.goto("/settings");
+      await page.goto(`/node/${field}`);
+      await page.waitForLoadState("networkidle");
+      await page.getByRole("complementary", { name: "Particles" }).getByRole("link", { name: `E2E Fonts ${s}` }).hover();
+      await page.getByRole("button", { name: `More for E2E Fonts ${s}` }).click();
+      await page.getByRole("menuitem", { name: "Font" }).click();
       await page.getByRole("radio", { name: new RegExp(`^${name}`) }).check();
-      await expect(page.locator("html")).toHaveAttribute("data-font", id);
-      if (SHOTS && id === "book") await page.screenshot({ path: `${SHOTS}/settings.png`, fullPage: true });
+      await expect.poll(async () => (await admin().from("nodes").select("font").eq("id", field).single()).data?.font).toBe(id);
+      if (SHOTS && id === "book") await page.screenshot({ path: `${SHOTS}/field.png`, fullPage: true });
 
       await page.goto(`/node/${note}`);
-      await expect(page.locator("html")).toHaveAttribute("data-font", id);
+      await expect(page.locator("main")).toHaveAttribute("data-font", id);
       const text = page.locator(".bn-editor p", { hasText: "two sources" });
       await expect(text).toBeVisible({ timeout: 30_000 });
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       const { head, text: body } = FACES[id];
       const first = (el: Element) => getComputedStyle(el).fontFamily.split(",")[0].replaceAll('"', "");
       expect(await text.evaluate(first)).toBe(body);
+      // What you type now looks the same as what was there.
+      await text.click();
+      await page.keyboard.press("End");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type(`typed ${id}`);
+      expect(await page.locator(".bn-editor p", { hasText: `typed ${id}` }).evaluate(first)).toBe(body);
+      await waitSaved(page);
       expect(await page.locator(".bn-editor h2").evaluate(first)).toBe(head);
       expect(await page.locator(".gauge-title").first().evaluate(first)).toBe(head);
       if (id === "principia" || id === "readout") await expect(page.locator(".bn-editor h2")).toHaveCSS("font-weight", "400");
@@ -56,14 +67,15 @@ test("Settings → Font changes notes, headings and the map, and is remembered",
       expect(loaded).toContain(body);
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/${id}.png` });
     }
-    await page.goto("/settings");
-    await page.getByRole("radio", { name: /^Principia/ }).check();
-    await page.goto("/map");
-    await expect(page.locator("canvas").first()).toBeVisible();
-    if (SHOTS) {
-      await page.waitForTimeout(1500);
-      await page.screenshot({ path: `${SHOTS}/map.png` });
-    }
+    // Another field keeps its own, and so does the app around it.
+    const other = await makeNode(`E2E Plain ${s}`, "field");
+    const plain = await makeNode(`Plain ${s}`, "topic", other);
+    await admin().from("nodes").update({ font: "preprint" }).eq("id", field);
+    await page.goto(`/node/${plain}`);
+    await expect(page.locator("main")).toHaveAttribute("data-font", "original");
+    await page.goto(`/node/${note}`);
+    await expect(page.locator("main")).toHaveAttribute("data-font", "preprint");
+    expect(await page.getByRole("complementary", { name: "Particles" }).evaluate((el) => getComputedStyle(el).fontFamily)).toContain("IBM Plex Sans");
   } finally {
     await cleanup(page, s);
   }

@@ -15,6 +15,7 @@ import { PeekHost } from "@/components/NeutrinoPeek";
 import { redirect } from "next/navigation";
 import { getNodeWithAncestors, listChildren } from "@/lib/nodes";
 import { KIND_LABEL, kindOf } from "@/lib/particles";
+import { readFont } from "@/lib/theme";
 import { getPage } from "@/lib/notes";
 import { exciteState, touchParticle } from "@/lib/halflife";
 import { Excite } from "@/components/Excite";
@@ -35,6 +36,8 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   const before = exciteState({ level: node.level, excited_at: node.excited_at ?? now.toISOString(), excite_pending_at: node.excite_pending_at ?? null }, now);
   const halflife = before.decaying ? before : exciteState({ level: node.level, excited_at: now.toISOString(), excite_pending_at: null }, now);
   const kind = kindOf(node.level, ancestors.at(-1)?.level ?? null);
+  // It is set in its field's fonts.
+  const font = readFont(ancestors[0]?.font);
   // Where the words in this note are, for Interact → Create.
   const here = {
     id: node.id,
@@ -65,8 +68,8 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   const existing = { ...targets, ...Object.fromEntries(neutrinos.map((n) => [n.id, { level: "detail" as const }])) };
 
   return (
-    <PeekHost>
-    <main className="gauge-page mx-auto max-w-3xl space-y-3 px-12 py-8">
+    <PeekHost font={font}>
+    <main data-font={font} className="gauge-page mx-auto max-w-3xl space-y-3 px-12 py-8">
       <nav className="text-sm text-[var(--muted)]" aria-label="Breadcrumb">
         {ancestors.map((a, i) => (
           <span key={a.id}>

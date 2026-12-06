@@ -299,15 +299,33 @@ test("field: colour, hide, overview", async ({ page }) => {
     await expect(page.getByRole("region", { name: "Most connected" })).toContainText("1 interaction");
 
     await page.waitForLoadState("networkidle"); // the picker only reacts once the screen's scripts have loaded
+    // Colour, font and the map live in the sidebar's ⋯ menu, not on the page
+    await expect(page.locator("main").getByLabel("Field colour")).toHaveCount(0);
+    const menuFor = async (item: string) => {
+      await page.getByRole("complementary", { name: "Particles" }).getByRole("link", { name: `E2E Colour ${s}` }).hover();
+      await page.getByRole("button", { name: `More for E2E Colour ${s}` }).click();
+      await page.getByRole("menuitem", { name: item, exact: true }).click();
+    };
+    const row = async () => (await admin().from("nodes").select("colour, hidden").eq("id", field).single()).data;
+    await menuFor("Colour");
     await page.getByLabel("Field colour").fill("#12ab34");
     await expect(page.getByRole("button", { name: "Use palette colour" })).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
-    await page.getByLabel("Hidden from the map").check();
-    await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
-    await expect(page.getByRole("status").filter({ hasText: "Saving…" })).toHaveCount(0);
+    await page.keyboard.press("Escape"); // closing at once must not lose it
+    await expect(page.getByLabel("Field colour")).toHaveCount(0);
+    await expect.poll(row).toMatchObject({ colour: "#12ab34" });
+    await menuFor("Font");
+    await expect(page.getByRole("dialog", { name: "Font" }).getByRole("radio")).toHaveCount(8);
+    await page.keyboard.press("Escape");
+    await menuFor("Hide from the map");
+    await expect.poll(row).toEqual({ colour: "#12ab34", hidden: true });
     await page.reload();
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("complementary", { name: "Particles" }).getByRole("link", { name: `E2E Colour ${s}` }).hover();
+    await page.getByRole("button", { name: `More for E2E Colour ${s}` }).click();
+    await expect(page.getByRole("menuitem", { name: "Show on the map" })).toBeVisible();
+    await page.getByRole("menuitem", { name: "Colour" }).click();
     await expect(page.getByLabel("Field colour")).toHaveValue("#12ab34");
-    await expect(page.getByLabel("Hidden from the map")).toBeChecked();
+    await page.keyboard.press("Escape");
 
     await page.goto("/");
     await expect(page.getByRole("main").getByRole("link", { name: new RegExp(`E2E Colour ${s}`) })).toContainText("Hidden from map");

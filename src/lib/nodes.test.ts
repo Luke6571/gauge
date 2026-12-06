@@ -179,3 +179,12 @@ describe("a neutrino under a hadron", () => {
     expect(n).toMatchObject({ level: "detail", parent_id: "h" });
   });
 });
+
+describe("a field's fonts", () => {
+  it("saves one from the list and refuses anything else", async () => {
+    const fake = fakeSupabase({ nodes: [{ id: "f", level: "field", parent_id: null }] });
+    await updateNode(fake as never, "f", { font: "book" });
+    expect(fake.db().nodes[0].font).toBe("book");
+    await expect(updateNode(fake as never, "f", { font: "wingdings" as never })).rejects.toThrow("no such font");
+  });
+});

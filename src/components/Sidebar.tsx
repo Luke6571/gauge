@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listAllNodesAction, placeAction, renameNodeAction, updateNodeAction } from "@/app/actions";
 import { kindOf, kindsUnder, type ParticleKind } from "@/lib/particles";
 import { dropRefusal, kindAfterDrop } from "@/lib/placing";
 import { startMove } from "@/lib/pending-moves";
 import { oneAtATime } from "@/lib/reorder";
-import { fieldColour } from "@/lib/theme";
+import { fieldColour, readFont } from "@/lib/theme";
 import type { GraphNode } from "@/lib/types";
 import { ConvertDialog, type Conversion } from "./ConvertDialog";
 import { CreateParticleBox, type CreateParent } from "./CreateParticleBox";
 import { DeleteDialog } from "./DeleteDialog";
+import { ColourBox, FontBox } from "./FieldBox";
 import { ParticleGlyph } from "./ParticleGlyph";
 import { RowMenu, type RowAction } from "./RowMenu";
 import { SymbolBox } from "./SymbolBox";
@@ -21,6 +22,9 @@ import { ancestorIds, buildTree, type TreeItem } from "./sidebar-tree";
 import { pushUndo, showNote } from "./UndoHost";
 
 type Zone = "before" | "after" | "inside";
+type FieldPatch = Parameters<typeof updateNodeAction>[1] & Pick<GraphNode, "colour" | "font" | "hidden">;
+/** A colour input needs #rrggbb; palette colours may be written otherwise. */
+const toHex = (c: string) => (/^#[0-9a-fA-F]{6}$/.test(c) ? c : "#888888");
 type Drop = { id: string; parentId: string; beforeId: string | null; expect: ParticleKind };
 
 export const TREE_CHANGED = "gauge:tree-changed";
@@ -55,6 +59,10 @@ export function Sidebar() {
   // The ⋯ menu, the rename box and the symbol box: which row, and where on screen.
   const [menu, setMenu] = useState<{ id: string; anchor: DOMRect } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
+  // A field's colour or font box, from its ⋯ menu.
+  const [looks, setLooks] = useState<{ id: string; what: "colour" | "font"; anchor: DOMRect } | null>(null);
+  const closeLooks = useCallback(() => setLooks(null), []);
+  const colourTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const [deleting, setDeleting] = useState<TreeItem | null>(null);
   const [symbolFor, setSymbolFor] = useState<{ id: string; anchor: DOMRect } | null>(null);
 
@@ -112,6 +120,8 @@ export function Sidebar() {
     if (typeof a === "object") return setCreating({ parent: { id: item.id, title: item.title, kind }, kinds: [a.add] });
     if (a === "rename") return setRenaming(item.id);
     if (a === "symbol") return setSymbolFor({ id: item.id, anchor });
+    if (a === "colour" || a === "font") return setLooks({ id: item.id, what: a, anchor });
+    if (a === "hide") return void saveField(item.id, { hidden: !item.hidden });
     setDeleting(item);
   }
 
@@ -130,6 +140,22 @@ export function Sidebar() {
     if (!res.ok) showNote(res.error);
     load();
     router.refresh();
+  }
+
+  /** Change a field's colour, font or place on the map: shown at once, put back if it can't be saved. */
+  async function saveField(id: string, patch: FieldPatch) {
+    setNodes((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch } : n)));
+    const res = await updateNodeAction(id, patch);
+    if (!res.ok) showNote(res.error);
+    load();
+    router.refresh();
+  }
+
+  function pickColour(id: string, colour: string | null) {
+    setNodes((prev) => prev.map((n) => (n.id === id ? { ...n, colour } : n)));
+    // The picker reports every shade while dragging; save once it settles.
+    clearTimeout(colourTimer.current);
+    colourTimer.current = setTimeout(() => void saveField(id, { colour }), colour ? 400 : 0);
   }
 
   async function saveSymbol(id: string, tex: string) {
@@ -262,7 +288,7 @@ export function Sidebar() {
             ⋯
           </button>
           {menu?.id === item.id && (
-            <RowMenu anchor={menu.anchor} kinds={childKinds} onPick={(a) => void act(item, a, menu.anchor)} onClose={() => setMenu(null)} />
+            <RowMenu anchor={menu.anchor} kinds={childKinds} field={kind === "field" ? { hidden: !!item.hidden } : undefined} onPick={(a) => void act(item, a, menu.anchor)} onClose={() => setMenu(null)} />
           )}
         </div>
         {isOpen && item.children.length > 0 && (
@@ -278,6 +304,7 @@ export function Sidebar() {
   };
 
   const tree = buildTree(nodes);
+  const looksAt = looks ? tree.find((t) => t.id === looks.id) : undefined;
   return (
     <aside className="w-64 shrink-0 overflow-y-auto border-r border-[var(--border)] bg-[var(--panel)] p-2" aria-label="Particles" aria-busy={saving > 0}>
       <ul>{tree.map((t, i) => renderItem(t, 0, null, fieldColour(t.colour, i, theme)))}</ul>
@@ -294,6 +321,18 @@ export function Sidebar() {
           onSave={(tex) => void saveSymbol(symbolFor.id, tex)}
           onCancel={() => setSymbolFor(null)}
         />
+      )}
+      {looksAt && looks?.what === "colour" && (
+        <ColourBox
+          colour={toHex(fieldColour(looksAt.colour, tree.indexOf(looksAt), theme))}
+          chosen={!!looksAt.colour}
+          anchor={looks.anchor}
+          onPick={(c) => pickColour(looksAt.id, c)}
+          onClose={closeLooks}
+        />
+      )}
+      {looksAt && looks?.what === "font" && (
+        <FontBox value={readFont(looksAt.font)} anchor={looks.anchor} onPick={(font) => void saveField(looksAt.id, { font })} onClose={closeLooks} />
       )}
       {deleting && <DeleteDialog id={deleting.id} onCancel={() => setDeleting(null)} onDeleted={() => deleted(deleting)} />}
       {asking && (

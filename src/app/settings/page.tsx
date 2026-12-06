@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { formatBytes, storageRows } from "@/components/storage-rows";
-import { FontPicker } from "@/components/FontPicker";
 import { WideToggle } from "@/components/WideToggle";
 import { requireOwner } from "@/lib/auth";
 import { getUsage } from "@/lib/storage";
@@ -35,7 +34,6 @@ export default function SettingsPage() {
     <main className="mx-auto min-h-[calc(100vh-56px)] max-w-xl space-y-6 p-6">
       <h1 className="text-2xl font-semibold">Layout</h1>
       <WideToggle />
-      <FontPicker />
       <h1 className="text-2xl font-semibold">Storage</h1>
       <p className="text-sm text-[var(--muted)]">Everything lives in the cloud. New files fill R2 first, then Backblaze B2.</p>
       <Suspense fallback={<p className="text-[var(--muted)]">Loading…</p>}>

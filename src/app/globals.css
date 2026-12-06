@@ -123,7 +123,7 @@ html .bn-root[data-color-scheme] {
   --bn-colors-side-menu: var(--muted);
   --bn-font-family: var(--face-ui);
 }
-/* Notes: their text and headings in the chosen fonts (Settings → Font). */
+/* Notes: their text and headings in their field's fonts. */
 html .bn-editor {
   font-family: var(--face-text);
 }
@@ -132,7 +132,7 @@ html .bn-editor :is(h1, h2, h3, h4, h5, h6),
   font-family: var(--face-title);
 }
 /* These heading fonts have one weight: no smeared fake bold. */
-html:is([data-font="principia"], [data-font="readout"]) .bn-editor :is(h1, h2, h3, h4, h5, h6) {
+html :is([data-font="principia"], [data-font="readout"]) .bn-editor :is(h1, h2, h3, h4, h5, h6) {
   font-weight: 400;
 }
 /* Inline code: monospace on a soft chip, in both themes. */
