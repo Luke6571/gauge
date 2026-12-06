@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fakeSupabase } from "../../test/fakes/supabase";
-import { confine, deconfine, hadronize, moveTargets, movesFor, tunnel } from "./moves";
+import { confine, deconfine, hadronize, moveTargets, movesFor, place, tunnel } from "./moves";
+import { restore } from "./undo";
 
 // Physics: hadron Spin {quark Pauli {neutrino Up, neutrino Down}}, lepton Planck · Maths: hadron Eigen
 const universe = () =>
@@ -105,5 +106,89 @@ describe("moveTargets", () => {
   });
   it("offers the other fields to tunnel to", async () => {
     expect(await moveTargets(universe() as never, "pauli", "tunnel")).toEqual([{ id: "maths", title: "Maths", where: null }]);
+  });
+});
+
+describe("undo records", () => {
+  it("deconfine says what it changed: the quark and its neutrinos", async () => {
+    const s = universe();
+    const rec = await deconfine(s as never, "pauli");
+    expect(rec.label).toBe("Deconfined Pauli");
+    const pauli = rec.rows.find((r) => r.id === "pauli")!;
+    expect(pauli.before).toMatchObject({ parent_id: "spin", x: 2, pinned: true });
+    expect(pauli.after).toMatchObject({ parent_id: "phys", x: null, pinned: false });
+    expect(rec.rows.map((r) => r.id).sort()).toEqual(["down", "pauli", "up"]);
+  });
+  it("restore puts every row back, positions included", async () => {
+    const s = universe();
+    const rec = await deconfine(s as never, "pauli");
+    await restore(s as never, rec);
+    expect(row(s, "pauli")).toMatchObject({ parent_id: "spin", level: "concept", x: 2, y: 2, pinned: true });
+    expect(row(s, "up")).toMatchObject({ x: 3, pinned: true });
+  });
+});
+
+describe("place", () => {
+  it("drops a lepton into a hadron as its last quark", async () => {
+    const s = universe();
+    const rec = await place(s as never, "planck", "spin", null);
+    expect(rec.label).toBe("Moved Planck");
+    expect(row(s, "planck")).toMatchObject({ level: "concept", parent_id: "spin", ...unplaced });
+    expect(row(s, "pauli").sort_order).toBe(0);
+    expect(row(s, "planck").sort_order).toBe(1);
+  });
+  it("drops a neutrino into a field just before a lepton, numbering both lists without gaps", async () => {
+    const s = universe();
+    await place(s as never, "up", "phys", "planck");
+    expect(row(s, "up")).toMatchObject({ level: "concept", parent_id: "phys" });
+    const kids = s.db().nodes.filter((n) => n.parent_id === "phys").sort((a, b) => Number(a.sort_order) - Number(b.sort_order));
+    expect(kids.map((n) => n.id)).toEqual(["up", "planck", "spin"]); // unsaved order sorts by name
+    expect(kids.map((n) => n.sort_order)).toEqual([0, 1, 2]);
+    expect(row(s, "down").sort_order).toBe(0);
+  });
+  it("reorders within a parent without clearing map spots", async () => {
+    const s = universe();
+    await place(s as never, "planck", "phys", "spin");
+    expect(row(s, "planck")).toMatchObject({ sort_order: 0, x: 5, pinned: true });
+    expect(row(s, "spin").sort_order).toBe(1);
+  });
+  it("refuses a particle into itself or its own descendant", async () => {
+    await expect(place(universe() as never, "spin", "spin", null)).rejects.toThrow("It can't go inside itself.");
+    await expect(place(universe() as never, "spin", "pauli", null)).rejects.toThrow("It can't go inside itself.");
+  });
+  it("refuses a hadron with a quark into another hadron, changing nothing", async () => {
+    const s = universe();
+    await expect(place(s as never, "spin", "eigen", null)).rejects.toThrow("Move its 1 quark out first.");
+    expect(row(s, "spin").parent_id).toBe("phys");
+  });
+  it("refuses a missing place, changing nothing", async () => {
+    const s = universe();
+    await expect(place(s as never, "planck", "gone", null)).rejects.toThrow("That place no longer exists");
+    expect(row(s, "planck")).toMatchObject({ parent_id: "phys", x: 5 });
+  });
+  it("refuses a field", async () => {
+    await expect(place(universe() as never, "phys", "maths", null)).rejects.toThrow(/field/i);
+  });
+  it("can be undone exactly", async () => {
+    const s = universe();
+    const rec = await place(s as never, "up", "phys", "planck");
+    await restore(s as never, rec);
+    expect(row(s, "up")).toMatchObject({ level: "detail", parent_id: "pauli", x: 3, pinned: true });
+    expect(row(s, "planck")).toMatchObject({ parent_id: "phys", x: 5 });
+  });
+  it("won't undo once the particle has moved again, and writes nothing", async () => {
+    const s = universe();
+    const rec = await place(s as never, "planck", "spin", null);
+    await place(s as never, "planck", "eigen", null);
+    await expect(restore(s as never, rec)).rejects.toThrow("Can't undo: Planck has changed since.");
+    expect(row(s, "planck").parent_id).toBe("eigen");
+    expect(row(s, "pauli").sort_order).toBe(0);
+  });
+  it("still undoes after a rename", async () => {
+    const s = universe();
+    const rec = await place(s as never, "planck", "spin", null);
+    row(s, "planck").title = "Planck's constant";
+    await restore(s as never, rec);
+    expect(row(s, "planck").parent_id).toBe("phys");
   });
 });
