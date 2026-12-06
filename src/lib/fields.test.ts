@@ -34,6 +34,33 @@ describe("fieldContents", () => {
   });
 });
 
+describe("fieldContents outline", () => {
+  const s = fakeSupabase({
+    nodes: [
+      node("F", "Quantum", "field", null),
+      node("H", "Spin", "topic", "F"),
+      node("Q", "Pauli", "concept", "H"),
+      node("n1", "sigma x", "detail", "Q"),
+      node("n2", "spin half", "detail", "H"),
+      node("L", "Planck", "concept", "F"),
+      node("n3", "h value", "detail", "L"),
+    ],
+  });
+  it("holds everything in the field, under whatever holds it: hadrons (quarks, then neutrinos), then leptons", async () => {
+    const c = await fieldContents(s as never, "F");
+    const leaf = (id: string, title: string, kind: string) => ({ id, title, kind, children: [] });
+    expect(c.outline).toEqual([
+      { id: "H", title: "Spin", kind: "hadron", children: [{ id: "Q", title: "Pauli", kind: "quark", children: [leaf("n1", "sigma x", "neutrino")] }, leaf("n2", "spin half", "neutrino")] },
+      { id: "L", title: "Planck", kind: "lepton", children: [leaf("n3", "h value", "neutrino")] },
+    ]);
+  });
+  it("counts a hadron's own neutrinos as neutrinos, not quarks", async () => {
+    const c = await fieldContents(s as never, "F");
+    expect(c.counts).toEqual({ hadrons: 1, quarks: 1, leptons: 1, neutrinos: 3 });
+    expect(c.hadrons).toEqual([{ id: "H", title: "Spin", quarks: 1 }]);
+  });
+});
+
 describe("legacyFieldNote", () => {
   it("is null when the field has no note", async () => {
     expect(await legacyFieldNote(fakeSupabase({ notes: [], files: [] }) as never, "F")).toBeNull();

@@ -329,11 +329,12 @@ test("sidebar: reorder a field's particles", async ({ page }) => {
     const bar = page.getByRole("complementary", { name: "Particles" });
     const names = () => bar.getByRole("link", { name: new RegExp(`hadron ${s}`) }).allTextContents();
     await expect.poll(names).toEqual([`A hadron ${s}`, `B hadron ${s}`, `C hadron ${s}`]);
-    for (let i = 0; i < 2; i++) {
-      await bar.getByRole("link", { name: `C hadron ${s}` }).hover();
-      await bar.getByRole("button", { name: `Move C hadron ${s} up` }).click();
-    }
-    await expect.poll(names).toEqual([`C hadron ${s}`, `A hadron ${s}`, `B hadron ${s}`]);
+    await page.waitForLoadState("networkidle");
+    // Drag C onto A's top edge (the ↑/↓ buttons are gone)
+    const rowOf = (t: string) => bar.locator("li > div").filter({ has: page.getByRole("link", { name: t, exact: true }) });
+    const a = (await rowOf(`A hadron ${s}`).boundingBox())!;
+    await rowOf(`C hadron ${s}`).dragTo(rowOf(`A hadron ${s}`), { targetPosition: { x: a.width / 2, y: 2 } });
+    await expect.poll(names, { timeout: 15_000 }).toEqual([`C hadron ${s}`, `A hadron ${s}`, `B hadron ${s}`]);
     await expect(bar).toHaveAttribute("aria-busy", "false");
     await page.reload();
     await expect.poll(names).toEqual([`C hadron ${s}`, `A hadron ${s}`, `B hadron ${s}`]);
@@ -587,6 +588,38 @@ test("dark theme: a particle page has no light surfaces", async ({ page }) => {
     await page.waitForLoadState("networkidle");
     expect(await groundLuminance(page.locator(".bn-editor").first())).toBeGreaterThan(0.8);
     expect(await inkLuminance(page.locator(".bn-editor").first())).toBeLessThan(0.3);
+  } finally {
+    await cleanup(page, s);
+  }
+});
+
+test("a field shows everything in it in an outline", async ({ page }) => {
+  const s = stamp + 40;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Outline ${s}`, "field");
+    const h = await makeNode(`Ohadron ${s}`, "topic", field);
+    const q = await makeNode(`Oquark ${s}`, "concept", h);
+    await makeNode(`Oneutrino ${s}`, "detail", q);
+    await page.goto(`/node/${field}`);
+    const section = page.getByRole("region", { name: "Everything in this field" });
+    const toggle = section.getByRole("button", { name: /Everything in this field · 3/ });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(section.getByRole("link")).toHaveCount(0);
+
+    await page.waitForLoadState("networkidle");
+    await toggle.click();
+    const link = (t: string) => section.getByRole("link", { name: t, exact: true });
+    await expect(link(`Oquark ${s}`)).toBeVisible();
+    await expect(link(`Oneutrino ${s}`)).toBeVisible();
+    const left = async (t: string) => (await link(t).locator("svg").boundingBox())!.x;
+    expect(await left(`Oquark ${s}`)).toBeGreaterThan(await left(`Ohadron ${s}`));
+    expect(await left(`Oneutrino ${s}`)).toBeGreaterThan(await left(`Oquark ${s}`));
+
+    await link(`Oquark ${s}`).click();
+    await expect(page).toHaveURL(new RegExp(`/node/${q}$`), { timeout: 15_000 });
+    await page.goto(`/node/${field}`);
+    await expect(toggle).toHaveAttribute("aria-expanded", "true"); // remembered
   } finally {
     await cleanup(page, s);
   }

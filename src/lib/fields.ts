@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { syncTextLinks } from "./links";
 import { deleteNote } from "./notes";
 import { byOrder } from "./order";
+import type { ParticleKind } from "./particles";
 
 export { byOrder };
 
@@ -15,10 +16,15 @@ async function childrenOf(sb: SupabaseClient, ids: string[]): Promise<Row[]> {
   return (data ?? []) as Row[];
 }
 
+/** One line of a field's outline: a particle and what it holds. */
+export type OutlineItem = { id: string; title: string; kind: ParticleKind; children: OutlineItem[] };
+
 export type FieldContents = {
   hadrons: { id: string; title: string; quarks: number }[];
   leptons: { id: string; title: string }[];
   counts: { hadrons: number; quarks: number; leptons: number; neutrinos: number };
+  /** Everything in the field, under whatever holds it: hadrons (quarks, then their own neutrinos), then leptons. */
+  outline: OutlineItem[];
 };
 
 /** What a field holds: its hadrons (with quark counts) and leptons in the chosen order, and how many of each kind. */
@@ -26,12 +32,21 @@ export async function fieldContents(sb: SupabaseClient, fieldId: string): Promis
   const top = (await childrenOf(sb, [fieldId])).sort(byOrder);
   const hadrons = top.filter((n) => n.level === "topic");
   const leptons = top.filter((n) => n.level === "concept");
-  const quarks = await childrenOf(sb, hadrons.map((h) => h.id));
-  const neutrinos = await childrenOf(sb, [...quarks, ...leptons].map((n) => n.id));
+  const inHadrons = (await childrenOf(sb, hadrons.map((h) => h.id))).sort(byOrder);
+  const quarks = inHadrons.filter((n) => n.level === "concept");
+  const neutrinos = [...inHadrons.filter((n) => n.level === "detail"), ...(await childrenOf(sb, [...quarks, ...leptons].map((n) => n.id)))].sort(byOrder);
+  const leaf = (n: Row, kind: ParticleKind, children: OutlineItem[] = []): OutlineItem => ({ id: n.id, title: n.title, kind, children });
+  const neutrinosOf = (id: string) => neutrinos.filter((n) => n.parent_id === id).map((n) => leaf(n, "neutrino"));
   return {
     hadrons: hadrons.map((h) => ({ id: h.id, title: h.title, quarks: quarks.filter((q) => q.parent_id === h.id).length })),
     leptons: leptons.map((l) => ({ id: l.id, title: l.title })),
     counts: { hadrons: hadrons.length, quarks: quarks.length, leptons: leptons.length, neutrinos: neutrinos.length },
+    outline: [
+      ...hadrons.map((h) =>
+        leaf(h, "hadron", [...quarks.filter((q) => q.parent_id === h.id).map((q) => leaf(q, "quark", neutrinosOf(q.id))), ...neutrinosOf(h.id)]),
+      ),
+      ...leptons.map((l) => leaf(l, "lepton", neutrinosOf(l.id))),
+    ],
   };
 }
 

@@ -3,15 +3,24 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { listAllNodesAction, reorderAction } from "@/app/actions";
-import { moveInList, oneAtATime } from "@/lib/reorder";
-import { kindOf, kindsUnder, kindWord, type ParticleKind } from "@/lib/particles";
+import { deleteNodeAction, listAllNodesAction, placeAction, renameNodeAction, updateNodeAction } from "@/app/actions";
+import { kindOf, kindsUnder, type ParticleKind } from "@/lib/particles";
+import { dropRefusal, kindAfterDrop } from "@/lib/placing";
+import { startMove } from "@/lib/pending-moves";
+import { oneAtATime } from "@/lib/reorder";
 import { fieldColour } from "@/lib/theme";
 import type { GraphNode } from "@/lib/types";
+import { ConvertDialog, type Conversion } from "./ConvertDialog";
 import { CreateParticleBox, type CreateParent } from "./CreateParticleBox";
 import { ParticleGlyph } from "./ParticleGlyph";
+import { RowMenu, type RowAction } from "./RowMenu";
+import { SymbolBox } from "./SymbolBox";
 import { useTheme } from "./use-theme";
 import { ancestorIds, buildTree, type TreeItem } from "./sidebar-tree";
+import { pushUndo, showNote } from "./UndoHost";
+
+type Zone = "before" | "after" | "inside";
+type Drop = { id: string; parentId: string; beforeId: string | null; expect: ParticleKind };
 
 export const TREE_CHANGED = "gauge:tree-changed";
 const OPEN_KEY = "gauge:sidebar-open";
@@ -38,7 +47,14 @@ export function Sidebar() {
   // Dragging one of a field's hadrons or leptons: which one, and the row it would land before.
   const saves = useRef(oneAtATime());
   const [saving, setSaving] = useState(0);
-  const [drag, setDrag] = useState<{ id: string; parent: string; before: string | null } | null>(null);
+  // Dragging a particle: which one, and the row and part of it it would land on.
+  const [drag, setDrag] = useState<string | null>(null);
+  const [over, setOver] = useState<{ id: string; zone: Zone } | null>(null);
+  const [asking, setAsking] = useState<{ drop: Drop; change: Conversion } | null>(null);
+  // The ⋯ menu, the rename box and the symbol box: which row, and where on screen.
+  const [menu, setMenu] = useState<{ id: string; anchor: DOMRect } | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [symbolFor, setSymbolFor] = useState<{ id: string; anchor: DOMRect } | null>(null);
 
   const load = () => setVersion((v) => v + 1);
 
@@ -80,29 +96,104 @@ export function Sidebar() {
     router.push(`/node/${node.id}`);
   }
 
-  /** Put a field's particles in a new order: at once here, then saved (reloaded if saving fails). */
-  function reorder(parent: string, ids: string[]) {
-    setNodes((prev) => prev.map((n) => (ids.includes(n.id) ? { ...n, sort_order: ids.indexOf(n.id) } : n)));
-    // One save at a time, in order: two quick moves must not land out of order.
+  const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
+  const kindOfId = (id: string): ParticleKind => {
+    const n = byId.get(id)!;
+    return kindOf(n.level, n.parent_id ? (byId.get(n.parent_id)?.level ?? null) : null);
+  };
+  const inside = (id: string, of: string): boolean => id === of || ancestorIds(nodes, id).includes(of);
+
+  /** Run a ⋯ menu action on a row. */
+  async function act(item: TreeItem, a: RowAction, anchor: DOMRect) {
+    setMenu(null);
+    const kind = kindOfId(item.id);
+    if (typeof a === "object") return setCreating({ parent: { id: item.id, title: item.title, kind }, kinds: [a.add] });
+    if (a === "rename") return setRenaming(item.id);
+    if (a === "symbol") return setSymbolFor({ id: item.id, anchor });
+    if (!window.confirm(`Delete ${item.title}, its notes and attached files?`)) return;
+    const res = await deleteNodeAction(item.id);
+    if (!res.ok) return showNote(res.error);
+    load();
+    if (currentId && inside(currentId, item.id)) router.push(item.parent_id ? `/node/${item.parent_id}` : "/");
+    else router.refresh();
+  }
+
+  async function rename(item: TreeItem, title: string | null) {
+    setRenaming(null);
+    if (title === null || !title.trim() || title.trim() === item.title) return;
+    setNodes((prev) => prev.map((n) => (n.id === item.id ? { ...n, title: title.trim() } : n)));
+    const res = await renameNodeAction(item.id, title.trim());
+    if (!res.ok) showNote(res.error);
+    load();
+    router.refresh();
+  }
+
+  async function saveSymbol(id: string, tex: string) {
+    setSymbolFor(null);
+    const res = await updateNodeAction(id, { symbol: tex });
+    if (!res.ok) return showNote(res.error);
+    load();
+    router.refresh();
+  }
+
+  /** Which part of the row the pointer is over: its middle puts it inside; its edges, before or after (not on fields). */
+  function zoneAt(e: React.DragEvent, item: TreeItem): Zone | null {
+    if (!drag || inside(item.id, drag)) return null;
+    const r = e.currentTarget.getBoundingClientRect();
+    const y = (e.clientY - r.top) / r.height;
+    if (item.level !== "field" && y < 0.25) return "before";
+    if (item.level !== "field" && y > 0.75) return "after";
+    return kindOfId(item.id) === "neutrino" ? null : "inside";
+  }
+
+  /** Save a drop (one at a time, in order), then remember it for ⌘Z. */
+  function commit({ id, parentId, beforeId, expect }: Drop) {
     setSaving((n) => n + 1);
+    const settle = startMove();
     saves
-      .current(() => reorderAction(parent, ids))
+      .current(() => placeAction(id, parentId, beforeId, expect))
       .then((res) => {
-        if (!res.ok) load();
-        else router.refresh();
+        if (!res.ok) return showNote(res.error);
+        pushUndo(res.data);
+        router.refresh();
       })
-      .catch(() => load()) // not saved (e.g. offline): show what is stored
-      .finally(() => setSaving((n) => n - 1));
+      .catch(() => showNote("Couldn't save that move"))
+      .finally(() => {
+        settle();
+        setSaving((n) => n - 1);
+        load();
+      });
+  }
+
+  /** A drop on a row: check it here (the server checks again), ask when the kind changes, else save. */
+  function dropOn(item: TreeItem, zone: Zone, siblings: TreeItem[]) {
+    const id = drag!;
+    const parentId = zone === "inside" ? item.id : item.parent_id!;
+    const rest = (zone === "inside" ? item.children : siblings).filter((x) => x.id !== id);
+    const at = rest.findIndex((x) => x.id === item.id);
+    const beforeId = zone === "inside" ? null : zone === "before" ? item.id : (rest[at + 1]?.id ?? null);
+    const node = byId.get(id)!;
+    if (zone !== "inside" && node.parent_id === parentId) {
+      const now = siblings.findIndex((x) => x.id === id);
+      if ((siblings[now + 1]?.id ?? null) === beforeId) return; // already there
+    }
+    const from = kindOfId(id);
+    const into = kindOfId(parentId);
+    const refusal = dropRefusal(from, nodes.filter((n) => n.parent_id === id).map((n) => kindOfId(n.id)), into);
+    if (refusal) return showNote(refusal);
+    const to = kindAfterDrop(from, into)!;
+    const drop = { id, parentId, beforeId, expect: to };
+    if (to === from) commit(drop);
+    else setAsking({ drop, change: { title: node.title, from, to, where: byId.get(parentId)!.title } });
   }
 
   const renderItem = (item: TreeItem, depth: number, parentLevel: GraphNode["level"] | null, colour: string, siblings: TreeItem[] = []) => {
     const isOpen = shown.has(item.id);
     const kind = kindOf(item.level, parentLevel);
-    // Only a field's own hadrons and leptons can be reordered, and only among themselves.
-    const movable = parentLevel === "field" && !!item.parent_id;
-    const ids = siblings.map((x) => x.id);
-    const at = ids.indexOf(item.id);
-    const dropHere = drag && movable && drag.parent === item.parent_id && drag.before === item.id && drag.id !== item.id;
+    // Anything but a field can be dragged: onto a row's middle (inside it) or its edges (before or after it).
+    const movable = item.level !== "field";
+    const zone = over?.id === item.id ? over.zone : null;
+    const ring = zone === "before" ? "inset 0 2px 0 var(--ink)" : zone === "after" ? "inset 0 -2px 0 var(--ink)" : zone === "inside" ? "inset 0 0 0 1px var(--ink)" : undefined;
     const childKinds = kindsUnder(kind);
     const hasToggle = item.children.length > 0 || kind === "field";
     return (
@@ -111,27 +202,34 @@ export function Sidebar() {
           className={`group flex items-center gap-1.5 rounded px-1 py-0.5 text-sm hover:bg-[var(--chip)] ${
             item.id === currentId ? "bg-[var(--chip)] font-medium" : ""
           }`}
-          style={{ paddingLeft: depth * 12 + 4, boxShadow: dropHere ? "inset 0 2px 0 var(--ink)" : undefined }}
+          style={{ paddingLeft: depth * 12 + 4, boxShadow: ring }}
+          data-drop={zone ?? undefined}
           draggable={movable}
           onDragStart={(e) => {
             if (!movable) return;
             e.dataTransfer.effectAllowed = "move";
             e.dataTransfer.setData("text/plain", item.id);
-            setDrag({ id: item.id, parent: item.parent_id!, before: null });
+            setDrag(item.id);
           }}
           onDragOver={(e) => {
-            if (!drag || !movable || drag.parent !== item.parent_id) return;
+            const z = zoneAt(e, item);
+            if (!z) return;
             e.preventDefault();
-            if (drag.before !== item.id) setDrag({ ...drag, before: item.id });
+            if (zone !== z) setOver({ id: item.id, zone: z });
           }}
+          onDragLeave={() => over?.id === item.id && setOver(null)}
           onDrop={(e) => {
-            if (!drag || !movable || drag.parent !== item.parent_id) return;
+            const z = zoneAt(e, item);
+            if (!z) return;
             e.preventDefault();
-            const next = moveInList(ids, drag.id, item.id);
+            setOver(null);
+            dropOn(item, z, siblings);
             setDrag(null);
-            if (next !== ids) reorder(drag.parent, next);
           }}
-          onDragEnd={() => setDrag(null)}
+          onDragEnd={() => {
+            setDrag(null);
+            setOver(null);
+          }}
         >
           <button
             aria-label={`${isOpen ? "Collapse" : "Expand"} ${item.title}`}
@@ -142,37 +240,25 @@ export function Sidebar() {
             {isOpen ? "▾" : "▸"}
           </button>
           <ParticleGlyph kind={kind} size={kind === "field" ? 14 : 12} colour={colour} />
-          <Link href={`/node/${item.id}`} className="flex-1 truncate">
-            {item.title}
-          </Link>
-          {movable && (
-            <span className="invisible flex group-hover:visible group-focus-within:visible">
-              <button
-                aria-label={`Move ${item.title} up`}
-                disabled={at <= 0}
-                onClick={() => reorder(item.parent_id!, moveInList(ids, item.id, ids[at - 1]))}
-                className="px-0.5 text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-30"
-              >
-                ↑
-              </button>
-              <button
-                aria-label={`Move ${item.title} down`}
-                disabled={at < 0 || at >= ids.length - 1}
-                onClick={() => reorder(item.parent_id!, moveInList(ids, item.id, ids[at + 2] ?? null))}
-                className="px-0.5 text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-30"
-              >
-                ↓
-              </button>
-            </span>
+          {renaming === item.id ? (
+            <RenameInput title={item.title} onDone={(t) => void rename(item, t)} />
+          ) : (
+            <Link href={`/node/${item.id}`} className="flex-1 truncate">
+              {item.title}
+            </Link>
           )}
-          {childKinds.length > 0 && (
-            <button
-              aria-label={`Add ${childKinds.map(kindWord).join(" or ")} to ${item.title}`}
-              onClick={() => setCreating({ parent: { id: item.id, title: item.title, kind }, kinds: childKinds })}
-              className="invisible px-1 text-[var(--muted)] hover:text-[var(--ink)] group-hover:visible focus:visible"
-            >
-              +
-            </button>
+          <button
+            type="button"
+            aria-label={`More for ${item.title}`}
+            aria-haspopup="menu"
+            aria-expanded={menu?.id === item.id}
+            onClick={(e) => setMenu({ id: item.id, anchor: e.currentTarget.getBoundingClientRect() })}
+            className={`px-1 text-[var(--muted)] hover:text-[var(--ink)] focus:visible group-hover:visible ${menu?.id === item.id ? "visible" : "invisible"}`}
+          >
+            ⋯
+          </button>
+          {menu?.id === item.id && (
+            <RowMenu anchor={menu.anchor} kinds={childKinds} onPick={(a) => void act(item, a, menu.anchor)} onClose={() => setMenu(null)} />
           )}
         </div>
         {isOpen && item.children.length > 0 && (
@@ -197,6 +283,24 @@ export function Sidebar() {
       >
         + Add field
       </button>
+      {symbolFor && (
+        <SymbolBox
+          tex={byId.get(symbolFor.id)?.symbol ?? ""}
+          anchor={symbolFor.anchor}
+          onSave={(tex) => void saveSymbol(symbolFor.id, tex)}
+          onCancel={() => setSymbolFor(null)}
+        />
+      )}
+      {asking && (
+        <ConvertDialog
+          change={asking.change}
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            commit(asking.drop);
+            setAsking(null);
+          }}
+        />
+      )}
       {creating && (
         <CreateParticleBox
           parent={creating.parent}
@@ -206,5 +310,31 @@ export function Sidebar() {
         />
       )}
     </aside>
+  );
+}
+
+/** The row's name as a text box: Enter or leaving saves, Escape cancels. */
+function RenameInput({ title, onDone }: { title: string; onDone: (title: string | null) => void }) {
+  const [draft, setDraft] = useState(title);
+  const done = useRef(false);
+  const finish = (t: string | null) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(t);
+  };
+  return (
+    <input
+      autoFocus
+      aria-label={`Rename ${title}`}
+      value={draft}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => setDraft(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") finish(draft);
+        else if (e.key === "Escape") finish(null);
+      }}
+      onBlur={() => finish(draft)}
+      className="min-w-0 flex-1 rounded border border-[var(--accent)] bg-[var(--chip)] px-1 text-sm text-[var(--ink)] outline-none"
+    />
   );
 }

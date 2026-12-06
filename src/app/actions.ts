@@ -69,7 +69,7 @@ export async function searchLinkTargetsAction(query: string, excludeId?: string)
 export async function listAllNodesAction() {
   return run(async () => {
     const { supabase } = await requireOwner();
-    const { data, error } = await supabase.from("nodes").select("id, title, level, parent_id, sort_order, colour, hidden").order("title");
+    const { data, error } = await supabase.from("nodes").select("id, title, level, parent_id, sort_order, colour, hidden, symbol").order("title");
     if (error) throw error;
     return (data ?? []) as import("@/lib/types").GraphNode[];
   });
@@ -132,14 +132,34 @@ export async function exciteAction(id: string) {
 export async function moveAction(id: string, move: moves.Move, targetId?: string) {
   return run(async () => {
     const { supabase } = await requireOwner();
-    if (move === "deconfine") await moves.deconfine(supabase, id);
-    else if (move === "hadronize") await moves.hadronize(supabase, id);
+    let record: import("@/lib/undo").UndoRecord;
+    if (move === "deconfine") record = await moves.deconfine(supabase, id);
+    else if (move === "hadronize") record = await moves.hadronize(supabase, id);
     else if (!targetId) throw new Error("Pick where it goes");
-    else if (move === "confine") await moves.confine(supabase, id, targetId);
-    else await moves.tunnel(supabase, id, targetId);
+    else if (move === "confine") record = await moves.confine(supabase, id, targetId);
+    else record = await moves.tunnel(supabase, id, targetId);
     revalidatePath("/map");
     revalidatePath(`/node/${id}`);
     if (targetId) revalidatePath(`/node/${targetId}`);
+    return record;
+  }, "/");
+}
+
+/** A sidebar drop: inside `parentId`, before `beforeId` (null: at the end). Returns what changed, for ⌘Z. */
+export async function placeAction(id: string, parentId: string, beforeId: string | null, expect: import("@/lib/particles").ParticleKind) {
+  return run(async () => {
+    const record = await moves.place((await requireOwner()).supabase, id, parentId, beforeId, expect);
+    revalidatePath("/map");
+    return record;
+  }, "/");
+}
+
+/** ⌘Z: put a move back, if nothing it touched has moved since. */
+export async function undoAction(record: import("@/lib/undo").UndoRecord) {
+  return run(async () => {
+    const { restore } = await import("@/lib/undo");
+    await restore((await requireOwner()).supabase, record);
+    revalidatePath("/map");
   }, "/");
 }
 
