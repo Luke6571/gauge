@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
-import { fitCamera, hitTest, ratioOf, toScreen, toWorld, wheelFactor, zoomAt, type Camera } from "@/lib/map/camera";
+import { fitCamera, hitLine, hitTest, ratioOf, toScreen, toWorld, wheelFactor, zoomAt, type Camera } from "@/lib/map/camera";
+import { arrowDirection, isArrow } from "@/lib/map/pan";
 import type { Scene } from "@/lib/map/physics";
 import { MAP_TOKENS, type Theme } from "@/lib/theme";
 import { drawScene, type Look } from "./draw";
@@ -27,8 +28,11 @@ type Props = {
   theme: Theme;
   focus: string | null;
   neighbours: Set<string> | null;
+  /** The line under the pointer, by key. */
+  line: string | null;
   onCamera(ratio: number): void;
-  onHover(id: string | null): void;
+  /** What is under the pointer: a page, or else an interaction line. */
+  onHover(id: string | null, line: string | null): void;
   onSelect(id: string | null): void;
   onOpen(id: string): void;
   /** World-unit drag of a page; `done` once on release. */
@@ -41,6 +45,15 @@ type Props = {
 const FRAME_MS = 33;
 const DRAG_SLOP = 3;
 const MAX_ZOOM = 60;
+const ARROW_STEP = 40; // px for a tap
+const ARROW_SPEED = 700; // px/s while held
+
+/** Arrow keys belong to whatever is being typed in or chosen from, and to an open dialog or menu. */
+const arrowsTaken = (e: KeyboardEvent) =>
+  e.defaultPrevented ||
+  (e.target instanceof Element &&
+    !!e.target.closest('input:not([type="checkbox"]), textarea, select, [contenteditable="true"], [role="menu"], [role="dialog"]')) ||
+  !!document.querySelector('[role="dialog"], dialog[open], [role="menu"]');
 
 /** The field map, drawn on a canvas: pan, zoom at the cursor, hover, click, double-click to open, drag to move. */
 export function FieldCanvas({ ref, ...props }: Props) {
@@ -73,6 +86,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
       drawScene(ctx, p.scene, c, size.current, { theme: p.theme, tokens: MAP_TOKENS[p.theme], fonts: fonts.current }, {
         focus: p.focus,
         neighbours: p.neighbours,
+        line: p.line,
         time: animating() ? (now - start) / 1000 : 0,
       });
     };
@@ -130,7 +144,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
   // Redraw whenever what is shown changes.
   useEffect(() => {
     kickRef.current();
-  }, [props.scene, props.theme, props.focus, props.neighbours]);
+  }, [props.scene, props.theme, props.focus, props.neighbours, props.line]);
   useEffect(() => {
     const { w, h } = size.current;
     if (w) fit.current = fitCamera(props.bounds, w, h);
@@ -142,10 +156,13 @@ export function FieldCanvas({ ref, ...props }: Props) {
     kickRef.current();
   };
 
+  const glides = useRef(0);
   const glide = (target: Camera) => {
+    const mine = ++glides.current;
     const from = cam.current ?? target;
     const t0 = performance.now();
     const step = (now: number) => {
+      if (mine !== glides.current) return;
       const u = Math.min(1, (now - t0) / 400);
       const e = u * (2 - u);
       setCam({
@@ -184,6 +201,29 @@ export function FieldCanvas({ ref, ...props }: Props) {
     },
   }));
 
+  const gesture = useRef<{ mode: "drag" | "pan"; id: string | null; x: number; y: number; moved: number } | null>(null);
+  const hovered = useRef<{ id: string | null; line: string | null }>({ id: null, line: null });
+  const pointer = useRef<readonly [number, number] | null>(null);
+  const setHover = (id: string | null, line: string | null) => {
+    if (id === hovered.current.id && line === hovered.current.line) return;
+    hovered.current = { id, line };
+    latest.current.onHover(id, line);
+  };
+  /** Works out what is under the pointer, which may be still while the map moves. */
+  const updateHover = () => {
+    const c = cam.current;
+    if (!c || !pointer.current || gesture.current) return;
+    const [sx, sy] = pointer.current;
+    const { w, h } = size.current;
+    const { scene } = latest.current;
+    const id = hitTest(scene, c, sx, sy, w, h);
+    // Once a hadron's quarks show, the lines inside it come before the hadron itself.
+    const openHadron = scene.depth >= 2 && scene.nodes.find((n) => n.id === id)?.particle === "hadron";
+    const line = !id || openHadron ? (hitLine(scene, c, sx, sy, w, h)?.key ?? null) : null;
+    canvas.current!.style.cursor = id && !line ? "pointer" : "";
+    setHover(line ? null : id, line);
+  };
+
   // Wheel zoom needs a non-passive listener to stop the page scrolling.
   useEffect(() => {
     const el = canvas.current!;
@@ -194,13 +234,60 @@ export function FieldCanvas({ ref, ...props }: Props) {
       const r = el.getBoundingClientRect();
       const { w, h } = size.current;
       setCam(zoomAt(c, e.clientX - r.left, e.clientY - r.top, wheelFactor(e.deltaY), w, h, fit.current.k / 2, fit.current.k * MAX_ZOOM));
+      updateHover();
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
+    // updateHover and setCam only read refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const gesture = useRef<{ mode: "drag" | "pan"; id: string | null; x: number; y: number; moved: number } | null>(null);
-  const hovered = useRef<string | null>(null);
+  // Arrow keys move the view: a step for a tap, smoothly while held.
+  useEffect(() => {
+    const held = new Set<string>();
+    let raf = 0;
+    let last = 0;
+    const pan = (px: number) => {
+      const c = cam.current;
+      if (!c) return;
+      const [x, y] = arrowDirection(held);
+      setCam({ ...c, cx: c.cx + (x * px) / c.k, cy: c.cy + (y * px) / c.k });
+      updateHover();
+    };
+    const step = (now: number) => {
+      raf = 0;
+      if (!held.size) return;
+      pan((ARROW_SPEED * Math.min(50, Math.max(0, now - last))) / 1000);
+      last = now;
+      raf = requestAnimationFrame(step);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      // With ⌘ held the browser never reports an arrow's release.
+      if (e.metaKey || e.ctrlKey || e.altKey) return held.clear();
+      if (!isArrow(e.key) || arrowsTaken(e)) return;
+      e.preventDefault();
+      if (held.has(e.key)) return;
+      glides.current++; // the user takes over from any glide
+      held.add(e.key);
+      pan(ARROW_STEP);
+      last = performance.now();
+      if (!raf) raf = requestAnimationFrame(step);
+    };
+    const onKeyUp = (e: KeyboardEvent) => held.delete(e.key);
+    const stop = () => held.clear();
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", stop);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", stop);
+    };
+    // updateHover and setCam only read refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const local = (e: React.PointerEvent | React.MouseEvent) => {
     const r = canvas.current!.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top] as const;
@@ -218,6 +305,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
         onPointerDown={(e) => {
           const [sx, sy] = local(e);
           const id = hit(sx, sy);
+          if (hovered.current.line) setHover(null, null);
           gesture.current = { mode: id ? "drag" : "pan", id, x: sx, y: sy, moved: 0 };
           e.currentTarget.style.cursor = id ? "grabbing" : "move";
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -237,12 +325,8 @@ export function FieldCanvas({ ref, ...props }: Props) {
             else props.onDrag(g.id!, dx / c.k, dy / c.k, false);
             return;
           }
-          const id = hit(sx, sy);
-          e.currentTarget.style.cursor = id ? "pointer" : "";
-          if (id !== hovered.current) {
-            hovered.current = id;
-            props.onHover(id);
-          }
+          pointer.current = [sx, sy];
+          updateHover();
         }}
         onPointerUp={(e) => {
           const g = gesture.current;
@@ -266,8 +350,8 @@ export function FieldCanvas({ ref, ...props }: Props) {
         }}
         onPointerLeave={() => {
           if (gesture.current) return;
-          hovered.current = null;
-          props.onHover(null);
+          pointer.current = null;
+          setHover(null, null);
         }}
         onDoubleClick={(e) => {
           const [sx, sy] = local(e);

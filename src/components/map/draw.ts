@@ -1,4 +1,4 @@
-import { toScreen, toWorld, type Camera } from "@/lib/map/camera";
+import { lineTrim, toScreen, toWorld, type Camera } from "@/lib/map/camera";
 import { feynPoints, SHAPE_OF } from "@/lib/map/feynman";
 import type { Scene, SceneInteraction, SceneNode } from "@/lib/map/physics";
 import { gridLevels, rippleSources, warp, type RippleSource } from "@/lib/map/vacuum";
@@ -6,7 +6,7 @@ import { symbolText } from "@/lib/symbol";
 import { fieldColour, type MapTokens, type Theme } from "@/lib/theme";
 
 export type Look = { theme: Theme; tokens: MapTokens; fonts: { serif: string; sans: string; mono: string } };
-export type DrawState = { focus: string | null; neighbours: Set<string> | null; time: number };
+export type DrawState = { focus: string | null; neighbours: Set<string> | null; /** The line under the pointer, by key. */ line: string | null; time: number };
 export type View = { w: number; h: number; dpr: number };
 
 const PHASE_SPEED = 3.7; // rad/s
@@ -260,15 +260,18 @@ function drawInteraction(
   const b = at.get(i.target);
   if (!a || !b) return;
   if (!onScreen(a) && !onScreen(b) && !crosses(a, b, view)) return;
-  const trim = (n: SceneNode) =>
-    n.particle === "hadron" ? n.radius * cam.k + 3 : n.particle === "field" ? 26 : n.particle === "lepton" ? 9 : n.particle === "quark" ? 6 : 4;
-  const pts = feynPoints(SHAPE_OF[i.kind], a.sx, a.sy, b.sx, b.sy, trim(a.n), trim(b.n));
+  const pts = feynPoints(SHAPE_OF[i.kind], a.sx, a.sy, b.sx, b.sy, lineTrim(a.n, cam.k), lineTrim(b.n, cam.k));
   const touches = !!state.focus && (i.source === state.focus || i.target === state.focus);
   const focusNode = state.focus ? at.get(state.focus)?.n : undefined;
   let colour = i.kind === "strong" ? col(a.n) : look.tokens.ink;
   let alpha = i.kind === "strong" ? 0.8 : i.kind === "weak" ? 0.5 : 0.55;
   let width = i.kind === "strong" ? 1.2 : 1.3;
-  if (state.focus) {
+  if (state.line) {
+    if (i.key === state.line) {
+      alpha = 1;
+      width = 2.2;
+    } else alpha = DIM_LINE;
+  } else if (state.focus) {
     if (touches && focusNode) {
       colour = col(focusNode);
       alpha = 1;

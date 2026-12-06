@@ -6,16 +6,18 @@ import { savePositionsAction } from "@/app/actions";
 import { depthForRatio, type Depth, type MapLink, type MapNode } from "@/lib/map/collapse";
 import { hadronRadii, layoutGraph, mergePositions } from "@/lib/map/layout";
 import { buildScene, neighboursOf, particleOf, type InteractionKind, type Particle } from "@/lib/map/physics";
-import { KIND_LABEL, kindsUnder } from "@/lib/particles";
+import { INTERACTION_LABEL, KIND_LABEL, kindsUnder } from "@/lib/particles";
 import { placeAt, type Placement } from "@/lib/map/place";
 import { CreateParticleBox } from "../CreateParticleBox";
 import { TREE_CHANGED } from "../Sidebar";
-import { ancestorsOf, descendantCounts, dragGroup, searchNodes } from "@/lib/map/view";
+import { ancestorsOf, descendantCounts, dragGroup, linksBehind, searchNodes } from "@/lib/map/view";
 import { byOrder } from "@/lib/order";
 import { colourForField, fieldColour as colourOfField } from "@/lib/theme";
+import { useCollapsed } from "../use-collapsed";
 import { useTheme } from "../use-theme";
 import { FieldCanvas, type FieldCanvasHandle } from "./FieldCanvas";
 import { LineSample } from "./LineSample";
+import { PanelHeading } from "./PanelHeading";
 import { SymbolTex } from "../SymbolTex";
 
 type Props = { nodes: MapNode[]; links: MapLink[]; types: { name: string; colour: string }[] };
@@ -40,6 +42,7 @@ const KIND_OF: Record<Particle, string> = {
   neutrino: "Neutrino",
 };
 const panel = "rounded-[10px] border border-[var(--border)] bg-[var(--panel)] p-3.5 text-[var(--ink)] backdrop-blur-md";
+const LINKS_SHOWN = 6;
 const heading = "mb-2 font-mono text-[11px] font-semibold uppercase tracking-[.12em] text-[var(--muted)]";
 
 
@@ -75,6 +78,9 @@ export function MapView({ nodes, links }: Props) {
   const shownFields = useMemo(() => new Set(fields.filter((f) => !offFields.has(f.id)).map((f) => f.id)), [fields, offFields]);
   const [shownKinds, setShownKinds] = useState<Set<InteractionKind>>(() => new Set(KINDS.map((k) => k.kind)));
   const [hovered, setHovered] = useState<string | null>(null);
+  const [hoveredLine, setHoveredLine] = useState<string | null>(null);
+  const [fieldsCollapsed, toggleFields] = useCollapsed("map-fields");
+  const [interactionsCollapsed, toggleInteractions] = useCollapsed("map-interactions");
   const [selected, setSelected] = useState<string | null>(focusId);
   const [query, setQuery] = useState("");
 
@@ -86,9 +92,26 @@ export function MapView({ nodes, links }: Props) {
     () => buildScene({ nodes, links, positions, radii, depth, expanded, fields: shownFields, kinds: shownKinds }),
     [nodes, links, positions, radii, depth, expanded, shownFields, shownKinds],
   );
-  const neighbours = useMemo(() => neighboursOf(scene, hovered ?? selected), [scene, hovered, selected]);
+  // The interaction line under the pointer, with the links it stands for (several may be drawn as one).
+  const line = useMemo(() => {
+    const i = hoveredLine ? scene.interactions.find((x) => x.key === hoveredLine) : undefined;
+    if (!i) return null;
+    const a = byId.get(i.source)!;
+    const b = byId.get(i.target)!;
+    const behind = linksBehind(nodes, links, new Set(scene.nodes.map((n) => n.id)), a.id, b.id);
+    // A link drawn between its own two ends adds nothing to the heading.
+    const inside = [...new Map(behind.filter((l) => l.from !== a.id || l.to !== b.id).map((l) => [`${l.from}~${l.to}`, l])).values()];
+    return { ...i, a, b, inside };
+  }, [hoveredLine, scene, byId, nodes, links]);
+  const neighbours = useMemo(
+    () =>
+      line
+        ? new Set([line.a.id, line.b.id, line.a.parent_id, line.b.parent_id].filter((id) => id !== null))
+        : neighboursOf(scene, hovered ?? selected),
+    [line, scene, hovered, selected],
+  );
   // A selected page hidden at this scale (e.g. a quark seen from Fields) highlights nothing.
-  const focus = neighbours ? (hovered ?? selected) : null;
+  const focus = neighbours && !line ? (hovered ?? selected) : null;
 
   const toggle = <T,>(set: (f: (s: Set<T>) => Set<T>) => void, v: T) =>
     set((prev) => {
@@ -199,7 +222,9 @@ export function MapView({ nodes, links }: Props) {
         .slice(0, 6)
         .map((l) => ({ type: l.type.replaceAll("_", " "), out: l.source === sel.id, other: byId.get(l.source === sel.id ? l.target : l.source)?.title ?? "" }))
     : [];
-  const hov = hovered ? byId.get(hovered) : undefined;
+  // Once quarks show, the pointer is nearly always inside some hadron: its card would only be in the way.
+  const overOpenHadron = depth >= 2 && scene.nodes.find((n) => n.id === hovered)?.particle === "hadron";
+  const hov = hovered && !overOpenHadron ? byId.get(hovered) : undefined;
   const pathOf = (n: MapNode) => {
     const chain = [...ancestorsOf(nodes, n.id)].reverse().map((a) => byId.get(a)?.title);
     return chain.length ? `in ${chain.join(" › ")}` : "a field";
@@ -247,7 +272,11 @@ export function MapView({ nodes, links }: Props) {
             ratio.current = r;
             setDepth(depthForRatio(r));
           }}
-          onHover={setHovered}
+          line={line?.key ?? null}
+          onHover={(id, key) => {
+            setHovered(id);
+            setHoveredLine(key);
+          }}
           onSelect={setSelected}
           onOpen={(id) => router.push(`/node/${id}`)}
           onDrag={onDrag}
@@ -263,7 +292,11 @@ export function MapView({ nodes, links }: Props) {
             placeholder="Find a particle"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && results[0] && focusOn(results[0].id)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || !results[0]) return;
+              focusOn(results[0].id);
+              e.currentTarget.blur(); // so the arrow keys move the map
+            }}
             className="h-9 w-full rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-sm text-[var(--ink)] outline-none backdrop-blur-md placeholder:text-[var(--muted)] focus:border-[var(--accent)]"
           />
           {query && (
@@ -277,10 +310,10 @@ export function MapView({ nodes, links }: Props) {
             </ul>
           )}
         </div>
-        <fieldset className={panel}>
+        <fieldset className={`min-w-0 ${panel}`}>
           <legend className="sr-only">Fields</legend>
-          <p className={heading} aria-hidden="true">Fields</p>
-          {fields.map((f, i) => (
+          <PanelHeading title="Fields" collapsed={fieldsCollapsed} onToggle={toggleFields} />
+          {!fieldsCollapsed && fields.map((f, i) => (
             <label key={f.id} className="relative flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 text-[13.5px] hover:bg-[var(--chip)]">
               <input type="checkbox" className="absolute inset-0 cursor-pointer opacity-0" checked={shownFields.has(f.id)} onChange={() => toggle(setOffFields, f.id)} />
               <span
@@ -299,8 +332,10 @@ export function MapView({ nodes, links }: Props) {
       </div>
 
       <div className={`absolute bottom-5 left-5 w-60 ${panel}`}>
+        <PanelHeading title="Interactions" collapsed={interactionsCollapsed} onToggle={toggleInteractions} />
+        {!interactionsCollapsed && (<>
         <fieldset>
-          <legend className={heading}>Interactions</legend>
+          <legend className="sr-only">Interactions</legend>
           {KINDS.map(({ kind, label }) => (
             <label key={kind} className={`relative flex h-7 cursor-pointer items-center gap-3 text-[13px] ${shownKinds.has(kind) ? "" : "opacity-40"}`}>
               <input type="checkbox" className="absolute inset-0 cursor-pointer opacity-0" checked={shownKinds.has(kind)} onChange={() => toggle(setShownKinds, kind)} />
@@ -326,6 +361,7 @@ export function MapView({ nodes, links }: Props) {
             </li>
           ))}
         </ul>
+        </>)}
       </div>
 
       <nav aria-label="Zoom level" className={`absolute bottom-5 right-5 w-40 ${panel}`}>
@@ -386,7 +422,32 @@ export function MapView({ nodes, links }: Props) {
         </p>
       )}
 
-      <div ref={card} className="pointer-events-none absolute" style={{ left: -9999, top: 0 }}>
+      <div ref={card} className="pointer-events-none absolute z-10" style={{ left: -9999, top: 0 }}>
+        {line && (
+          <div role="tooltip" className={`w-64 shadow-2xl ${panel}`}>
+            <p className="flex items-center gap-2 font-mono text-[10.5px] font-medium uppercase tracking-[.1em] text-[var(--muted)]">
+              {INTERACTION_LABEL[line.kind]} {line.weight > 1 && `×${line.weight}`}
+            </p>
+            {[line.a, line.b].map((n, i) => (
+              <div key={n.id} className="mt-1">
+                {i === 1 && <p className="text-[11.5px] text-[var(--muted)]">interacts with</p>}
+                <p className="font-serif text-[17px] font-semibold leading-tight" style={{ color: fieldColour(n) }}>
+                  {n.title} <SymbolTex tex={n.symbol} className="ml-1 text-[15px] font-normal" />
+                </p>
+              </div>
+            ))}
+            {line.inside.length > 0 && (
+              <ul className="mt-2 space-y-1 border-t border-[var(--border)] pt-2 text-[12.5px]">
+                {line.inside.slice(0, LINKS_SHOWN).map((l) => (
+                  <li key={`${l.from}~${l.to}`}>
+                    {byId.get(l.from)?.title} <span className="text-[var(--muted)]">↔</span> {byId.get(l.to)?.title}
+                  </li>
+                ))}
+                {line.inside.length > LINKS_SHOWN && <li className="text-[var(--muted)]">and {line.inside.length - LINKS_SHOWN} more</li>}
+              </ul>
+            )}
+          </div>
+        )}
         {hov && hov.id !== selected && (
           <div className={`w-60 shadow-2xl ${panel}`} style={{ borderTop: `2px solid ${fieldColour(hov)}` }}>
             <p className="font-mono text-[10.5px] font-medium uppercase tracking-[.1em]" style={{ color: fieldColour(hov) }}>{KIND_OF[particleOf(hov, byId)]}</p>

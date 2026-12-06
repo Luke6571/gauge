@@ -1,5 +1,5 @@
 import type { NodeLevel } from "@/lib/types";
-import type { MapNode } from "./collapse";
+import type { MapLink, MapNode } from "./collapse";
 
 export const LEVEL_LABEL = ["fields", "topics", "concepts", "details"] as const;
 
@@ -47,3 +47,25 @@ export function descendantsOf(nodes: MapNode[], id: string): string[] {
 
 /** Dragging a node carries its whole branch, so zooming in still finds its contents around it. */
 export const dragGroup = (nodes: MapNode[], id: string) => [id, ...descendantsOf(nodes, id)];
+
+/** The links drawn as one line between two particles on the map: each link's own ends, the `from` side first. */
+export function linksBehind(nodes: MapNode[], links: MapLink[], shown: Set<string>, from: string, to: string): { from: string; to: string }[] {
+  const parent = new Map(nodes.map((n) => [n.id, n.parent_id]));
+  const standIn = (id: string) => {
+    const seen = new Set<string>();
+    let cur: string | null | undefined = id;
+    while (cur && !shown.has(cur) && !seen.has(cur)) {
+      seen.add(cur);
+      cur = parent.get(cur);
+    }
+    return cur;
+  };
+  const out: { from: string; to: string }[] = [];
+  for (const l of links) {
+    const s = standIn(l.source);
+    const t = standIn(l.target);
+    if (s === from && t === to) out.push({ from: l.source, to: l.target });
+    else if (s === to && t === from) out.push({ from: l.target, to: l.source });
+  }
+  return out;
+}

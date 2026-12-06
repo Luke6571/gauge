@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitCamera, hitTest, ratioOf, toScreen, toWorld, wheelFactor, zoomAt } from "./camera";
+import { fitCamera, hitLine, hitTest, ratioOf, toScreen, toWorld, wheelFactor, zoomAt } from "./camera";
 import type { Scene, SceneNode } from "./physics";
 
 const W = 400;
@@ -49,4 +49,17 @@ describe("hitTest", () => {
   it("picks a quark over the hadron around it", () => expect(hitTest(scene, cam, W / 2 + 32, H / 2 + 2, W, H)).toBe("q"));
   it("picks the hadron on empty space inside it", () => expect(hitTest(scene, cam, W / 2 - 50, H / 2 + 40, W, H)).toBe("h"));
   it("finds nothing outside", () => expect(hitTest(scene, cam, 5, 5, W, H)).toBeNull());
+
+  it("finds the line under the pointer, but only between its particles", () => {
+    const joined: Scene = {
+      ...scene,
+      nodes: [sn("a", "quark", -100, 0), sn("b", "quark", 100, 0)],
+      interactions: [{ key: "a~b", source: "a", target: "b", kind: "strong", weight: 1 }],
+    };
+    const at = (x: number, y: number) => hitLine(joined, cam, W / 2 + x, H / 2 + y, W, H)?.key ?? null;
+    expect(at(0, 5)).toBe("a~b");
+    expect(at(0, 12)).toBeNull();
+    expect(at(120, 0)).toBeNull();
+    expect(at(-98, 0)).toBeNull();
+  });
 });

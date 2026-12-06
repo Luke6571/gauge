@@ -138,7 +138,7 @@ test("shift-drag no longer makes an interaction", async ({ page }) => {
     await page.keyboard.up("Shift");
     await page.waitForTimeout(800);
     await expect(map).toHaveAttribute("data-edges", edges!);
-    await expect(page.getByRole("button", { name: /Interact/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Interact\b/ })).toHaveCount(0);
     await page.goto(`/node/${a}`);
     await expect(page.getByRole("region", { name: "Interactions" })).toContainText("No interactions yet");
   } finally {
@@ -245,6 +245,85 @@ test("the selected card leaves the Scale panel visible", async ({ page }) => {
     const scale = await page.getByRole("navigation", { name: "Zoom level" }).boundingBox();
     expect(card && scale).toBeTruthy();
     expect(card!.y + card!.height).toBeLessThanOrEqual(scale!.y);
+  } finally {
+    await cleanup(page, s);
+  }
+});
+
+test("hovering: no card for a hadron once quarks show; a line says what it joins; panels collapse; arrow keys move the map", async ({ page }) => {
+  const s = stamp + 40;
+  await signIn(page);
+  try {
+    const field = await makeNode(`Hover Field ${s}`, "field");
+    const hadron = await makeNode(`Hover Hadron ${s}`, "topic", field);
+    const a = await makeNode(`Hover Up ${s}`, "concept", hadron);
+    const b = await makeNode(`Hover Down ${s}`, "concept", hadron);
+    const sb = admin();
+    const { data: type } = await sb.from("link_types").select("id").eq("name", "mentions").single();
+    const { error } = await sb.from("links").insert({ source_id: a, target_id: b, type_id: type!.id, status: "approved", origin: "text", owner_id: process.env.ALLOWED_USER_ID });
+    if (error) throw error;
+
+    await page.goto("/map");
+    const map = page.getByTestId("map");
+    const search = page.getByRole("searchbox", { name: "Search the map" });
+    await search.fill(`Hover Up ${s}`);
+    await page.keyboard.press("Enter");
+    await page.waitForTimeout(900);
+    await expect(map).toHaveAttribute("data-depth", /[23]/);
+    const box = (await map.boundingBox())!;
+
+    // Arrow keys move the map (right looks right, so things slide left), but not while typing
+    const p0 = (await screenOf(page, a))!;
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(async () => p0.x - (await screenOf(page, a))!.x).toBeGreaterThanOrEqual(39);
+    await page.waitForTimeout(200);
+    const p1 = (await screenOf(page, a))!;
+    await page.keyboard.down("ArrowLeft");
+    await page.waitForTimeout(300);
+    await page.keyboard.up("ArrowLeft");
+    await page.waitForTimeout(100);
+    const p2 = (await screenOf(page, a))!;
+    expect(p2.x - p1.x).toBeGreaterThan(100);
+    expect(p2.y).toBeCloseTo(p1.y);
+    await search.focus();
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(200);
+    expect(await screenOf(page, a)).toEqual(p2);
+
+    // The line between the two quarks
+    const up = (await screenOf(page, a))!;
+    const down = (await screenOf(page, b))!;
+    const mid = { x: (up.x + down.x) / 2, y: (up.y + down.y) / 2 };
+    await page.mouse.move(box.x + mid.x, box.y + mid.y, { steps: 3 });
+    const tip = page.getByRole("tooltip");
+    await expect(tip).toContainText("Strong");
+    await expect(tip).toContainText(`Hover Up ${s}`);
+    await expect(tip).toContainText(`Hover Down ${s}`);
+    if (process.env.LINE_SHOT) await page.screenshot({ path: process.env.LINE_SHOT });
+
+    // Inside the hadron, away from the line and the quarks: no card
+    const L = Math.hypot(down.x - up.x, down.y - up.y);
+    const off = { x: mid.x - ((down.y - up.y) / L) * 25, y: mid.y + ((down.x - up.x) / L) * 25 };
+    await page.mouse.move(box.x + off.x, box.y + off.y, { steps: 3 });
+    await expect(tip).toHaveCount(0);
+    await expect(page.getByRole("img", { name: "Map of your particles as a field" })).toHaveCSS("cursor", "pointer"); // it is over the hadron
+    await expect(page.getByText("Click to select · double-click to open")).toHaveCount(0);
+    // A quark still has its card
+    await page.mouse.move(box.x + down.x, box.y + down.y, { steps: 3 });
+    await expect(page.getByText("Click to select · double-click to open")).toBeVisible();
+
+    // Panels collapse, and stay collapsed after a reload
+    await page.getByRole("button", { name: "Fields panel" }).click();
+    await page.getByRole("button", { name: "Interactions panel" }).click();
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Fields panel" })).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("checkbox")).toHaveCount(0);
+    if (process.env.PANEL_SHOT) await page.screenshot({ path: process.env.PANEL_SHOT });
+    await page.getByRole("button", { name: "Fields panel" }).click();
+    await page.getByRole("button", { name: "Interactions panel" }).click();
+    await expect(page.getByRole("checkbox", { name: `Hover Field ${s}` })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Strong" })).toBeVisible();
   } finally {
     await cleanup(page, s);
   }

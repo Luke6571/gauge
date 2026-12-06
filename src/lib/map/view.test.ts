@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MapNode } from "./collapse";
-import { ancestorsOf, descendantsOf, dragGroup, LEVEL_LABEL, nodeSize, searchNodes } from "./view";
+import { linksBehind, ancestorsOf, descendantsOf, dragGroup, LEVEL_LABEL, nodeSize, searchNodes } from "./view";
 
 const n = (id: string, title: string, level: MapNode["level"], parent_id: string | null): MapNode => ({
   id, title, level, parent_id, x: null, y: null, pinned: false,
@@ -43,4 +43,17 @@ describe("dragging", () => {
     expect(descendantsOf(tree, "q").sort()).toEqual(["t", "w"]);
     expect(dragGroup(tree, "p").sort()).toEqual(["p", "q", "t", "w"]);
   });
-}); 
+});
+
+describe("linksBehind", () => {
+  const n = (id: string, parent_id: string | null): MapNode => ({ id, title: id, level: "concept", parent_id, x: null, y: null, pinned: false });
+  const l = (source: string, target: string) => ({ source, target, type: "mentions", colour: "" });
+  it("lists the links a line stands for, whichever way they point", () => {
+    const nodes = [n("A", null), n("a1", "A"), n("a2", "A"), n("B", null), n("b1", "B"), n("C", null)];
+    const links = [l("a1", "b1"), l("B", "a2"), l("a1", "a2"), l("a1", "C")];
+    expect(linksBehind(nodes, links, new Set(["A", "B", "C"]), "A", "B")).toEqual([
+      { from: "a1", to: "b1" },
+      { from: "a2", to: "B" },
+    ]);
+  });
+});

@@ -1,4 +1,4 @@
-import type { Scene } from "./physics";
+import type { Scene, SceneInteraction, SceneNode } from "./physics";
 
 /** Where the map looks: the world point at the screen's centre, and px per world unit. */
 export type Camera = { cx: number; cy: number; k: number };
@@ -53,4 +53,30 @@ export function hitTest(scene: Scene, c: Camera, sx: number, sy: number, w: numb
     if (!best || rank < best.rank || (rank === best.rank && d < best.d)) best = { id: n.id, rank, d };
   }
   return best?.id ?? null;
+}
+
+/** How far (px) a line stops short of its particle's centre. */
+export const lineTrim = (n: Pick<SceneNode, "particle" | "radius">, k: number) =>
+  n.particle === "hadron" ? n.radius * k + 3 : n.particle === "field" ? 26 : n.particle === "lepton" ? 9 : n.particle === "quark" ? 6 : 4;
+
+const LINE_HIT = 8;
+
+/** The interaction line under the screen point, nearest first, or null. Only the drawn part between its two particles counts. */
+export function hitLine(scene: Scene, c: Camera, sx: number, sy: number, w: number, h: number): SceneInteraction | null {
+  const byId = new Map(scene.nodes.map((n) => [n.id, n]));
+  let best: SceneInteraction | null = null;
+  let bestD = LINE_HIT;
+  for (const i of scene.interactions) {
+    const a = byId.get(i.source);
+    const b = byId.get(i.target);
+    if (!a || !b) continue;
+    const [ax, ay] = toScreen(c, a.x, a.y, w, h);
+    const [bx, by] = toScreen(c, b.x, b.y, w, h);
+    const L = Math.hypot(bx - ax, by - ay) || 1;
+    const along = ((sx - ax) * (bx - ax) + (sy - ay) * (by - ay)) / L;
+    if (along < lineTrim(a, c.k) || along > L - lineTrim(b, c.k)) continue;
+    const d = Math.abs((sx - ax) * (by - ay) - (sy - ay) * (bx - ax)) / L;
+    if (d <= bestD) [best, bestD] = [i, d];
+  }
+  return best;
 }
