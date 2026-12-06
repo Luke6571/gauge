@@ -20,7 +20,7 @@ const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /** A colour input needs #rrggbb; palette colours may be written otherwise. */
 const toHex = (c: string) => (/^#[0-9a-fA-F]{6}$/.test(c) ? c : "#888888");
 
-/** A field is a folder: a name, a short description, and the hadrons and leptons it holds. Nothing else is written here. */
+/** A field is a folder: a name, a short description, and an outline of everything it holds. Nothing else is written here. */
 export function FieldView({
   field,
   colourIndex,
@@ -191,56 +191,16 @@ export function FieldView({
         </section>
       )}
 
-      <section aria-label="Hadrons" className="space-y-2">
-        <h2 className="flex items-center justify-between font-serif text-lg">
-          Hadrons
-          <button onClick={() => setCreating("hadron")} className="font-sans text-sm text-[var(--muted)] hover:text-[var(--ink)]">
-            + Hadron
-          </button>
-        </h2>
-        {contents.hadrons.length ? (
-          <ul className="divide-y divide-[var(--border)] rounded border border-[var(--border)]">
-            {contents.hadrons.map((h) => (
-              <li key={h.id}>
-                <Link href={`/node/${h.id}`} className="flex items-center gap-2 px-3 py-2 hover:bg-[var(--chip)]">
-                  <ParticleGlyph kind="hadron" colour={colour} />
-                  <span className="flex-1">{h.title}</span>
-                  <span className="font-mono text-xs text-[var(--muted)]">
-                    {h.quarks} {h.quarks === 1 ? "quark" : "quarks"}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-[var(--muted)]">No hadrons yet. A hadron binds related quarks together.</p>
-        )}
-      </section>
+      <div className="flex gap-4 text-sm">
+        <button onClick={() => setCreating("hadron")} className="text-[var(--muted)] hover:text-[var(--ink)]">
+          + Hadron
+        </button>
+        <button onClick={() => setCreating("lepton")} className="text-[var(--muted)] hover:text-[var(--ink)]">
+          + Lepton
+        </button>
+      </div>
 
-      <section aria-label="Leptons" className="space-y-2">
-        <h2 className="flex items-center justify-between font-serif text-lg">
-          Leptons
-          <button onClick={() => setCreating("lepton")} className="font-sans text-sm text-[var(--muted)] hover:text-[var(--ink)]">
-            + Lepton
-          </button>
-        </h2>
-        {contents.leptons.length ? (
-          <ul className="divide-y divide-[var(--border)] rounded border border-[var(--border)]">
-            {contents.leptons.map((l) => (
-              <li key={l.id}>
-                <Link href={`/node/${l.id}`} className="flex items-center gap-2 px-3 py-2 hover:bg-[var(--chip)]">
-                  <ParticleGlyph kind="lepton" colour={colour} />
-                  <span className="flex-1">{l.title}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-[var(--muted)]">No leptons yet. A lepton is an idea that stands on its own in this field.</p>
-        )}
-      </section>
-
-      <FieldOutline fieldId={field.id} items={contents.outline} colour={colour} />
+      <FieldOutline items={contents.outline} colour={colour} />
 
       <section aria-label="Most connected" className="space-y-2">
         <h2 className="font-serif text-lg">Most connected</h2>
