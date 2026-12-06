@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { undoAction } from "@/app/actions";
+import { movesPending } from "@/lib/pending-moves";
 import type { UndoRecord } from "@/lib/undo";
 import { TREE_CHANGED } from "./Sidebar";
 
@@ -44,7 +45,11 @@ export function UndoHost() {
     const onNote = (e: Event) => say((e as CustomEvent<string>).detail);
     const onKey = async (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== "z" || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return;
-      if (typing(document.activeElement) || busy.current) return;
+      if (typing(document.activeElement)) return;
+      if (busy.current || movesPending() > 0) {
+        e.preventDefault();
+        return say("Still saving…");
+      }
       const rec = stack.current.pop();
       if (!rec) return;
       e.preventDefault();

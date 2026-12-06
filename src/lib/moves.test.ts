@@ -192,3 +192,40 @@ describe("place", () => {
     expect(row(s, "planck").parent_id).toBe("phys");
   });
 });
+
+describe("review fixes", () => {
+  it("won't undo when something now inside wouldn't fit the kind it returns to", async () => {
+    const s = universe();
+    const rec = await place(s as never, "up", "phys", null); // neutrino Up becomes a lepton
+    s.db().nodes.push({ id: "kid", title: "Kid", level: "detail", parent_id: "up", x: null, y: null, pinned: false });
+    await expect(restore(s as never, rec)).rejects.toThrow("Can't undo: Up has changed since.");
+    expect(row(s, "up")).toMatchObject({ level: "concept", parent_id: "phys" });
+  });
+  it("won't undo once its old place is gone, and writes nothing", async () => {
+    const s = universe();
+    const rec = await place(s as never, "pauli", "eigen", null); // Spin's only quark moves to Maths' Eigen
+    s.db().nodes = s.db().nodes.filter((n) => n.id !== "spin"); // Spin, now empty, is deleted
+    const before = JSON.stringify(s.db().nodes);
+    await expect(restore(s as never, rec)).rejects.toThrow("Can't undo: Pauli has changed since.");
+    expect(JSON.stringify(s.db().nodes)).toBe(before);
+  });
+  it("only writes placement columns from a record", async () => {
+    const s = universe();
+    const rec = await place(s as never, "planck", "spin", null);
+    (rec.rows[0].before as Record<string, unknown>).title = "Hacked";
+    await restore(s as never, rec);
+    expect(s.db().nodes.some((n) => n.title === "Hacked")).toBe(false);
+  });
+  it("refuses a drop before a particle that has gone from that place", async () => {
+    const s = universe();
+    await expect(place(s as never, "up", "phys", "eigen")).rejects.toThrow("That place has changed; try again.");
+    expect(row(s, "up").parent_id).toBe("pauli");
+  });
+  it("refuses a drop whose kind isn't the one the user was shown", async () => {
+    const s = universe();
+    await expect(place(s as never, "up", "phys", null, "neutrino")).rejects.toThrow("That place has changed; try again.");
+    expect(row(s, "up").parent_id).toBe("pauli");
+    await place(s as never, "up", "phys", null, "lepton");
+    expect(row(s, "up").level).toBe("concept");
+  });
+});

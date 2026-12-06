@@ -7,6 +7,7 @@ import { movesFor, type Move, type MoveTarget } from "@/lib/moves";
 import type { ParticleKind } from "@/lib/particles";
 import { TREE_CHANGED } from "./Sidebar";
 import { pushUndo } from "./UndoHost";
+import { startMove } from "@/lib/pending-moves";
 
 const LABEL: Record<Move, string> = { deconfine: "Deconfine", hadronize: "Hadronize", confine: "Confine into…", tunnel: "Tunnel to…" };
 
@@ -32,7 +33,8 @@ export function Moves({ id, kind, field }: { id: string; kind: ParticleKind; fie
   const go = (move: Move, targetId?: string) =>
     start(async () => {
       setError(null);
-      const res = await moveAction(id, move, targetId);
+      const settle = startMove();
+      const res = await moveAction(id, move, targetId).finally(settle);
       if (!res.ok) return setError(res.error);
       pushUndo(res.data);
       setChoosing(null);

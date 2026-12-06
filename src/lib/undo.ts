@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { kindOf, kindsUnder } from "./particles";
 import type { NodeLevel } from "./types";
 
 /** Where a particle sits: everything a move or drop can change about it. */
@@ -43,15 +44,37 @@ export function recordOf(label: string, before: Map<string, Snap>, after: Map<st
   return { label, rows };
 }
 
-/** Put a move back, but only if nothing it touched has moved since (a rename doesn't count). */
+/**
+ * Put a move back, but only if nothing it touched has moved since (a rename doesn't count), each old place
+ * still exists, and whatever is inside each particle now still fits the kind it goes back to. Checks first,
+ * then writes; only placement columns are written.
+ */
 export async function restore(sb: SupabaseClient, record: UndoRecord): Promise<void> {
-  const now = await snapshot(sb, record.rows.map((r) => r.id));
+  const ids = record.rows.map((r) => r.id);
+  const now = await snapshot(sb, ids);
+  const changed = (title: string) => new Error(`Can't undo: ${title} has changed since.`);
   for (const r of record.rows) {
     const cur = now.get(r.id);
-    if (!cur || !same(placement(cur), r.after)) throw new Error(`Can't undo: ${cur?.title ?? r.title} has changed since.`);
+    if (!cur || !same(placement(cur), r.after)) throw changed(cur?.title ?? r.title);
+  }
+  // Where each particle goes back to, as it will be once the record is put back.
+  const back = new Map(record.rows.map((r) => [r.id, r.before]));
+  const outside = [...new Set(record.rows.map((r) => r.before.parent_id).filter((p): p is string => !!p && !back.has(p)))];
+  const parents = await snapshot(sb, outside);
+  const levelOfParent = (id: string | null) => (id ? (back.get(id)?.level ?? parents.get(id)?.level ?? null) : null);
+  const { data: kids, error: kidsErr } = await sb.from("nodes").select("id, level, parent_id").in("parent_id", ids);
+  if (kidsErr) throw kidsErr;
+  for (const r of record.rows) {
+    const title = now.get(r.id)!.title;
+    if (r.before.parent_id && !back.has(r.before.parent_id) && !parents.has(r.before.parent_id)) throw changed(title);
+    const kind = kindOf(r.before.level, levelOfParent(r.before.parent_id));
+    const fits = kindsUnder(kind);
+    const inside = ((kids ?? []) as { id: string; level: NodeLevel; parent_id: string }[]).filter((k) => k.parent_id === r.id && !back.has(k.id));
+    if (inside.some((k) => !fits.includes(kindOf(k.level, r.before.level)))) throw changed(title);
   }
   for (const r of record.rows) {
-    const { error } = await sb.from("nodes").update(r.before).eq("id", r.id);
+    const row = Object.fromEntries(KEYS.map((k) => [k, r.before[k]]));
+    const { error } = await sb.from("nodes").update(row).eq("id", r.id);
     if (error) throw error;
   }
 }

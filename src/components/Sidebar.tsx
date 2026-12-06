@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteNodeAction, listAllNodesAction, placeAction, renameNodeAction, updateNodeAction } from "@/app/actions";
 import { kindOf, kindsUnder, type ParticleKind } from "@/lib/particles";
 import { dropRefusal, kindAfterDrop } from "@/lib/placing";
+import { startMove } from "@/lib/pending-moves";
 import { oneAtATime } from "@/lib/reorder";
 import { fieldColour } from "@/lib/theme";
 import type { GraphNode } from "@/lib/types";
@@ -19,7 +20,7 @@ import { ancestorIds, buildTree, type TreeItem } from "./sidebar-tree";
 import { pushUndo, showNote } from "./UndoHost";
 
 type Zone = "before" | "after" | "inside";
-type Drop = { id: string; parentId: string; beforeId: string | null };
+type Drop = { id: string; parentId: string; beforeId: string | null; expect: ParticleKind };
 
 export const TREE_CHANGED = "gauge:tree-changed";
 const OPEN_KEY = "gauge:sidebar-open";
@@ -146,10 +147,11 @@ export function Sidebar() {
   }
 
   /** Save a drop (one at a time, in order), then remember it for ⌘Z. */
-  function commit({ id, parentId, beforeId }: Drop) {
+  function commit({ id, parentId, beforeId, expect }: Drop) {
     setSaving((n) => n + 1);
+    const settle = startMove();
     saves
-      .current(() => placeAction(id, parentId, beforeId))
+      .current(() => placeAction(id, parentId, beforeId, expect))
       .then((res) => {
         if (!res.ok) return showNote(res.error);
         pushUndo(res.data);
@@ -157,6 +159,7 @@ export function Sidebar() {
       })
       .catch(() => showNote("Couldn't save that move"))
       .finally(() => {
+        settle();
         setSaving((n) => n - 1);
         load();
       });
@@ -179,7 +182,7 @@ export function Sidebar() {
     const refusal = dropRefusal(from, nodes.filter((n) => n.parent_id === id).map((n) => kindOfId(n.id)), into);
     if (refusal) return showNote(refusal);
     const to = kindAfterDrop(from, into)!;
-    const drop = { id, parentId, beforeId };
+    const drop = { id, parentId, beforeId, expect: to };
     if (to === from) commit(drop);
     else setAsking({ drop, change: { title: node.title, from, to, where: byId.get(parentId)!.title } });
   }

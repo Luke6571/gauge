@@ -146,9 +146,9 @@ export async function moveAction(id: string, move: moves.Move, targetId?: string
 }
 
 /** A sidebar drop: inside `parentId`, before `beforeId` (null: at the end). Returns what changed, for ⌘Z. */
-export async function placeAction(id: string, parentId: string, beforeId: string | null) {
+export async function placeAction(id: string, parentId: string, beforeId: string | null, expect: import("@/lib/particles").ParticleKind) {
   return run(async () => {
-    const record = await moves.place((await requireOwner()).supabase, id, parentId, beforeId);
+    const record = await moves.place((await requireOwner()).supabase, id, parentId, beforeId, expect);
     revalidatePath("/map");
     return record;
   }, "/");

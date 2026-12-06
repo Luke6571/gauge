@@ -123,8 +123,9 @@ export async function tunnel(sb: SupabaseClient, id: string, fieldId: string): P
 /**
  * A sidebar drop: put the particle inside `parentId`, just before `beforeId` (null: at the end).
  * Its kind follows from where it lands; children that wouldn't fit under that kind refuse the drop.
+ * `expect`: the kind the user was shown; a different result (the sidebar was out of date) refuses.
  */
-export async function place(sb: SupabaseClient, id: string, parentId: string, beforeId: string | null): Promise<UndoRecord> {
+export async function place(sb: SupabaseClient, id: string, parentId: string, beforeId: string | null, expect?: ParticleKind): Promise<UndoRecord> {
   const node = await find(sb, id);
   if (!node) throw new Error("That particle no longer exists");
   const parent = await find(sb, parentId);
@@ -139,10 +140,14 @@ export async function place(sb: SupabaseClient, id: string, parentId: string, be
   const children = await childrenOf(sb, [id]);
   const refusal = dropRefusal(dragged, children.map((c) => kindOf(c.level, node.level)), into);
   if (refusal) throw new Error(refusal);
-  const level = levelOf(kindAfterDrop(dragged, into)!);
+  const next = kindAfterDrop(dragged, into)!;
+  // The sidebar showed (or skipped) a confirmation for the kind it expected: if that's no longer so, stop.
+  if (expect && expect !== next) throw new Error("That place has changed; try again.");
+  const level = levelOf(next);
 
   const siblings = (await childrenOf(sb, [parentId])).filter((r) => r.id !== id).sort(byOrder);
   const at = beforeId ? siblings.findIndex((r) => r.id === beforeId) : -1;
+  if (beforeId && at < 0) throw new Error("That place has changed; try again.");
   const order = siblings.map((r) => r.id);
   order.splice(at < 0 ? order.length : at, 0, id);
   const moved = node.parent_id !== parentId;
