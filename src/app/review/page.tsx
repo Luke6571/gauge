@@ -70,7 +70,7 @@ async function ReviewList() {
 export default function ReviewPage() {
   return (
     <AppShell>
-      <main className="mx-auto max-w-3xl space-y-6 px-12 py-8">
+      <main className="gauge-page mx-auto max-w-3xl space-y-6 px-12 py-8">
         <h1 className="text-2xl font-semibold">Review</h1>
         <Suspense fallback={<p className="text-[var(--muted)]">Loading…</p>}>
           <ReviewList />

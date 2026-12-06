@@ -614,10 +614,42 @@ test("a field shows everything in it in an outline", async ({ page }) => {
     const left = async (t: string) => (await link(t).locator("svg").boundingBox())!.x;
     expect(await left(`Oquark ${s}`)).toBeGreaterThan(await left(`Ohadron ${s}`));
     expect(await left(`Oneutrino ${s}`)).toBeGreaterThan(await left(`Oquark ${s}`));
+    // No box around it, and a touch bigger than small text.
+    const box = section.locator("> div").first();
+    expect(await box.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("0px");
+    expect(parseFloat(await link(`Oquark ${s}`).evaluate((e) => getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16);
 
     await page.waitForLoadState("networkidle");
     await link(`Oquark ${s}`).click();
     await expect(page).toHaveURL(new RegExp(`/node/${q}$`), { timeout: 15_000 });
+  } finally {
+    await cleanup(page, s);
+  }
+});
+
+test("settings: wide pages, remembered", async ({ page }) => {
+  const s = stamp + 41;
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Wide ${s}`, "field");
+    const width = async () => (await page.locator("main").first().boundingBox())!.width;
+    await page.goto(`/node/${field}`);
+    await expect(page.getByRole("textbox", { name: "Description" })).toBeVisible();
+    expect(await width()).toBeLessThan(800);
+
+    await page.goto("/settings");
+    const wide = page.getByRole("checkbox", { name: "Wide pages" });
+    await expect(wide).not.toBeChecked();
+    await page.waitForLoadState("networkidle");
+    await wide.check();
+    await page.goto(`/node/${field}`);
+    await expect(page.getByRole("textbox", { name: "Description" })).toBeVisible();
+    expect(await width()).toBeGreaterThan(1100);
+
+    await page.goto("/settings");
+    await expect(page.getByRole("checkbox", { name: "Wide pages" })).toBeChecked();
+    await page.getByRole("checkbox", { name: "Wide pages" }).uncheck();
   } finally {
     await cleanup(page, s);
   }

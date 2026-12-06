@@ -56,7 +56,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <PeekHost>
-    <main className="mx-auto max-w-3xl space-y-3 px-12 py-8">
+    <main className="gauge-page mx-auto max-w-3xl space-y-3 px-12 py-8">
       <nav className="text-sm text-[var(--muted)]" aria-label="Breadcrumb">
         {ancestors.map((a, i) => (
           <span key={a.id}>
@@ -92,7 +92,7 @@ async function FieldScreen({ node }: { node: Awaited<ReturnType<typeof getNodeWi
   const order = ((allFields.data ?? []) as { id: string; title: string; sort_order: number | null }[]).sort(byOrder);
   const index = Math.max(0, order.findIndex((f) => f.id === node.id));
   return (
-    <main className="mx-auto max-w-3xl px-12 py-8">
+    <main className="gauge-page mx-auto max-w-3xl px-12 py-8">
       <FieldView field={node} colourIndex={index} contents={contents} legacy={legacy} connected={connected} fieldOrder={order.map((f) => f.id)} />
     </main>
   );

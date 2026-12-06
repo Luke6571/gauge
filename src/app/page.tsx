@@ -31,7 +31,7 @@ async function Universe() {
 export default function Home() {
   return (
     <AppShell>
-      <main className="mx-auto max-w-3xl space-y-8 px-12 py-14">
+      <main className="gauge-page mx-auto max-w-3xl space-y-8 px-12 py-14">
         <header className="space-y-2">
           <h1 className="font-serif text-3xl">Your universe</h1>
           <p className="text-[var(--muted)]">

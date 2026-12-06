@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { ReviewCount } from "@/components/ReviewCount";
 import { CommandPalette, PaletteButton } from "@/components/CommandPalette";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { THEME_COOKIE } from "@/lib/theme";
+import { THEME_COOKIE, WIDE_COOKIE } from "@/lib/theme";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 
@@ -36,8 +36,8 @@ function Vertex() {
   );
 }
 
-/** Applies the remembered theme before the first paint (reading the cookie on the server would stop pages being pre-built). */
-const THEME_SCRIPT = `(function(){var m=document.cookie.match(/(?:^|; )${THEME_COOKIE}=(light|dark)/);if(m)document.documentElement.dataset.theme=m[1]})()`;
+/** Applies the remembered theme and page width before the first paint (reading the cookie on the server would stop pages being pre-built). */
+const THEME_SCRIPT = `(function(){var m=document.cookie.match(/(?:^|; )${THEME_COOKIE}=(light|dark)/);if(m)document.documentElement.dataset.theme=m[1];if(/(?:^|; )${WIDE_COOKIE}=1/.test(document.cookie))document.documentElement.dataset.wide=""})()`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

@@ -1,5 +1,8 @@
 export type Theme = "dark" | "light";
 
+/** Wide pages (Settings), remembered per browser like the theme. */
+export const WIDE_COOKIE = "gauge-wide";
+
 export const THEME_COOKIE = "gauge-theme";
 
 /** The theme a cookie value asks for; anything else is the default, dark. */

@@ -169,3 +169,8 @@ html .bn-root[data-color-scheme] {
 .bn-block-content[data-content-type="tabs"] + .bn-block-group .bn-block-outer:before {
   display: none;
 }
+
+/* Wide pages (Settings): content pages use the full width instead of a reading column. */
+html[data-wide] .gauge-page {
+  max-width: none;
+}
