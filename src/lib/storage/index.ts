@@ -12,12 +12,12 @@ export { makeObjectKey } from "./keys";
 export const SUPABASE_BUCKET = "notes-media";
 const s3For = (bucket: "r2" | "b2") => (bucket === "r2" ? r2Client() : b2Client());
 
-/** Bytes used per bucket, computed from the files table (RLS-scoped to the owner). */
+/** Bytes used per bucket by everyone together: the storage is shared. */
 export async function getUsage(sb: SupabaseClient): Promise<Record<Bucket, number>> {
-  const { data, error } = await sb.from("storage_usage").select("bucket, bytes");
+  const { data, error } = await sb.rpc("storage_totals");
   if (error) throw error;
   const usage: Record<Bucket, number> = { supabase: 0, r2: 0, b2: 0 };
-  for (const row of data ?? []) usage[row.bucket as Bucket] = Number(row.bytes);
+  for (const row of (data ?? []) as { bucket: Bucket; bytes: number }[]) usage[row.bucket] = Number(row.bytes);
   return usage;
 }
 

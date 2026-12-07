@@ -77,7 +77,7 @@ describe("seed data and views", () => {
   it("storage_usage sums file sizes by bucket", async () => {
     await db.query(
       `insert into files (bucket, key, size, mime, original_name) values
-       ('r2','a/1.pdf',100,'application/pdf','1.pdf'),('r2','a/2.pdf',50,'application/pdf','2.pdf'),('b2','a/3.pdf',7,'application/pdf','3.pdf')`,
+       ('r2','${OWNER_A}/1.pdf',100,'application/pdf','1.pdf'),('r2','${OWNER_A}/2.pdf',50,'application/pdf','2.pdf'),('b2','${OWNER_A}/3.pdf',7,'application/pdf','3.pdf')`,
     );
     const r = await db.query<{ bucket: string; bytes: number }>(`select bucket, bytes::int as bytes from storage_usage order by bucket`);
     expect(r.rows).toEqual([{ bucket: "b2", bytes: 7 }, { bucket: "r2", bytes: 150 }]);
