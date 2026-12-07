@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { MapView } from "@/components/client-only";
-import { requireOwner } from "@/lib/auth";
+import { requireMember } from "@/lib/auth";
 import { loadGraph } from "@/lib/map/load";
 
 async function MapData() {
-  const { supabase } = await requireOwner();
+  const { supabase } = await requireMember();
   const graph = await loadGraph(supabase);
   return <MapView {...graph} />;
 }

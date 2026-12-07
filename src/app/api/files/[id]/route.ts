@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireOwner } from "@/lib/auth";
+import { requireMember } from "@/lib/auth";
 import { errorResponse } from "@/lib/http";
 import { deleteObject, presignDownload, type Bucket } from "@/lib/storage";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 async function findFile(id: string) {
-  const { supabase } = await requireOwner();
+  const { supabase } = await requireMember();
   const { data } = await supabase.from("files").select("id, bucket, key").eq("id", id).maybeSingle();
   return { supabase, file: data as { id: string; bucket: Bucket; key: string } | null };
 }

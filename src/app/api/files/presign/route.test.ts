@@ -8,7 +8,7 @@ const { presignUpload, putObject } = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth", async (orig) => ({
   ...(await orig<typeof import("@/lib/auth")>()),
-  requireOwner: async () => ({ user: { id: OWNER }, supabase: {} }),
+  requireMember: async () => ({ user: { id: OWNER }, supabase: {} }),
 }));
 vi.mock("@/lib/storage", () => ({
   getUsage: async () => ({ supabase: 0, r2: 0, b2: 0 }),

@@ -8,7 +8,7 @@ import { listInteractions } from "@/lib/interactions";
 import { DeleteNodeButton, NodeTitle } from "@/components/NodeControls";
 import { byOrder, connectedFields, fieldContents, legacyFieldNote } from "@/lib/fields";
 import { listPending } from "@/lib/ai/suggest";
-import { requireOwner } from "@/lib/auth";
+import { requireMember } from "@/lib/auth";
 import { existingTargets } from "@/lib/links";
 import { neutrinosNeedingLines } from "@/lib/tidy";
 import { PeekHost } from "@/components/NeutrinoPeek";
@@ -23,7 +23,7 @@ import { PageMenu } from "@/components/PageMenu";
 
 async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase } = await requireOwner();
+  const { supabase } = await requireMember();
   const found = await getNodeWithAncestors(supabase, id).catch(() => null);
   if (!found) notFound();
   const { node, ancestors } = found;
@@ -95,7 +95,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
 }
 
 async function FieldScreen({ node }: { node: Awaited<ReturnType<typeof getNodeWithAncestors>>["node"] }) {
-  const { supabase } = await requireOwner();
+  const { supabase } = await requireMember();
   const [contents, legacy, allFields, connected] = await Promise.all([
     fieldContents(supabase, node.id),
     legacyFieldNote(supabase, node.id),

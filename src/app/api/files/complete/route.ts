@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireOwner } from "@/lib/auth";
+import { requireMember } from "@/lib/auth";
 import { errorResponse } from "@/lib/http";
 import { deleteObject, headObject } from "@/lib/storage";
 import { UploadRejectedError } from "@/lib/storage/choose-bucket";
@@ -18,7 +18,7 @@ const Body = z.object({
 /** Step 2 of an upload: confirm the object landed, then record it. */
 export async function POST(request: Request) {
   try {
-    const { user, supabase } = await requireOwner();
+    const { user, supabase } = await requireMember();
     const body = Body.parse(await request.json());
     const [prefix, rest, ...extra] = body.pendingKey.split("/");
     if (prefix !== user.id || !rest || extra.length) throw new UploadRejectedError("Invalid upload key.");

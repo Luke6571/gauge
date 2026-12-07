@@ -1,9 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { accountFrom, isMember } from "@/lib/members";
 
 const PUBLIC_PATHS = ["/login", "/auth/"];
 
-/** Refreshes the Supabase session and keeps everyone but the owner out. */
+/** Refreshes the Supabase session and keeps out everyone who has not been invited. */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
@@ -19,17 +20,17 @@ export async function proxy(request: NextRequest) {
 
   // Checked against the project's public key (and refreshed when about to expire), without a call to the sign-in service.
   const { data: claims } = await supabase.auth.getClaims();
-  const userId = claims?.claims?.sub;
+  const account = accountFrom(claims?.claims);
   const path = request.nextUrl.pathname;
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(p));
   const isApi = path.startsWith("/api/");
 
-  if (userId && userId !== process.env.ALLOWED_USER_ID) {
+  if (account && !isMember(account, process.env.ALLOWED_USER_ID)) {
     await supabase.auth.signOut();
     if (isApi) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
-    return NextResponse.redirect(new URL("/login?error=not-allowed", request.url));
+    return NextResponse.redirect(new URL("/login?error=not-invited", request.url));
   }
-  if (!userId && !isPublic) {
+  if (!account && !isPublic) {
     // The MCP endpoint (Phase 3) authenticates with its own bearer token.
     if (path.startsWith("/api/mcp")) return response;
     if (isApi) return NextResponse.json({ error: "Not signed in" }, { status: 401 });

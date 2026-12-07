@@ -1,11 +1,11 @@
 import { Suspense } from "react";
 import { formatBytes, storageRows } from "@/components/storage-rows";
 import { WideToggle } from "@/components/WideToggle";
-import { requireOwner } from "@/lib/auth";
+import { requireMember } from "@/lib/auth";
 import { getUsage } from "@/lib/storage";
 
 async function StorageMeter() {
-  const { supabase } = await requireOwner();
+  const { supabase } = await requireMember();
   const rows = storageRows(await getUsage(supabase));
   return (
     <ul className="space-y-4">

@@ -2,15 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const OWNER = "6f1c1d2e-3b4a-4c5d-8e9f-0a1b2c3d4e5f";
 const OTHER = "11111111-2222-4333-8444-555555555555";
-let sessionUser: { id: string } | null = null;
+let sessionUser: { id: string; app_metadata?: Record<string, unknown> } | null = null;
 let networkChecks = 0;
 
 vi.mock("@/lib/supabase/server", () => ({
   createServerSupabase: async () => ({
     auth: {
       // The token's own claims, checked locally against the project's public key: no call to Supabase.
-      getClaims: async () => ({ data: sessionUser ? { claims: { sub: sessionUser.id } } : null, error: null }),
-      // Asks Supabase's sign-in service on every call (about half a second): requireOwner must not use it.
+      getClaims: async () => ({ data: sessionUser ? { claims: { sub: sessionUser.id, app_metadata: sessionUser.app_metadata } } : null, error: null }),
+      // Asks Supabase's sign-in service on every call (about half a second): requireMember must not use it.
       getUser: async () => {
         networkChecks++;
         return { data: { user: sessionUser }, error: null };
@@ -20,34 +20,45 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 vi.mock("@/lib/env", () => ({ serverEnv: () => ({ ALLOWED_USER_ID: OWNER }) }));
 
-import { isOwner, requireOwner, UnauthorizedError } from "./auth";
+import { requireAdmin, requireMember, UnauthorizedError } from "./auth";
 
-describe("isOwner", () => {
-  it("is false without a user", () => expect(isOwner(undefined, OWNER)).toBe(false));
-  it("is true for the allowed user", () => expect(isOwner(OWNER, OWNER)).toBe(true));
-  it("is false for any other user", () => expect(isOwner(OTHER, OWNER)).toBe(false));
+const INVITED = { id: OTHER, app_metadata: { gauge_member: true } };
+
+beforeEach(() => {
+  sessionUser = null;
+  networkChecks = 0;
 });
 
-describe("requireOwner", () => {
-  beforeEach(() => {
-    sessionUser = null;
-    networkChecks = 0;
-  });
+describe("requireMember", () => {
   it("rejects when nobody is signed in", async () => {
-    await expect(requireOwner()).rejects.toBeInstanceOf(UnauthorizedError);
+    await expect(requireMember()).rejects.toBeInstanceOf(UnauthorizedError);
   });
-  it("rejects a signed-in user who is not the owner", async () => {
+  it("rejects an account that was not invited", async () => {
     sessionUser = { id: OTHER };
-    await expect(requireOwner()).rejects.toBeInstanceOf(UnauthorizedError);
+    await expect(requireMember()).rejects.toBeInstanceOf(UnauthorizedError);
   });
-  it("returns the user and client for the owner", async () => {
+  it("lets in the admin", async () => {
     sessionUser = { id: OWNER };
-    const { user } = await requireOwner();
-    expect(user.id).toBe(OWNER);
+    expect(await requireMember()).toMatchObject({ user: { id: OWNER }, isAdmin: true });
+  });
+  it("lets in an invited person, who is not the admin", async () => {
+    sessionUser = INVITED;
+    expect(await requireMember()).toMatchObject({ user: { id: OTHER }, isAdmin: false });
   });
   it("checks the sign-in from the token, without asking Supabase's sign-in service", async () => {
-    sessionUser = { id: OWNER };
-    await requireOwner();
+    sessionUser = INVITED;
+    await requireMember();
     expect(networkChecks).toBe(0);
+  });
+});
+
+describe("requireAdmin", () => {
+  it("lets in the admin", async () => {
+    sessionUser = { id: OWNER };
+    expect((await requireAdmin()).user.id).toBe(OWNER);
+  });
+  it("rejects an invited person", async () => {
+    sessionUser = INVITED;
+    await expect(requireAdmin()).rejects.toBeInstanceOf(UnauthorizedError);
   });
 });

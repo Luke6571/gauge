@@ -2,11 +2,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AcceptAll, ReviewBusyProvider, ReviewButtons } from "@/components/ReviewButtons";
 import { listPending, type PendingLink } from "@/lib/ai/suggest";
-import { requireOwner } from "@/lib/auth";
+import { requireMember } from "@/lib/auth";
 import { kindOfLevel, kindWord } from "@/lib/particles";
 
 async function ReviewList() {
-  const { supabase } = await requireOwner();
+  const { supabase } = await requireMember();
   const { links, pages } = await listPending(supabase);
   const bySource = new Map<string, PendingLink[]>();
   for (const l of links) bySource.set(l.sourceId, [...(bySource.get(l.sourceId) ?? []), l]);

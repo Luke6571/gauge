@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth", async (orig) => ({
   ...(await orig<typeof import("@/lib/auth")>()),
-  requireOwner: async () => ({
+  requireMember: async () => ({
     user: { id: h.OWNER },
     supabase: {
       from: () => ({

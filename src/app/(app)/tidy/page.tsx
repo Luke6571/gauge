@@ -1,10 +1,10 @@
 import { Suspense } from "react";
 import { TidyView } from "@/components/TidyView";
-import { requireOwner } from "@/lib/auth";
+import { requireMember } from "@/lib/auth";
 import { tidyState } from "@/lib/tidy";
 
 async function Tidy() {
-  const { supabase } = await requireOwner();
+  const { supabase } = await requireMember();
   return <TidyView state={await tidyState(supabase)} />;
 }
 
