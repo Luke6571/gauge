@@ -66,7 +66,6 @@ test("an invited person sees only their own Gauge, and their Claude key stops wh
   await remove(sb, ids.b, process.env.ALLOWED_USER_ID!);
   expect((await listPages(request, key)).status()).toBe(401);
 
-  await page.goto("/settings");
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login/);
 });

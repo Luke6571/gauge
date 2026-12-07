@@ -19,7 +19,7 @@ export function SignOut({ go = load }: { go?: (url: string) => void }) {
       .then((r) => !!r.error, () => true);
     if (failed) {
       setBusy(false);
-      setError("Couldn’t sign out. Try again.");
+      setError("Couldn’t log out. Try again.");
       return;
     }
     for (const key of Object.keys(localStorage)) if (key.startsWith("gauge:")) localStorage.removeItem(key);
@@ -27,11 +27,11 @@ export function SignOut({ go = load }: { go?: (url: string) => void }) {
   }
 
   return (
-    <div className="space-y-2 text-sm">
-      <button type="button" disabled={busy} onClick={() => void signOut()} className="rounded bg-[var(--chip)] px-3 py-1.5 disabled:opacity-40">
-        Sign out
-      </button>
+    <div className="flex items-center gap-2 text-sm">
       {error && <p role="alert" className="text-red-500">{error}</p>}
+      <button type="button" disabled={busy} onClick={() => void signOut()} className="whitespace-nowrap rounded-md px-3 py-2 text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-40">
+        Log out
+      </button>
     </div>
   );
 }

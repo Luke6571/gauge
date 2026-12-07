@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, STIX_Two_Text } from "next/font/google";
 import Link from "next/link";
 import { Suspense } from "react";
+import { HeaderLogOut } from "@/components/HeaderLogOut";
 import { ReviewCount } from "@/components/ReviewCount";
 import { CommandPalette, PaletteButton } from "@/components/CommandPalette";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -66,6 +67,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <div className="ml-auto flex items-center gap-3">
             <PaletteButton />
             <ThemeToggle />
+            <Suspense fallback={null}>
+              <HeaderLogOut />
+            </Suspense>
           </div>
         </header>
         <div className="flex-1">{children}</div>

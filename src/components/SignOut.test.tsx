@@ -7,7 +7,7 @@ vi.mock("@/lib/supabase/client", () => ({ createBrowserSupabase: () => ({ auth: 
 import { SignOut } from "./SignOut";
 
 const go = vi.fn();
-const click = () => act(async () => void fireEvent.click(screen.getByRole("button", { name: "Sign out" })));
+const click = () => act(async () => void fireEvent.click(screen.getByRole("button", { name: "Log out" })));
 
 beforeEach(() => {
   go.mockReset();
@@ -20,7 +20,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("Sign out", () => {
+describe("Log out", () => {
   it("signs out this browser only, forgets its saved layout, and loads the login screen afresh", async () => {
     await click();
     expect(h.signOut).toHaveBeenCalledWith({ scope: "local" });
@@ -33,7 +33,7 @@ describe("Sign out", () => {
   ])("stays put and says so when Supabase %s", async (_, fail) => {
     fail();
     await click();
-    expect(screen.getByRole("alert").textContent).toBe("Couldn’t sign out. Try again.");
+    expect(screen.getByRole("alert").textContent).toBe("Couldn’t log out. Try again.");
     expect(go).not.toHaveBeenCalled();
     expect(localStorage.getItem("gauge:tab:x")).toBe("1");
   });
