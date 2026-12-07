@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { createBrowserSupabase } from "@/lib/supabase/client";
@@ -78,6 +79,9 @@ export function LoginForm({ initialError }: { initialError?: string }) {
         </button>
       </form>
       {message && <p className="mt-4 text-sm text-[var(--muted)]">{message}</p>}
+      <Link href="/privacy" className="mt-8 block text-center text-xs text-[var(--muted)] hover:text-[var(--ink)]">
+        Privacy
+      </Link>
     </main>
   );
 }

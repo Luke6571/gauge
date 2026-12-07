@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { accountFrom, isMember } from "@/lib/members";
 
-const PUBLIC_PATHS = ["/login", "/auth/"];
+const PUBLIC_PATHS = ["/login", "/auth/", "/privacy"];
 
 /** Refreshes the Supabase session and keeps out everyone who has not been invited. */
 export async function proxy(request: NextRequest) {
