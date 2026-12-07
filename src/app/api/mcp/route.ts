@@ -2,8 +2,9 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { z } from "zod";
 import { APP_NAME } from "@/config/app";
+import { whoseKey } from "@/lib/ai/keys";
+import { ownedClient } from "@/lib/ai/owned";
 import { markProcessed, suggestLinks, suggestPages } from "@/lib/ai/suggest";
-import { checkBearer } from "@/lib/ai/token";
 import { getPageTool, listPagesTool, readFileTool } from "@/lib/ai/tools";
 import { serverEnv } from "@/lib/env";
 import { searchLinkTargets } from "@/lib/notes";
@@ -31,9 +32,8 @@ const safe =
     }
   };
 
-function buildServer() {
-  const sb = createAdminSupabase();
-  const owner = serverEnv().ALLOWED_USER_ID;
+function buildServer(owner: string) {
+  const sb = ownedClient(createAdminSupabase(), owner);
   const server = new McpServer({ name: APP_NAME.toLowerCase(), version: "1.0.0" }, { instructions: INSTRUCTIONS });
 
   server.registerTool(
@@ -123,11 +123,11 @@ function buildServer() {
 }
 
 async function handle(req: Request): Promise<Response> {
-  const gate = checkBearer(req.headers.get("authorization"), process.env.GAUGE_MCP_TOKEN);
-  if (gate === "not configured") return Response.json({ error: "Connector is switched off" }, { status: 503 });
-  if (gate === "unauthorized") return Response.json({ error: "Unauthorized" }, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
+  const admin = { id: serverEnv().ALLOWED_USER_ID, token: process.env.GAUGE_MCP_TOKEN };
+  const owner = await whoseKey(createAdminSupabase(), req.headers.get("authorization"), admin);
+  if (!owner) return Response.json({ error: "Unauthorized" }, { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-  await buildServer().connect(transport);
+  await buildServer(owner).connect(transport);
   return transport.handleRequest(req);
 }
 
