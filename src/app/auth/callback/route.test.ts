@@ -27,4 +27,16 @@ describe("GET /auth/callback", () => {
     const res = await GET(new NextRequest("http://x/auth/callback?token_hash=old&type=magiclink"));
     expect(res.headers.get("location")).toBe("http://x/login?error=link");
   });
+  it.each(["signup_disabled", "user_banned"])("says the account isn't invited when Supabase answers %s", async (code) => {
+    const res = await GET(new NextRequest(`http://x/auth/callback?error=access_denied&error_code=${code}`));
+    expect(res.headers.get("location")).toBe("http://x/login?error=not-invited");
+  });
+  it("says Google didn't finish for any other error, such as cancelling", async () => {
+    const res = await GET(new NextRequest("http://x/auth/callback?error=access_denied&error_description=cancelled"));
+    expect(res.headers.get("location")).toBe("http://x/login?error=google");
+  });
+  it("still says an expired email link didn't work", async () => {
+    const res = await GET(new NextRequest("http://x/auth/callback?error=access_denied&error_code=otp_expired"));
+    expect(res.headers.get("location")).toBe("http://x/login?error=link");
+  });
 });

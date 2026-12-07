@@ -6,7 +6,8 @@ import { createBrowserSupabase } from "@/lib/supabase/client";
 import { APP_NAME } from "@/config/app";
 
 const ERRORS: Record<string, string> = {
-  "not-allowed": "That account is not allowed.",
+  "not-invited": "That account hasn’t been invited.",
+  google: "Google sign-in didn’t finish. Try again.",
   link: "That sign-in link didn’t work. It may have expired, been used already, or been opened in a different browser from the one that asked for it. Send a new one.",
 };
 
@@ -31,6 +32,15 @@ export function LoginForm({ initialError }: { initialError?: string }) {
       });
   }, [router]);
 
+  async function withGoogle() {
+    setMessage("");
+    const { error } = await createBrowserSupabase().auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback`, queryParams: { prompt: "select_account" } },
+    });
+    if (error) setMessage(ERRORS.google);
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setStatus("sending");
@@ -50,6 +60,10 @@ export function LoginForm({ initialError }: { initialError?: string }) {
   return (
     <main className="mx-auto mt-32 max-w-sm p-6">
       <h1 className="mb-6 text-2xl font-semibold">{APP_NAME}</h1>
+      <button type="button" onClick={() => void withGoogle()} className="w-full rounded border border-[var(--border)] px-3 py-2 hover:bg-[var(--chip)]">
+        Continue with Google
+      </button>
+      <p className="my-4 text-center text-sm text-[var(--muted)]">or</p>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <input
           type="email"

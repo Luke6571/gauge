@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { ClaudeKey } from "@/components/ClaudeKey";
 import { PeopleList } from "@/components/PeopleList";
 import { formatBytes, storageRows } from "@/components/storage-rows";
+import { SignOut } from "@/components/SignOut";
 import { WideToggle } from "@/components/WideToggle";
 import { keyMadeAt } from "@/lib/ai/keys";
 import { requireMember } from "@/lib/auth";
@@ -68,6 +69,7 @@ export default function SettingsPage() {
       <Suspense fallback={<p className="text-[var(--muted)]">Loading…</p>}>
         <StorageMeter />
       </Suspense>
+      <SignOut />
     </main>
   );
 }
