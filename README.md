@@ -43,6 +43,12 @@ A personal, cloud-only map of what you know. Notes live in Supabase; PDFs and sl
 Copy `.env.example` to `.env.local` and fill every value. `.env*` files are git-ignored. Never commit them.
 To enter secrets without opening the file: `./scripts/set-env.sh R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY` (asks for each value, hidden).
 
+### 5. Google sign-in (for people you invite)
+1. Go to [console.cloud.google.com](https://console.cloud.google.com) and create a project (e.g. `gauge`).
+2. **Google Auth Platform → Get started**: app name, your email, audience **External**. Then under **Audience** choose **Publish app**; while it says "Testing", only people you list there can get in.
+3. **Clients → Create client → Web application**. Under **Authorised redirect URIs** add `https://<your-project-ref>.supabase.co/auth/v1/callback`. Copy the client ID and secret.
+4. Supabase → **Authentication → Sign In / Providers → Google**: turn it on and paste both. Leave **"Allow new users to sign up" off**: that is what keeps uninvited people out.
+
 ## Develop
 
 ```bash
