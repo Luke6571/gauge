@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { ClaudeKey } from "@/components/ClaudeKey";
+import { DecayToggle } from "@/components/DecayToggle";
 import { PeopleList } from "@/components/PeopleList";
 import { formatBytes, storageRows } from "@/components/storage-rows";
 import { WideToggle } from "@/components/WideToggle";
@@ -46,6 +47,10 @@ async function People() {
   );
 }
 
+async function Decay() {
+  return <DecayToggle initial={(await requireMember()).decay} />;
+}
+
 async function Claude() {
   const { user } = await requireMember();
   return <ClaudeKey madeAt={await keyMadeAt(createAdminSupabase(), user.id)} />;
@@ -54,8 +59,11 @@ async function Claude() {
 export default function SettingsPage() {
   return (
     <main className="mx-auto min-h-[calc(100vh-56px)] max-w-xl space-y-6 p-6">
-      <h1 className="text-2xl font-semibold">Layout</h1>
+      <h1 className="text-2xl font-semibold">Preferences</h1>
       <WideToggle />
+      <Suspense fallback={null}>
+        <Decay />
+      </Suspense>
       <Suspense fallback={null}>
         <People />
       </Suspense>

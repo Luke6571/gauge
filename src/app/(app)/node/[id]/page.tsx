@@ -23,7 +23,7 @@ import { PageMenu } from "@/components/PageMenu";
 
 async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase } = await requireMember();
+  const { supabase, decay } = await requireMember();
   const found = await getNodeWithAncestors(supabase, id).catch(() => null);
   if (!found) notFound();
   const { node, ancestors } = found;
@@ -31,7 +31,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   // A neutrino has no screen of its own: it opens beside its parent's text.
   if (node.level === "detail" && node.parent_id) redirect(`/node/${node.parent_id}?peek=${node.id}`);
   // Opening a particle re-excites it (a decaying one needs Excite instead). Saved alongside the reads below, not before them.
-  const touched = touchParticle(supabase, id);
+  const touched = touchParticle(supabase, id, undefined, decay);
   const now = new Date();
   const before = exciteState({ level: node.level, excited_at: node.excited_at ?? now.toISOString(), excite_pending_at: node.excite_pending_at ?? null }, now);
   const halflife = before.decaying ? before : exciteState({ level: node.level, excited_at: now.toISOString(), excite_pending_at: null }, now);
@@ -82,7 +82,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
       <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-[var(--muted)]">
         <span>{KIND_LABEL[kindOf(node.level, ancestors.at(-1)?.level ?? null)]}</span>
         <DeleteNodeButton id={node.id} parentId={node.parent_id} />
-        <Excite key={node.id} id={node.id} initial={halflife} />
+        {decay && <Excite key={node.id} id={node.id} initial={halflife} />}
       </div>
       <NodeTitle key={`title-${node.id}`} id={node.id} title={node.title} symbol={node.symbol ?? null} />
       <Interactions key={node.id} nodeId={node.id} initial={interactions} />

@@ -9,7 +9,7 @@ import { APP_NAME } from "@/config/app";
 const ERRORS: Record<string, string> = {
   "not-invited": "That account hasn’t been invited.",
   google: "Google sign-in didn’t finish. Try again.",
-  link: "That sign-in link didn’t work. It may have expired, been used already, or been opened in a different browser from the one that asked for it. Send a new one.",
+  link: "That sign-in or link didn’t work. Try again. If you used an emailed link, it may have expired, been used already, or been opened in a different browser from the one that asked for it.",
 };
 
 export function LoginForm({ initialError }: { initialError?: string }) {

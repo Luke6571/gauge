@@ -21,7 +21,7 @@ beforeEach(() => {
   world = fakeSupabase({ mcp_tokens: [{ user_id: "sam", token_hash: "h" }, { user_id: "alex", token_hash: "i" }] });
   createUser.mockReset().mockImplementation(async (u: Account) => {
     accounts.push({ ...u, id: "new" });
-    return { error: null };
+    return { data: { user: { id: "new" } }, error: null };
   });
   sb = {
     ...world,
@@ -44,7 +44,7 @@ const account = (id: string) => accounts.find((a) => a.id === id)!;
 
 describe("invite", () => {
   it("makes an account ready for Google sign-in, whatever the capitals and spaces", async () => {
-    await invite(sb, " New@Gmail.com ");
+    expect(await invite(sb, " New@Gmail.com ")).toBe("new");
     expect(createUser).toHaveBeenCalledWith({ email: "new@gmail.com", email_confirm: true, app_metadata: { gauge_member: true } });
   });
   it.each(["nope", "", "a@b c.com"])("refuses %j", async (bad) => {
@@ -52,7 +52,7 @@ describe("invite", () => {
     expect(createUser).not.toHaveBeenCalled();
   });
   it("lets someone removed back in, with the same account and so the same notes", async () => {
-    await invite(sb, "GONE@gmail.com");
+    expect(await invite(sb, "GONE@gmail.com")).toBeNull();
     expect(createUser).not.toHaveBeenCalled();
     expect(account("gone")).toMatchObject({ ban_duration: "none", app_metadata: { gauge_member: true, provider: "google" } });
   });

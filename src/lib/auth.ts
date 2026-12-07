@@ -16,13 +16,14 @@ export class UnauthorizedError extends Error {
  * project's public signing key (getClaims), not by asking Supabase's sign-in service each time (getUser,
  * about half a second a call). A token stays good until it expires (about an hour), even after signing out elsewhere.
  */
-export async function requireMember(): Promise<{ user: { id: string }; supabase: SupabaseClient; isAdmin: boolean }> {
+// `decay`: whether this person turned on decaying particles in Settings. It travels in the token, so reading it costs nothing.
+export async function requireMember(): Promise<{ user: { id: string }; supabase: SupabaseClient; isAdmin: boolean; decay: boolean }> {
   const supabase = await createServerSupabase();
   const { data } = await supabase.auth.getClaims();
   const account = accountFrom(data?.claims);
   const adminId = serverEnv().ALLOWED_USER_ID;
   if (!account?.id || !isMember(account, adminId)) throw new UnauthorizedError();
-  return { user: { id: account.id }, supabase: supabase as unknown as SupabaseClient, isAdmin: account.id === adminId };
+  return { user: { id: account.id }, supabase: supabase as unknown as SupabaseClient, isAdmin: account.id === adminId, decay: data?.claims?.user_metadata?.decay === true };
 }
 
 /** For what only the admin may do: inviting and removing people. */

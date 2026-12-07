@@ -9,9 +9,9 @@ import Link from "next/link";
 import { DecayingList } from "@/components/DecayingList";
 
 async function Universe() {
-  const { supabase } = await requireMember();
-  await replaceOldSamples(supabase);
-  const [fields, samples, oldSamples, decaying, tidy] = await Promise.all([universe(supabase), hasSamples(supabase), hasOldSamples(supabase), listDecaying(supabase), tidyState(supabase)]);
+  const { supabase, isAdmin, decay } = await requireMember();
+  if (isAdmin) await replaceOldSamples(supabase); // only they had Gauge when there were old ones
+  const [fields, samples, oldSamples, decaying, tidy] = await Promise.all([universe(supabase), hasSamples(supabase), hasOldSamples(supabase), decay ? listDecaying(supabase) : [], tidyState(supabase)]);
   const untidy = tidy.handMade.length + tidy.fieldWords.length + tidy.wordlessNeutrinos;
   return (
     <>
@@ -21,8 +21,8 @@ async function Universe() {
         </p>
       )}
       <FieldCards fields={fields} />
-      <DecayingList items={decaying} fieldOrder={fields.map((f) => f.id)} />
-      <SampleControls loaded={samples} old={oldSamples} />
+      {decay && <DecayingList items={decaying} fieldOrder={fields.map((f) => f.id)} />}
+      <SampleControls loaded={samples} old={oldSamples} starter={!isAdmin} />
     </>
   );
 }

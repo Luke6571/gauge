@@ -60,6 +60,7 @@ describe("rows only point at their own owner's rows", () => {
   });
   it("holds for the server too, which row security does not stop", async () => {
     await asServer();
+    await expect(id(`insert into nodes (title, level, parent_id, owner_id) values ('x', 'topic', $1, $2) returning id`, [a.field, OWNER_B])).rejects.toThrow(/different owner/i);
     await expect(id(`insert into notes (node_id, owner_id) values ($1, $2) returning id`, [a.topic, OWNER_B])).rejects.toThrow(/different owner/i);
     await expect(db.query(`update notes set owner_id = $1 where id = $2`, [OWNER_B, a.note])).rejects.toThrow(/different owner/i);
   });

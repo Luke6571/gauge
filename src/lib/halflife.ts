@@ -56,10 +56,10 @@ export async function exciteParticle(sb: SupabaseClient, id: string, now = new D
   return exciteState({ ...node, excite_pending_at: stamp }, now);
 }
 
-/** Opening a particle re-excites it, unless it is decaying (then it needs Excite) or a field. */
-export async function touchParticle(sb: SupabaseClient, id: string, now = new Date()): Promise<void> {
+/** Opening a particle re-excites it, unless it is a field, or decaying (then it needs Excite) with decay turned on. */
+export async function touchParticle(sb: SupabaseClient, id: string, now = new Date(), decay = true): Promise<void> {
   const node = await read(sb, id);
-  if (node.level === "field" || exciteState(node, now).decaying) return;
+  if (node.level === "field" || (decay && exciteState(node, now).decaying)) return;
   await write(sb, id, { excited_at: now.toISOString(), excite_pending_at: null });
 }
 

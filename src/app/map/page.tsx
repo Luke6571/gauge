@@ -4,8 +4,8 @@ import { requireMember } from "@/lib/auth";
 import { loadGraph } from "@/lib/map/load";
 
 async function MapData() {
-  const { supabase } = await requireMember();
-  const graph = await loadGraph(supabase);
+  const { supabase, decay } = await requireMember();
+  const graph = await loadGraph(supabase, decay);
   return <MapView {...graph} />;
 }
 

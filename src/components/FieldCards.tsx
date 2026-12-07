@@ -36,7 +36,7 @@ export function NewFieldForm() {
 /** The user's fields as cards: colour, name, description, and what each holds. */
 export function FieldCards({ fields }: { fields: FieldCard[] }) {
   const theme = useTheme();
-  if (!fields.length) return <p className="text-sm text-[var(--muted)]">No fields yet. Make one above, or load the sample universe below to look around.</p>;
+  if (!fields.length) return <p className="text-sm text-[var(--muted)]">No fields yet. Make one above, or load the samples below to look around.</p>;
   return (
     <ul className="grid gap-4 sm:grid-cols-2">
       {fields.map((f, i) => {
@@ -67,7 +67,7 @@ export function FieldCards({ fields }: { fields: FieldCard[] }) {
 }
 
 /** Load or remove the showcase universe. */
-export function SampleControls({ loaded, old = false }: { loaded: boolean; old?: boolean }) {
+export function SampleControls({ loaded, old = false, starter = false }: { loaded: boolean; old?: boolean; starter?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -86,10 +86,11 @@ export function SampleControls({ loaded, old = false }: { loaded: boolean; old?:
 
   return (
     <section aria-label="Sample universe" className="rounded-lg border border-dashed border-[var(--border)] p-5 text-sm">
-      <h2 className="mb-1 font-serif text-lg">Sample universe</h2>
+      <h2 className="mb-1 font-serif text-lg">{starter ? "Starter notebook" : "Sample universe"}</h2>
       <p className="mb-3 text-[var(--muted)]">
-        Four fields — Quantum Mechanics, Linear Algebra, Classical Mechanics and Group Theory — with hadrons, quarks, leptons, neutrinos and their
-        interactions, to show how it all fits. Your own particles are never touched.
+        {starter
+          ? "A short tour of Gauge in plain words, then two everyday subjects to look around in. Your own particles are never touched."
+          : "Four fields — Quantum Mechanics, Linear Algebra, Classical Mechanics and Group Theory — with hadrons, quarks, leptons, neutrinos and their interactions, to show how it all fits. Your own particles are never touched."}
       </p>
       {loaded && old && (
         <p role="note" className="mb-3 text-amber-500">

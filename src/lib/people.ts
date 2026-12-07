@@ -26,15 +26,19 @@ export async function listPeople(sb: SupabaseClient, adminId: string): Promise<P
     .sort((a, b) => Number(b.isAdmin) - Number(a.isAdmin) || a.email.localeCompare(b.email));
 }
 
-/** Makes an account for this email, which signing in with Google then joins; or lets someone removed back in. */
-export async function invite(sb: SupabaseClient, email: string): Promise<void> {
+/** Makes an account for this email, which signing in with Google then joins; or lets someone removed back in. Gives a new account's id. */
+export async function invite(sb: SupabaseClient, email: string): Promise<string | null> {
   const address = email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) throw new Error("That doesn't look like an email address.");
   const existing = (await allAccounts(sb)).find((u) => u.email?.toLowerCase() === address);
-  const { error } = existing
-    ? await sb.auth.admin.updateUserById(existing.id, { app_metadata: { gauge_member: true }, ban_duration: "none" })
-    : await sb.auth.admin.createUser({ email: address, email_confirm: true, app_metadata: { gauge_member: true } });
+  if (existing) {
+    const { error } = await sb.auth.admin.updateUserById(existing.id, { app_metadata: { gauge_member: true }, ban_duration: "none" });
+    if (error) throw error;
+    return null;
+  }
+  const { data, error } = await sb.auth.admin.createUser({ email: address, email_confirm: true, app_metadata: { gauge_member: true } });
   if (error) throw error;
+  return data.user.id;
 }
 
 /** Shuts someone out. Their account and notes are kept, so inviting them again brings everything back. */

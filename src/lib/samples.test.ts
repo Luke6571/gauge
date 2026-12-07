@@ -10,34 +10,34 @@ import { kindsUnder, levelOf } from "./particles";
 import { extractLinks } from "./links";
 import { highlightedIds, pageBlockIds } from "./note-blocks";
 import { hasOldSamples, hasSamples, loadSamples, removeSamples, replaceOldSamples, SAMPLE, sampleLinks } from "./samples";
+import { STARTER } from "./starter";
 
-const keys = new Map(SAMPLE.nodes.map((n) => [n.key, n]));
-
-describe("the sample universe", () => {
+describe.each([["sample universe", SAMPLE], ["starter notebook", STARTER]])("the %s", (_, set) => {
+  const keys = new Map(set.nodes.map((n) => [n.key, n]));
   it("puts every particle where its kind is allowed", () => {
-    for (const n of SAMPLE.nodes) {
+    for (const n of set.nodes) {
       const parent = n.parent ? keys.get(n.parent) : null;
       expect(parent, `${n.key}'s parent`).not.toBeUndefined();
       expect(kindsUnder(parent?.kind ?? null), `${n.key} under ${n.parent}`).toContain(n.kind);
     }
   });
   it("fits the database's limits", () => {
-    for (const n of SAMPLE.nodes) {
+    for (const n of set.nodes) {
       expect((n.symbol ?? "").length, `${n.key} symbol`).toBeLessThanOrEqual(16);
       expect((n.description ?? "").length, `${n.key} description`).toBeLessThanOrEqual(500);
       if (n.colour) expect(n.colour).toMatch(/^#[0-9A-Fa-f]{6}$/);
     }
   });
   it("has unique titles and valid link ends", () => {
-    expect(new Set(SAMPLE.nodes.map((n) => n.title)).size).toBe(SAMPLE.nodes.length);
-    for (const l of sampleLinks()) {
+    expect(new Set(set.nodes.map((n) => n.title)).size).toBe(set.nodes.length);
+    for (const l of sampleLinks(set)) {
       expect(keys.has(l.from), l.from).toBe(true);
       expect(keys.has(l.to), l.to).toBe(true);
     }
   });
   it("shows every particle kind and every interaction kind on the map", () => {
-    const nodes: MapNode[] = SAMPLE.nodes.map((n) => ({ id: n.key, title: n.title, level: levelOf(n.kind), parent_id: n.parent, x: null, y: null, pinned: false }));
-    const links: MapLink[] = sampleLinks().map((l) => ({ source: l.from, target: l.to, type: "mentions", colour: "#888" }));
+    const nodes: MapNode[] = set.nodes.map((n) => ({ id: n.key, title: n.title, level: levelOf(n.kind), parent_id: n.parent, x: null, y: null, pinned: false }));
+    const links: MapLink[] = sampleLinks(set).map((l) => ({ source: l.from, target: l.to, type: "mentions", colour: "#888" }));
     const positions = layoutGraph(nodes);
     const at = (depth: 0 | 3) => buildScene({ nodes, links, positions, radii: new Map(), depth, expanded: new Set(), fields: null, kinds: null });
     const deep = at(3);
@@ -134,5 +134,21 @@ describe("loading and removing samples", () => {
     const s = fakeSupabase({ nodes: [], notes: [], links: [], files: [], link_types: types });
     await loadSamples(s as never);
     expect(await replaceOldSamples(s as never)).toBe("none");
+  });
+});
+
+describe("loading the starter notebook", () => {
+  it("makes a note for every particle but fields, with paragraphs, quarks and highlighted neutrinos", async () => {
+    const s = fakeSupabase({ nodes: [], notes: [], links: [], files: [], link_types: [{ id: "M", name: "mentions" }] });
+    expect((await loadSamples(s as never, STARTER)).created).toBe(STARTER.nodes.length);
+    const db = s.db();
+    expect(db.notes).toHaveLength(db.nodes.filter((n) => n.level !== "field").length);
+    expect(db.links).toHaveLength(sampleLinks(STARTER).length);
+    const noteOf = (id: unknown) => db.notes.find((n) => n.node_id === id)!.content as { type: string; content?: { text?: string }[] }[];
+    for (const nu of db.nodes.filter((n) => n.level === "detail")) expect(highlightedIds(noteOf(nu.parent_id)).has(nu.id as string), String(nu.title)).toBe(true);
+    for (const h of db.nodes.filter((n) => n.level === "topic"))
+      expect(pageBlockIds(noteOf(h.id))).toEqual(db.nodes.filter((n) => n.parent_id === h.id && n.level === "concept").map((n) => n.id));
+    for (const n of db.notes) expect(JSON.stringify(n.content)).not.toContain("\\n");
+    expect((await removeSamples(s as never)).removed).toBe(STARTER.nodes.length);
   });
 });

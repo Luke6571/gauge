@@ -23,4 +23,9 @@ describe("loadGraph", () => {
     expect(g.links).toEqual([{ source: "a", target: "b", type: "mentions", colour: "#2563eb" }]);
     expect(g.types.map((t) => t.name)).toEqual(["mentions", "uses"]);
   });
+  it("knows how faded particles are only when decay is on", async () => {
+    const s = fakeSupabase({ nodes: [{ id: "a", title: "A", level: "topic", parent_id: null, excited_at: "2020-01-01" }], link_types: [], links: [] });
+    expect((await loadGraph(s as never)).nodes[0].excited_at).toBeUndefined();
+    expect((await loadGraph(s as never, true)).nodes[0].excited_at).toBe("2020-01-01");
+  });
 });

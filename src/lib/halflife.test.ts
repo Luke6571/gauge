@@ -93,3 +93,11 @@ describe("listDecaying", () => {
     expect(list[0].field).toEqual({ id: "f", title: "Physics", colour: "#112233" });
   });
 });
+
+describe("with decay turned off", () => {
+  it("opening a particle always brings it back, so turning decay on later doesn't find it faded", async () => {
+    const s = db([{ id: "q", level: "concept", excited_at: ago(300), excite_pending_at: ago(2) }]);
+    await touchParticle(s as never, "q", NOW, false);
+    expect(node(s)).toMatchObject({ excited_at: NOW.toISOString(), excite_pending_at: null });
+  });
+});

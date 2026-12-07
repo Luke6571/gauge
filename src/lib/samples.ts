@@ -5,6 +5,8 @@ import { pageBlock } from "./note-blocks";
 import { deleteNote } from "./notes";
 import { levelOf, type ParticleKind } from "./particles";
 
+export type SampleSet = { nodes: SampleNode[] };
+
 type SampleNode = {
   key: string;
   title: string;
@@ -15,14 +17,14 @@ type SampleNode = {
   colour?: string;
   /** Last excited this many months ago (so it has started to decay). */
   monthsAgo?: number;
-  /** Its note. `[[key]]` highlights the words of that particle's title, `[[key|words]]` other words: every interaction comes from these. */
+  /** Its note, a paragraph per line. `[[key]]` highlights the words of that particle's title, `[[key|words]]` other words: every interaction comes from these. */
   text?: string;
 };
 
 const n = (key: string, title: string, kind: ParticleKind, parent: string | null, extra: Partial<SampleNode> = {}): SampleNode => ({ key, title, kind, parent, ...extra });
 
 /** A small universe that shows every kind of particle and interaction. Marked as samples so it can be removed in one go. */
-export const SAMPLE: { nodes: SampleNode[] } = {
+export const SAMPLE: SampleSet = {
   nodes: [
     // Fields
     n("qm", "Quantum Mechanics", "field", null, { description: "States, operators and measurement: how the very small behaves.", colour: "#4FC3E0" }),
@@ -84,27 +86,27 @@ const MONTH_MS = 30 * 24 * 3600 * 1000;
 const DEPTH: Record<ParticleKind, number> = { field: 0, hadron: 1, lepton: 1, quark: 2, neutrino: 3 };
 
 const MARK = /\[\[(\w+)(?:\|([^\]]+))?\]\]/g;
-const byKey = new Map(SAMPLE.nodes.map((s) => [s.key, s]));
 
 /** Every interaction the sample texts make: the highlights, and each neutrino in its parent's text. */
-export function sampleLinks(): { from: string; to: string }[] {
-  return SAMPLE.nodes.flatMap((s) => [...(s.text ?? "").matchAll(MARK)].map((m) => ({ from: s.key, to: m[1] })));
+export function sampleLinks(set: SampleSet = SAMPLE): { from: string; to: string }[] {
+  return set.nodes.flatMap((s) => [...(s.text ?? "").matchAll(MARK)].map((m) => ({ from: s.key, to: m[1] })));
 }
 
-/** A sample's note: its text with highlights, then (for a hadron) a block per quark. */
-function sampleNote(s: SampleNode, ids: Map<string, string>): unknown[] {
-  const content: unknown[] = [];
-  let at = 0;
-  for (const m of (s.text ?? "").matchAll(MARK)) {
-    if (m.index > at) content.push({ type: "text", text: s.text!.slice(at, m.index), styles: {} });
-    const target = byKey.get(m[1])!;
-    const words = m[2] ?? target.title;
-    content.push({ type: "nodeLink", props: { targetId: ids.get(target.key)!, targetBlockId: "", label: target.title }, content: [{ type: "text", text: words, styles: {} }] });
-    at = m.index + m[0].length;
-  }
-  if (at < (s.text ?? "").length) content.push({ type: "text", text: s.text!.slice(at), styles: {} });
-  const blocks: unknown[] = [{ type: "paragraph", props: {}, content, children: [] }];
-  if (s.kind === "hadron") for (const q of SAMPLE.nodes.filter((x) => x.parent === s.key && x.kind === "quark")) blocks.push(pageBlock(ids.get(q.key)!));
+/** A sample's note: its paragraphs with highlights, then (for a hadron) a block per quark. */
+function sampleNote(s: SampleNode, ids: Map<string, string>, set: SampleSet): unknown[] {
+  const blocks: unknown[] = (s.text ?? "").split("\n").map((line) => {
+    const content: unknown[] = [];
+    let at = 0;
+    for (const m of line.matchAll(MARK)) {
+      if (m.index > at) content.push({ type: "text", text: line.slice(at, m.index), styles: {} });
+      const target = set.nodes.find((x) => x.key === m[1])!;
+      content.push({ type: "nodeLink", props: { targetId: ids.get(target.key)!, targetBlockId: "", label: target.title }, content: [{ type: "text", text: m[2] ?? target.title, styles: {} }] });
+      at = m.index + m[0].length;
+    }
+    if (at < line.length) content.push({ type: "text", text: line.slice(at), styles: {} });
+    return { type: "paragraph", props: {}, content, children: [] };
+  });
+  if (s.kind === "hadron") for (const q of set.nodes.filter((x) => x.parent === s.key && x.kind === "quark")) blocks.push(pageBlock(ids.get(q.key)!));
   return blocks;
 }
 
@@ -125,13 +127,13 @@ export async function hasOldSamples(sb: SupabaseClient): Promise<boolean> {
   return (rows ?? []).length > 0;
 }
 
-/** Add the sample universe (does nothing if it is already there). */
-export async function loadSamples(sb: SupabaseClient): Promise<{ created: number }> {
+/** Add a sample set, by default the sample universe (does nothing if it is already there). */
+export async function loadSamples(sb: SupabaseClient, set: SampleSet = SAMPLE): Promise<{ created: number }> {
   if (await hasSamples(sb)) return { created: 0 };
   const ids = new Map<string, string>();
   const now = Date.now();
   for (let depth = 0; depth <= 3; depth++) {
-    const batch = SAMPLE.nodes.filter((s) => DEPTH[s.kind] === depth);
+    const batch = set.nodes.filter((s) => DEPTH[s.kind] === depth);
     const rows = batch.map((s) => ({
       title: s.title,
       level: levelOf(s.kind),
@@ -148,10 +150,10 @@ export async function loadSamples(sb: SupabaseClient): Promise<{ created: number
     for (const s of batch) ids.set(s.key, byTitle.get(s.title)!);
   }
 
-  const notes = SAMPLE.nodes
+  const notes = set.nodes
     .filter((s) => s.text && s.kind !== "field")
     .map((s) => {
-      const content = sampleNote(s, ids);
+      const content = sampleNote(s, ids, set);
       return { node_id: ids.get(s.key)!, content, plain_text: toPlainText(content as never) };
     });
   if (notes.length) {
@@ -160,7 +162,7 @@ export async function loadSamples(sb: SupabaseClient): Promise<{ created: number
   }
   // The interactions come from the words, as they do when you write them yourself.
   for (const note of notes) await syncTextLinks(sb, note.node_id, extractLinks(note.content));
-  return { created: SAMPLE.nodes.length };
+  return { created: set.nodes.length };
 }
 
 /** Remove every sample particle (with its notes and files), deepest first. Your own particles are untouched. */

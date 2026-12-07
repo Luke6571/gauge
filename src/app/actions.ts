@@ -12,6 +12,7 @@ import { existingTargets } from "@/lib/links";
 import * as interactions from "@/lib/interactions";
 import * as notes from "@/lib/notes";
 import * as samples from "@/lib/samples";
+import { STARTER } from "@/lib/starter";
 import * as ai from "@/lib/ai/suggest";
 
 /** Server actions: every one checks the sign-in first. Errors surface as { error } for the UI. */
@@ -116,7 +117,10 @@ export async function hasSamplesAction() {
 }
 
 export async function loadSamplesAction() {
-  return run(async () => samples.loadSamples((await requireMember()).supabase), "/");
+  return run(async () => {
+    const { supabase, isAdmin } = await requireMember();
+    return samples.loadSamples(supabase, isAdmin ? samples.SAMPLE : STARTER);
+  }, "/");
 }
 
 export async function removeSamplesAction() {

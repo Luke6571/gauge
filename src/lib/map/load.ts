@@ -1,9 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { MapLink, MapNode } from "./collapse";
 
-/** Everything the map needs, in one go: nodes (with saved positions) and approved links. */
+/** Everything the map needs, in one go: nodes (with saved positions) and approved links. Without decay, nothing fades. */
 export async function loadGraph(
   sb: SupabaseClient,
+  decay = false,
 ): Promise<{ nodes: MapNode[]; links: MapLink[]; types: { name: string; colour: string }[] }> {
   const [n, t, l] = await Promise.all([
     sb.from("nodes").select("id, title, level, parent_id, x, y, pinned, colour, sort_order, excited_at, symbol, hidden").order("title"),
@@ -11,7 +12,7 @@ export async function loadGraph(
     sb.from("links").select("source_id, target_id, type_id").eq("status", "approved").eq("origin", "text"),
   ]);
   for (const r of [n, t, l]) if (r.error) throw r.error;
-  const nodes = (n.data ?? []) as MapNode[];
+  const nodes = ((n.data ?? []) as MapNode[]).map((x) => (decay ? x : { ...x, excited_at: undefined }));
   const known = new Set(nodes.map((x) => x.id));
   const typeRows = (t.data ?? []) as { id: string; name: string; colour: string }[];
   const typeById = new Map(typeRows.map((x) => [x.id, x]));
