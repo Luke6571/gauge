@@ -10,6 +10,7 @@ import { kindsUnder, levelOf } from "./particles";
 import { extractLinks } from "./links";
 import { highlightedIds, pageBlockIds } from "./note-blocks";
 import { hasOldSamples, hasSamples, loadSamples, removeSamples, replaceOldSamples, SAMPLE, sampleLinks } from "./samples";
+import { byOrder } from "./order";
 import { STARTER } from "./starter";
 
 describe.each([["sample universe", SAMPLE], ["starter notebook", STARTER]])("the %s", (_, set) => {
@@ -149,6 +150,9 @@ describe("loading the starter notebook", () => {
     for (const h of db.nodes.filter((n) => n.level === "topic"))
       expect(pageBlockIds(noteOf(h.id))).toEqual(db.nodes.filter((n) => n.parent_id === h.id && n.level === "concept").map((n) => n.id));
     for (const n of db.notes) expect(JSON.stringify(n.content)).not.toContain("\\n");
+    const listed = (parent: unknown) => (db.nodes as { title: string; parent_id: string | null; sort_order?: number }[]).filter((n) => n.parent_id === parent).sort(byOrder).map((n) => n.title);
+    expect(listed(null)).toEqual(["Start here", "Learning well", "Cooking"]);
+    expect(listed(db.nodes.find((n) => n.title === "The five building blocks")!.id)[0]).toBe("Field = a subject");
     expect((await removeSamples(s as never)).removed).toBe(STARTER.nodes.length);
   });
 });

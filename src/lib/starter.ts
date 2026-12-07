@@ -5,6 +5,7 @@ import type { SampleSet } from "./samples";
  * everyday subjects to look around in. Marked as samples, like the sample universe, so it can be removed in one go.
  */
 export const STARTER: SampleSet = {
+  ordered: true,
   nodes: [
     // The tour
     { key: "start", title: "Start here", kind: "field", parent: null, description: "A two-minute tour of Gauge. No physics needed.", colour: "#4FC3E0" },

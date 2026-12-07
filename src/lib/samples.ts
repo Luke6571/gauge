@@ -5,7 +5,8 @@ import { pageBlock } from "./note-blocks";
 import { deleteNote } from "./notes";
 import { levelOf, type ParticleKind } from "./particles";
 
-export type SampleSet = { nodes: SampleNode[] };
+/** `ordered`: the sidebar lists them in this order, not alphabetically. */
+export type SampleSet = { nodes: SampleNode[]; ordered?: boolean };
 
 type SampleNode = {
   key: string;
@@ -143,6 +144,7 @@ export async function loadSamples(sb: SupabaseClient, set: SampleSet = SAMPLE): 
       colour: s.kind === "field" ? (s.colour ?? null) : null,
       excited_at: new Date(now - (s.monthsAgo ?? 0) * MONTH_MS).toISOString(),
       is_sample: true,
+      ...(set.ordered ? { sort_order: set.nodes.indexOf(s) } : {}),
     }));
     const { data, error } = await sb.from("nodes").insert(rows).select("id, title");
     if (error) throw error;

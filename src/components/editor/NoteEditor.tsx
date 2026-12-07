@@ -305,7 +305,7 @@ export function NoteEditor({
   return (
     <div className="relative">
       {contents && <ContentsStrip doc={doc} />}
-      <span className="absolute -top-6 right-0 text-xs text-[var(--muted)]" aria-live="polite">
+      <span className="absolute -top-6 right-4 text-xs text-[var(--muted)]" aria-live="polite">
         {state === "conflict" ? (
           <span className="text-amber-500">
             {PAGE_CHANGED}{" "}

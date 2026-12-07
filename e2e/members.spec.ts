@@ -58,6 +58,49 @@ test("an invited person sees only their own Gauge, and their Claude key stops wh
   await expect(page.getByTestId("usage-Total")).toBeVisible();
   await expect(page.getByRole("heading", { name: "People" })).toHaveCount(0);
 
+  // Decay is off until turned on, and stays on.
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Starter notebook" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Decaying" })).toHaveCount(0);
+  await page.goto("/settings");
+  const decay = page.getByRole("checkbox", { name: /Decay and Excite/ });
+  await expect(decay).not.toBeChecked();
+  await page.waitForLoadState("networkidle");
+  await decay.check();
+  await expect(decay).toBeEnabled();
+  await page.reload();
+  await expect(decay).toBeChecked();
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Decaying" })).toBeVisible();
+
+  // The starter notebook loads, opens and goes away again.
+  await page.getByRole("button", { name: "Load samples" }).click();
+  await expect(page.getByRole("main").getByText("Start here")).toBeVisible({ timeout: 30_000 });
+
+  // On a phone nothing is wider than the screen, and the particles open from a button.
+  const { data: note } = await sb.from("nodes").select("id").eq("owner_id", ids.b).eq("title", "The five building blocks").single();
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const path of ["/", "/map", "/review", "/tidy", "/settings", `/node/${note!.id}`]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
+    if (path !== "/map") expect((await page.locator("main").first().boundingBox())!.width, path).toBeGreaterThan(320);
+  }
+  const particles = page.getByRole("complementary", { name: "Particles" });
+  await expect(particles).toBeHidden();
+  await page.getByRole("button", { name: "Particles", exact: true }).click();
+  await expect(particles).toBeVisible();
+  await particles.getByRole("link", { name: "Cooking" }).click();
+  await expect(page).not.toHaveURL(new RegExp(note!.id));
+  await expect(particles).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/");
+  await expect(particles).toBeVisible();
+
+  await page.getByRole("button", { name: "Remove samples" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove samples" }).click();
+  await expect(page.getByRole("main").getByText("Start here")).toHaveCount(0, { timeout: 30_000 });
+
   const key = await createKey(sb, ids.b);
   const listed = await (await listPages(request, key)).text();
   expect(listed).toContain(`Mine ${stamp}`);

@@ -17,7 +17,7 @@ export async function ReviewCount() {
     <Link
       href="/review"
       aria-label={n ? `Review (${n})` : "Review"}
-      className="flex items-center gap-2 rounded-md px-3 py-2 text-[var(--muted)] hover:text-[var(--ink)]"
+      className="flex items-center gap-2 rounded-md px-1 py-2 md:px-3 text-[var(--muted)] hover:text-[var(--ink)]"
     >
       Review
       {n > 0 && (

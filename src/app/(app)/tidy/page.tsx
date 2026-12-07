@@ -11,7 +11,7 @@ async function Tidy() {
 export default function TidyPage() {
   return (
     <>
-      <main className="gauge-page mx-auto max-w-3xl space-y-6 px-12 py-14">
+      <main className="gauge-page mx-auto max-w-3xl space-y-6 px-4 md:px-12 py-14">
         <header className="space-y-2">
           <h1 className="font-serif text-3xl">Tidy up</h1>
           <p className="text-[var(--muted)]">Every interaction now comes from highlighted words in a note. These ones don’t yet.</p>

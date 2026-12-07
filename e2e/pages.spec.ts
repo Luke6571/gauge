@@ -186,6 +186,10 @@ test("interactions: the summary follows the text", async ({ page }) => {
 test("half-life: a decaying particle needs two Excites", async ({ page }) => {
   const s = stamp + 5;
   const DAY = 86_400_000;
+  // Decay is off unless turned on in Settings.
+  const { data: me } = await admin().auth.admin.getUserById(process.env.ALLOWED_USER_ID!);
+  const decay = (on: boolean) => admin().auth.admin.updateUserById(me.user!.id, { user_metadata: { decay: on } });
+  await decay(true);
   await signIn(page);
   try {
     const field = await makeNode(`E2E Decay ${s}`, "field");
@@ -213,6 +217,7 @@ test("half-life: a decaying particle needs two Excites", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("region", { name: "Decaying" })).not.toContainText(`Tunnelling ${s}`);
   } finally {
+    await decay(me.user!.user_metadata.decay === true);
     await cleanup(page, s);
   }
 });

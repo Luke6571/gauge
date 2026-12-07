@@ -22,10 +22,12 @@ export function DecayToggle({ initial }: { initial: boolean }) {
 
   return (
     <div className="space-y-1 text-sm">
-      <label className="flex items-center gap-2">
+      <label className="flex items-baseline gap-2">
         <input type="checkbox" checked={on} disabled={busy} onChange={(e) => void set(e.target.checked)} />
-        Decay and Excite
-        <span className="text-[var(--muted)]">· particles you haven’t opened for months fade, until you excite them</span>
+        <span>
+          Decay and Excite
+          <span className="block text-[var(--muted)]">Particles you haven’t opened for months fade, until you excite them.</span>
+        </span>
       </label>
       {error && <p role="alert" className="text-red-500">{error}</p>}
     </div>

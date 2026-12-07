@@ -242,6 +242,13 @@ html .bn-editor .node-tabs + .bn-block-group .bn-block-outer:before {
   display: none;
 }
 
+/* On a phone the note's text lines up with its title; there is no room for the desktop's margins. */
+@media (width < 48rem) {
+  html .bn-editor {
+    padding-inline: 1rem;
+  }
+}
+
 /* Wide pages (Settings): content pages use the full width instead of a reading column. */
 html[data-wide] .gauge-page {
   max-width: none;

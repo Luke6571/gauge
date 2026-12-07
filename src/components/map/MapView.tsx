@@ -331,7 +331,7 @@ export function MapView({ nodes, links }: Props) {
         </fieldset>
       </div>
 
-      <div className={`absolute bottom-5 left-5 w-60 ${panel}`}>
+      <div className={`max-md:hidden absolute bottom-5 left-5 w-60 ${panel}`}>
         <PanelHeading title="Interactions" collapsed={interactionsCollapsed} onToggle={toggleInteractions} />
         {!interactionsCollapsed && (<>
         <fieldset>

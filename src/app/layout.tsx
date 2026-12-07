@@ -52,19 +52,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
-        <header className="relative z-10 flex h-14 items-center gap-7 border-b border-[var(--border)] bg-[var(--bg)] px-6 text-sm">
+        <header className="relative z-10 flex h-14 items-center gap-2 border-b border-[var(--border)] bg-[var(--bg)] px-3 text-sm md:gap-7 md:px-6">
           <Link href="/" className="flex items-center gap-2.5 text-[var(--ink)]">
             <Vertex />
-            <span className="font-serif text-[22px] font-semibold tracking-[.01em]">{APP_NAME}</span>
+            <span className="max-md:sr-only font-serif text-[22px] font-semibold tracking-[.01em]">{APP_NAME}</span>
           </Link>
-          <nav aria-label="Main" className="flex items-center gap-1.5">
-            <Link href="/map" className="rounded-md px-3 py-2 text-[var(--muted)] hover:text-[var(--ink)]">Map</Link>
+          <nav aria-label="Main" className="flex items-center md:gap-1.5">
+            <Link href="/map" className="rounded-md px-1 py-2 md:px-3 text-[var(--muted)] hover:text-[var(--ink)]">Map</Link>
             <Suspense fallback={null}>
               <ReviewCount />
             </Suspense>
-            <Link href="/settings" className="rounded-md px-3 py-2 text-[var(--muted)] hover:text-[var(--ink)]">Settings</Link>
+            <Link href="/settings" className="rounded-md px-1 py-2 md:px-3 text-[var(--muted)] hover:text-[var(--ink)]">Settings</Link>
           </nav>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-1.5 whitespace-nowrap md:gap-3">
             <PaletteButton />
             <ThemeToggle />
             <Suspense fallback={null}>

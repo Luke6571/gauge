@@ -69,7 +69,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <PeekHost font={font}>
-    <main data-particle data-font={font} className="gauge-page mx-auto max-w-3xl space-y-3 px-12 py-8">
+    <main data-particle data-font={font} className="gauge-page mx-auto max-w-3xl space-y-3 px-4 md:px-12 py-8">
       <PageMenu id={node.id} title={node.title} className="absolute right-3 top-3" />
       <nav className="text-sm text-[var(--muted)]" aria-label="Breadcrumb">
         {ancestors.map((a, i) => (
@@ -86,7 +86,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
       </div>
       <NodeTitle key={`title-${node.id}`} id={node.id} title={node.title} symbol={node.symbol ?? null} />
       <Interactions key={node.id} nodeId={node.id} initial={interactions} />
-      <div className="-mx-12 pt-4">
+      <div className="-mx-4 pt-4 md:-mx-12">
         <NoteEditor key={page.id} here={here} noteId={page.id} nodeId={node.id} initialContent={page.content} existing={existing} neutrinos={needLines} quarks={quarks} suggestions={suggestions} updatedAt={page.updated_at} contents />
       </div>
     </main>
@@ -105,7 +105,7 @@ async function FieldScreen({ node }: { node: Awaited<ReturnType<typeof getNodeWi
   const order = ((allFields.data ?? []) as { id: string; title: string; sort_order: number | null }[]).sort(byOrder);
   const index = Math.max(0, order.findIndex((f) => f.id === node.id));
   return (
-    <main data-particle className="gauge-page mx-auto max-w-3xl px-12 py-8">
+    <main data-particle className="gauge-page mx-auto max-w-3xl px-4 md:px-12 py-8">
       <PageMenu id={node.id} title={node.title} className="absolute right-3 top-3" />
       <FieldView field={node} colourIndex={index} contents={contents} legacy={legacy} connected={connected} fieldOrder={order.map((f) => f.id)} />
     </main>
