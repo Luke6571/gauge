@@ -25,6 +25,7 @@ export async function presignUpload(
   bucket: Bucket,
   key: string,
   mime: string,
+  size: number,
 ): Promise<{ url: string; headers: Record<string, string> }> {
   if (bucket === "supabase") {
     const { data, error } = await createAdminSupabase().storage.from(SUPABASE_BUCKET).createSignedUploadUrl(key);
@@ -32,7 +33,7 @@ export async function presignUpload(
     return { url: data.signedUrl, headers: { "Content-Type": mime } };
   }
   const { client, bucket: name } = s3For(bucket);
-  const url = await getSignedUrl(client, new PutObjectCommand({ Bucket: name, Key: key, ContentType: mime }), {
+  const url = await getSignedUrl(client, new PutObjectCommand({ Bucket: name, Key: key, ContentType: mime, ContentLength: size }), {
     expiresIn: 3600,
   });
   return { url, headers: { "Content-Type": mime } };

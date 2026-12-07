@@ -10,18 +10,19 @@ const h = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth", async (orig) => ({
   ...(await orig<typeof import("@/lib/auth")>()),
-  requireMember: async () => ({
-    user: { id: h.OWNER },
-    supabase: {
-      from: () => ({
-        insert: (row: unknown) => {
-          h.insert(row);
-          return { select: () => ({ single: async () =>
-              h.insertError ? { data: null, error: h.insertError } : { data: { id: "f1", ...(row as object) }, error: null },
-          }) };
-        },
-      }),
-    },
+  requireMember: async () => ({ user: { id: h.OWNER }, supabase: {} }),
+}));
+// Only the server may record files: people could otherwise make up sizes and fill, or dodge, the shared limit.
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminSupabase: () => ({
+    from: () => ({
+      insert: (row: unknown) => {
+        h.insert(row);
+        return { select: () => ({ single: async () =>
+            h.insertError ? { data: null, error: h.insertError } : { data: { id: "f1", ...(row as object) }, error: null },
+        }) };
+      },
+    }),
   }),
 }));
 vi.mock("@/lib/storage", () => ({ headObject: h.headObject, deleteObject: h.deleteObject }));
@@ -35,7 +36,7 @@ describe("POST /api/files/complete", () => {
   it("records the file when the object exists with the declared size", async () => {
     const res = await POST(req({ ...base, pendingKey: `${h.OWNER}/0b6c7a1e-1111-4222-8333-444455556666.pdf` }));
     expect(res.status).toBe(200);
-    expect(h.insert).toHaveBeenCalledWith(expect.objectContaining({ bucket: "r2", size: 1000, original_name: "Stars.pdf" }));
+    expect(h.insert).toHaveBeenCalledWith(expect.objectContaining({ owner_id: h.OWNER, bucket: "r2", size: 1000, original_name: "Stars.pdf" }));
   });
   it("refuses a key outside the owner's prefix", async () => {
     h.insert.mockClear();

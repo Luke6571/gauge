@@ -14,7 +14,10 @@ async function ageSession(page: Page) {
   json.expires_at = old;
   const value = b64 ? "base64-" + Buffer.from(JSON.stringify(json)).toString("base64url") : encodeURIComponent(JSON.stringify(json));
   await ctx.clearCookies({ name: /^sb-.*-auth-token/ });
-  await ctx.addCookies([{ ...all[0], name: all[0].name.replace(/\.\d+$/, ""), value }]);
+  // A browser refuses cookies over 4 KB, so a long session is split into parts as Supabase does.
+  const name = all[0].name.replace(/\.\d+$/, "");
+  const parts = value.match(/.{1,3000}/g)!;
+  await ctx.addCookies(parts.map((v, i) => ({ ...all[0], name: parts.length > 1 ? `${name}.${i}` : name, value: v })));
 }
 
 test("coming back after the sign-in has aged keeps you signed in", async ({ page }) => {

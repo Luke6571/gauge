@@ -4,6 +4,7 @@ import { requireMember } from "@/lib/auth";
 import { errorResponse } from "@/lib/http";
 import { deleteObject, headObject } from "@/lib/storage";
 import { UploadRejectedError } from "@/lib/storage/choose-bucket";
+import { createAdminSupabase } from "@/lib/supabase/admin";
 
 const Body = z.object({
   pendingKey: z.string().min(1),
@@ -18,7 +19,7 @@ const Body = z.object({
 /** Step 2 of an upload: confirm the object landed, then record it. */
 export async function POST(request: Request) {
   try {
-    const { user, supabase } = await requireMember();
+    const { user } = await requireMember();
     const body = Body.parse(await request.json());
     const [prefix, rest, ...extra] = body.pendingKey.split("/");
     if (prefix !== user.id || !rest || extra.length) throw new UploadRejectedError("Invalid upload key.");
@@ -31,9 +32,11 @@ export async function POST(request: Request) {
       throw new UploadRejectedError("Upload did not complete. Please try again.");
     }
 
-    const { data, error } = await supabase
+    // Only the server may record files, so sizes can't be made up. The database checks the note is this person's too.
+    const { data, error } = await createAdminSupabase()
       .from("files")
       .insert({
+        owner_id: user.id,
         bucket: body.bucket,
         key: body.pendingKey,
         size: body.size,

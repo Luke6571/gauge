@@ -27,8 +27,14 @@ export async function proxy(request: NextRequest) {
 
   if (account && !isMember(account, process.env.ALLOWED_USER_ID)) {
     await supabase.auth.signOut();
-    if (isApi) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
-    return NextResponse.redirect(new URL("/login?error=not-invited", request.url));
+    // On a public screen they stay put, or login would send them to login for ever.
+    if (isPublic) return response;
+    const refusal = isApi
+      ? NextResponse.json({ error: "Not allowed" }, { status: 401 })
+      : NextResponse.redirect(new URL("/login?error=not-invited", request.url));
+    // Signing out cleared the cookies on `response`: pass that on, or the browser keeps its sign-in.
+    response.cookies.getAll().forEach((c) => refusal.cookies.set(c));
+    return refusal;
   }
   if (!account && !isPublic) {
     // The MCP endpoint (Phase 3) authenticates with its own bearer token.

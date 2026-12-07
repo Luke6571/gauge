@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     validateUpload(body);
     const bucket = chooseBucket(body, await getUsage(supabase));
     const pendingKey = makeObjectKey(user.id, body.name);
-    const { url, headers } = await presignUpload(bucket, pendingKey, body.mime);
+    const { url, headers } = await presignUpload(bucket, pendingKey, body.mime, body.size);
     return NextResponse.json({ uploadUrl: url, headers, pendingKey, bucket });
   } catch (e) {
     return errorResponse(e);

@@ -21,8 +21,12 @@ import { presignUpload } from "./index";
 
 describe("presignUpload", () => {
   it.each(["r2", "b2"] as const)("signs a %s PUT without a precomputed (empty-body) checksum", async (bucket) => {
-    const { url } = await presignUpload(bucket, "o/k.pdf", "application/pdf");
+    const { url } = await presignUpload(bucket, "o/k.pdf", "application/pdf", 1000);
     expect(url).not.toMatch(/x-amz-checksum/i);
     expect(url).not.toMatch(/x-amz-sdk-checksum-algorithm/i);
+  });
+  it.each(["r2", "b2"] as const)("signs the size of a %s PUT, so nothing bigger can be uploaded with it", async (bucket) => {
+    const { url } = await presignUpload(bucket, "o/k.pdf", "application/pdf", 1000);
+    expect(new URL(url).searchParams.get("X-Amz-SignedHeaders")).toContain("content-length");
   });
 });

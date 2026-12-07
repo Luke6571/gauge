@@ -10,11 +10,14 @@ let b: World;
 const id = async (sql: string, args: unknown[] = []) => (await db.query<{ id: string }>(sql, args)).rows[0].id;
 /** As the connector runs: no row security. */
 const asServer = () => db.exec("reset role; set test.uid = '';");
-const addFile = (owner: string, over: { node?: string; note?: string; key?: string; size?: number } = {}) =>
-  id(
+/** Files are recorded by the server, for whoever uploaded them. */
+const addFile = async (owner: string, over: { node?: string; note?: string; key?: string; size?: number } = {}) => {
+  await asServer();
+  return id(
     `insert into files (owner_id, node_id, note_id, bucket, key, size, mime, original_name) values ($1,$2,$3,'r2',$4,$5,'application/pdf','x.pdf') returning id`,
     [owner, over.node ?? null, over.note ?? null, over.key ?? `${owner}/${crypto.randomUUID()}.pdf`, over.size ?? 1],
   );
+};
 const addLink = (owner: string, from: string, to: string) =>
   id(`insert into links (owner_id, source_id, target_id, type_id) select $1, $2, $3, id from link_types where name = 'mentions' returning id`, [owner, from, to]);
 
@@ -62,6 +65,7 @@ describe("rows only point at their own owner's rows", () => {
   });
   it("still lets a page with a note and files be deleted", async () => {
     const file = await addFile(OWNER_B, { node: b.topic, note: b.note });
+    await asUser(db, OWNER_B);
     await db.query(`delete from nodes where id = $1`, [b.topic]);
     const r = await db.query(`select node_id, note_id from files where id = $1`, [file]);
     expect(r.rows).toEqual([{ node_id: null, note_id: null }]);
@@ -69,13 +73,29 @@ describe("rows only point at their own owner's rows", () => {
 });
 
 describe("stored files", () => {
-  it("must be filed under their owner's id", async () => {
-    await expect(addFile(OWNER_B, { key: `${OWNER_A}/x.pdf` })).rejects.toThrow(/files_key_owner/);
-    await expect(addFile(OWNER_B, { key: `${OWNER_B}/x.pdf` })).resolves.toBeTruthy();
+  const NAME = "0b6c7a1e-1111-4222-8333-444455556666";
+  it.each([`${OWNER_A}/${NAME}.pdf`, `${OWNER_B}/../${OWNER_A}/${NAME}.pdf`, `${OWNER_B}/x.pdf`, `${OWNER_B}/${NAME}.pdf\n`])("can't be filed as %j", async (key) => {
+    await expect(addFile(OWNER_B, { key })).rejects.toThrow(/files_key_owner/);
+  });
+  it.each([`${OWNER_B}/${NAME}.pdf`, `${OWNER_B}/${NAME}`])("are filed under their owner's id: %s", async (key) => {
+    await expect(addFile(OWNER_B, { key })).resolves.toBeTruthy();
+  });
+  it("are at most 200 MB each", async () => {
+    await expect(addFile(OWNER_B, { size: 200 * 1024 ** 2 + 1 })).rejects.toThrow(/files_size_max/);
+    await expect(addFile(OWNER_B, { size: 200 * 1024 ** 2 })).resolves.toBeTruthy();
+  });
+  it("can't be made up or resized by people, who could fill or dodge the shared limit; moving them still works", async () => {
+    const file = await addFile(OWNER_B, { size: 50 });
+    await asUser(db, OWNER_B);
+    await expect(
+      db.query(`insert into files (bucket, key, size, mime, original_name) values ('r2', $1, 1, 'application/pdf', 'x')`, [`${OWNER_B}/${crypto.randomUUID()}`]),
+    ).rejects.toThrow(/permission denied/);
+    await expect(db.query(`update files set size = 1`)).rejects.toThrow(/permission denied/);
+    await expect(db.query(`update files set key = key`)).rejects.toThrow(/permission denied/);
+    expect((await db.query(`update files set note_id = $1 where id = $2`, [b.note, file])).affectedRows).toBe(1);
   });
   it("count towards one total for everyone", async () => {
     await addFile(OWNER_B, { size: 50 });
-    await asUser(db, OWNER_A);
     await addFile(OWNER_A, { size: 100 });
     await asUser(db, OWNER_B);
     const r = await db.query(`select bucket, bytes::int as bytes from storage_totals()`);
@@ -111,7 +131,7 @@ describe("Claude keys", () => {
     await asServer();
     await db.query(`insert into mcp_tokens (user_id, token_hash) values ($1, 'h')`, [OWNER_B]);
     await asUser(db, OWNER_B);
-    expect((await db.query(`select * from mcp_tokens`)).rows).toEqual([]);
-    await expect(db.query(`insert into mcp_tokens (user_id, token_hash) values ($1, 'mine')`, [OWNER_A])).rejects.toThrow(/row-level security/);
+    await expect(db.query(`select * from mcp_tokens`)).rejects.toThrow(/permission denied/);
+    await expect(db.query(`insert into mcp_tokens (user_id, token_hash) values ($1, 'mine')`, [OWNER_A])).rejects.toThrow(/permission denied/);
   });
 });
