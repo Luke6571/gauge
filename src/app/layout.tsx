@@ -61,7 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Suspense fallback={null}>
               <ReviewCount />
             </Suspense>
-            <Link href="/settings" className="rounded-md px-3 py-2 text-[var(--muted)] hover:text-[var(--ink)]">Storage</Link>
+            <Link href="/settings" className="rounded-md px-3 py-2 text-[var(--muted)] hover:text-[var(--ink)]">Settings</Link>
           </nav>
           <div className="ml-auto flex items-center gap-3">
             <PaletteButton />
