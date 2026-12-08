@@ -68,7 +68,7 @@ export function DeleteDialog({ id, onDeleted, onCancel }: { id: string; onDelete
         ) : (
           !error && <p className="text-[var(--muted)]">Checking what’s inside…</p>
         )}
-        {error && <p role="alert" className="text-red-500">{error}</p>}
+        {error && <p role="alert" className="text-[var(--bad)]">{error}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" autoFocus disabled={busy} onClick={onCancel} className="rounded px-3 py-1 text-[var(--muted)] hover:bg-[var(--chip)] hover:text-[var(--ink)]">
             Cancel

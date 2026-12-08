@@ -47,7 +47,7 @@ export function PopItem({ label, danger = false, onPick, onHint }: { label: stri
       onMouseLeave={() => onHint?.(false)}
       onFocus={() => onHint?.(true)}
       onBlur={() => onHint?.(false)}
-      className={`block w-full rounded px-3 py-1 text-left text-sm hover:bg-[var(--chip)] focus:bg-[var(--chip)] focus:outline-none ${danger ? "text-red-500" : "text-[var(--ink)]"}`}
+      className={`block w-full rounded px-3 py-1 text-left text-sm hover:bg-[var(--chip)] focus:bg-[var(--chip)] focus:outline-none ${danger ? "text-[var(--bad)]" : "text-[var(--ink)]"}`}
     >
       {label}
     </button>

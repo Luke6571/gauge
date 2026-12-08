@@ -1,3 +1,5 @@
+import { latticeText } from "@/lib/lattice/text";
+
 /** Loose shapes of BlockNote JSON — enough to extract searchable text for the AI and search. */
 type Inline = { type: string; [k: string]: unknown };
 
@@ -23,6 +25,7 @@ function inlineText(items: Inline[]): string {
 function blockText(b: BlockLike): string {
   const props = b.props ?? {};
   if (b.type === "equation") return `$$${String(props.tex ?? "")}$$`;
+  if (b.type === "lattice") return latticeText(String(props.data ?? ""));
   if (b.type === "image" || b.type === "file" || b.type === "pdf") return String(props.caption || props.name || "");
   return Array.isArray(b.content) ? inlineText(b.content as Inline[]) : "";
 }

@@ -41,7 +41,7 @@ async function People() {
   if (!isAdmin) return null;
   return (
     <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">People</h1>
+      <h1 className="font-serif text-3xl">People</h1>
       <PeopleList people={await listPeople(createAdminSupabase(), user.id)} />
     </section>
   );
@@ -58,8 +58,8 @@ async function Claude() {
 
 export default function SettingsPage() {
   return (
-    <main className="mx-auto min-h-[calc(100vh-56px)] max-w-xl space-y-6 p-6">
-      <h1 className="text-2xl font-semibold">Preferences</h1>
+    <main className="mx-auto min-h-[calc(100vh-64px)] max-w-xl space-y-6 p-6">
+      <h1 className="font-serif text-3xl">Preferences</h1>
       <WideToggle />
       <Suspense fallback={null}>
         <Decay />
@@ -67,11 +67,11 @@ export default function SettingsPage() {
       <Suspense fallback={null}>
         <People />
       </Suspense>
-      <h1 className="text-2xl font-semibold">Claude</h1>
+      <h1 className="font-serif text-3xl">Claude</h1>
       <Suspense fallback={<p className="text-[var(--muted)]">Loading…</p>}>
         <Claude />
       </Suspense>
-      <h1 className="text-2xl font-semibold">Storage</h1>
+      <h1 className="font-serif text-3xl">Storage</h1>
       <p className="text-sm text-[var(--muted)]">Shared by everyone. Everything lives in the cloud. New files fill R2 first, then Backblaze B2.</p>
       <Suspense fallback={<p className="text-[var(--muted)]">Loading…</p>}>
         <StorageMeter />

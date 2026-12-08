@@ -143,7 +143,7 @@ export function InteractPicker({
         <HadronStep name={quark} here={here} searchHadrons={searchHadrons} busy={busy} onBack={() => setQuark(null)} onChoose={(hadron) => make({ kind: "quark", name: quark, hadron })} />
       )}
       {error && (
-        <p role="alert" className="px-2 pt-1 text-red-600">
+        <p role="alert" className="px-2 pt-1 text-[var(--bad)]">
           {error}
         </p>
       )}

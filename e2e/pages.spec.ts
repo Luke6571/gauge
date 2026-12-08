@@ -36,8 +36,8 @@ test("a concept is one page: type, add an equation and an inline PDF", async ({
     await page.keyboard.press("Enter");
     await page.keyboard.type("/equation");
     await page.keyboard.press("Enter");
-    await page.locator("textarea").fill("T \\approx e^{-2\\kappa a}");
-    await page.locator("textarea").blur();
+    await page.locator(".bn-editor textarea, [role=dialog] textarea").fill("T \\approx e^{-2\\kappa a}");
+    await page.locator(".bn-editor textarea, [role=dialog] textarea").blur();
     await waitSaved(page);
 
     // Inline PDF via /pdf, typed on the empty line below the equation
@@ -128,7 +128,7 @@ test("palette: ⌘K finds and creates particles from anywhere", async ({ page })
     await box.getByRole("button", { name: "Add quark" }).click();
     await expect(page).not.toHaveURL(new RegExp(quark));
     await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(`Total internal reflection ${s}`);
-    await expect(page.getByRole("main").getByText("Quark", { exact: true })).toBeVisible();
+    await expect(page.getByRole("main").getByText(/^A quark/)).toBeVisible();
   } finally {
     await cleanup(page, s);
   }
@@ -291,17 +291,17 @@ test("moves: hadronize, deconfine, tunnel", async ({ page }) => {
     const q = await makeNode(`Pauli ${s}`, "concept", hadron);
     await makeNode(`Sigma x ${s}`, "detail", q);
     const q2 = await makeNode(`Bloch ${s}`, "concept", hadron);
-    const kind = page.locator("main").getByText(/^(Hadron|Quark|Lepton|Neutrino)$/).first();
+    const kind = page.locator("main").getByText(/^A (hadron|quark|lepton|neutrino)/).first();
 
     await page.goto(`/node/${q}`);
-    await expect(kind).toHaveText("Quark");
+    await expect(kind).toHaveText(/^A quark/);
     await page.waitForLoadState("networkidle"); // buttons only work once the screen's scripts have loaded
     await pageMenu(page, "Hadronize");
-    await expect(kind).toHaveText("Hadron", { timeout: 15_000 }); // the screen refreshes after the move; slow in dev
+    await expect(kind).toHaveText(/^A hadron/, { timeout: 15_000 }); // the screen refreshes after the move; slow in dev
     const { data: kept } = await admin().from("nodes").select("level, parent_id").eq("title", `Sigma x ${s}`).single();
     expect(kept).toEqual({ level: "detail", parent_id: q }); // its neutrino stays a neutrino of the new hadron
     await page.goto(`/node/${q2}`);
-    await expect(kind).toHaveText("Quark");
+    await expect(kind).toHaveText(/^A quark/);
     await page.waitForLoadState("networkidle");
 
     // A move's description shows only while it is hovered
@@ -316,13 +316,13 @@ test("moves: hadronize, deconfine, tunnel", async ({ page }) => {
     await expect(moves.getByText(/Leaves its hadron/)).toHaveCount(0);
 
     await deconfine.click();
-    await expect(kind).toHaveText("Lepton", { timeout: 15_000 });
+    await expect(kind).toHaveText(/^A lepton/, { timeout: 15_000 });
 
     await pageMenu(page, "Tunnel to…");
     await page.getByLabel("Field to tunnel to").selectOption({ label: `E2E Elsewhere ${s}` });
     await page.getByRole("button", { name: "Tunnel", exact: true }).click();
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(`E2E Elsewhere ${s}`, { timeout: 15_000 });
-    await expect(kind).toHaveText("Lepton");
+    await expect(kind).toHaveText(/^A lepton/);
   } finally {
     await cleanup(page, s);
   }
@@ -341,7 +341,7 @@ test("field: colour, hide, overview", async ({ page }) => {
     await admin().from("links").insert({ source_id: q, target_id: l, type_id: type!.id, status: "approved", origin: "text", owner_id: process.env.ALLOWED_USER_ID });
 
     await page.goto(`/node/${field}`);
-    await expect(page.getByLabel("Overview")).toHaveText("1 hadron · 1 quark · 0 leptons · 0 neutrinos");
+    await expect(page.getByLabel("Overview")).toHaveText("1 hadron, 1 quark, 0 leptons, 0 neutrinos");
     await expect(page.getByRole("region", { name: "Most connected" })).toContainText(`E2E Other ${s}`);
     await expect(page.getByRole("region", { name: "Most connected" })).toContainText("1 interaction");
 
@@ -558,7 +558,7 @@ test("a hadron holds its quarks as blocks", async ({ page }) => {
     // A quark that leaves the hadron leaves its text too
     await page.waitForLoadState("networkidle");
     await pageMenu(page, "Deconfine");
-    await expect(page.locator("main").getByText("Lepton", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("main").getByText(/^A lepton/)).toBeVisible({ timeout: 15_000 });
     await page.goto(`/node/${hadron}`);
     await expect(block(`Basis ${s}`)).toBeVisible();
     await expect(block(`Span ${s}`)).toHaveCount(0);

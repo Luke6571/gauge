@@ -12,20 +12,20 @@ test("⌘Z undoes a move, not typing", async ({ page }) => {
     const field = await makeNode(`E2E Undo ${s}`, "field");
     const hadron = await makeNode(`Spin ${s}`, "topic", field);
     const q = await makeNode(`Pauli ${s}`, "concept", hadron);
-    const kind = page.locator("main").getByText(/^(Hadron|Quark|Lepton|Neutrino)$/).first();
+    const kind = page.locator("main").getByText(/^A (hadron|quark|lepton|neutrino)/).first();
 
     await page.goto(`/node/${q}`);
-    await expect(kind).toHaveText("Quark");
+    await expect(kind).toHaveText(/^A quark/);
     await page.waitForLoadState("networkidle");
     await page.getByRole("main").getByRole("button", { name: /^Options for/ }).click();
     await page.getByRole("menuitem", { name: "Deconfine" }).click();
     await expect(page.getByRole("status").filter({ hasText: `Deconfined Pauli ${s} · ⌘Z to undo` })).toBeVisible({ timeout: 15_000 });
-    await expect(kind).toHaveText("Lepton", { timeout: 15_000 });
+    await expect(kind).toHaveText(/^A lepton/, { timeout: 15_000 });
 
     await page.locator("body").click({ position: { x: 5, y: 300 } }); // nothing editable focused
     await undoKey(page);
     await expect(page.getByRole("status").filter({ hasText: "Undone" })).toBeVisible({ timeout: 15_000 });
-    await expect(kind).toHaveText("Quark", { timeout: 15_000 });
+    await expect(kind).toHaveText(/^A quark/, { timeout: 15_000 });
     expect(await parentOf(`Pauli ${s}`)).toEqual({ level: "concept", parent_id: hadron });
 
     // In the note, ⌘Z undoes typing and leaves the structure alone
@@ -35,7 +35,7 @@ test("⌘Z undoes a move, not typing", async ({ page }) => {
     await waitSaved(page);
     await undoKey(page);
     await expect(editor).not.toContainText("abc");
-    await expect(kind).toHaveText("Quark");
+    await expect(kind).toHaveText(/^A quark/);
     expect(await parentOf(`Pauli ${s}`)).toEqual({ level: "concept", parent_id: hadron });
   } finally {
     await cleanup(page, s);
@@ -180,7 +180,7 @@ test("the ⋯ menu adds, renames, sets a symbol and deletes", async ({ page }) =
     await row(page, `Hrenamed ${s}`).hover();
     await more(`Hrenamed ${s}`).click();
     const del = menu.getByRole("menuitem", { name: "Delete" });
-    await expect(del).toHaveClass(/text-red/);
+    await expect(del).toHaveClass(/--bad/);
     await del.click();
     await expect(sure).toContainText(`Qmenu ${s}`);
     await expect(sure.getByRole("button", { name: /^Delete all/ })).toBeEnabled();

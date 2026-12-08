@@ -43,7 +43,7 @@ export function SymbolBox({ tex, anchor, onSave, onCancel }: { tex: string; anch
         {"html" in preview ? (
           draft.trim() ? <span dangerouslySetInnerHTML={{ __html: preview.html }} /> : <span className="text-sm text-[var(--muted)]">None</span>
         ) : (
-          <span className="text-xs text-red-400">{preview.error.replace(/^KaTeX parse error: /, "")}</span>
+          <span className="text-xs text-[var(--bad)]">{preview.error.replace(/^KaTeX parse error: /, "")}</span>
         )}
       </div>
       <button type="button" onClick={() => onSave(draft.trim())} className="rounded bg-[var(--accent)] px-2 py-1 text-sm text-white">

@@ -38,14 +38,18 @@ export const OPEN_MENU = "gauge:open-menu";
 export type OpenMenu = { id: string; anchor: DOMRect; rename?: () => void };
 const OPEN_KEY = "gauge:sidebar-open";
 
-function readOpen(): Set<string> {
-  if (typeof window === "undefined") return new Set();
+/** What was left open, or null the first time, when every field is. */
+function readOpen(): Set<string> | null {
+  if (typeof window === "undefined") return null;
   try {
-    return new Set(JSON.parse(localStorage.getItem(OPEN_KEY) ?? "[]"));
+    const saved = localStorage.getItem(OPEN_KEY);
+    return saved ? new Set(JSON.parse(saved)) : null;
   } catch {
-    return new Set();
+    return null;
   }
 }
+
+const fieldIds = (nodes: GraphNode[]) => nodes.filter((n) => n.level === "field").map((n) => n.id);
 
 /** The particle tree: fields are folders of hadrons and leptons; hadrons hold quarks; neutrinos sit under quarks and leptons. */
 export function Sidebar() {
@@ -53,7 +57,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const currentId = pathname.startsWith("/node/") ? pathname.split("/")[2] : null;
   const [nodes, setNodes] = useState<GraphNode[]>([]);
-  const [open, setOpen] = useState<Set<string>>(readOpen);
+  const [open, setOpen] = useState<Set<string> | null>(readOpen);
   const [version, setVersion] = useState(0);
   const [creating, setCreating] = useState<{ parent: CreateParent | null; kinds: ParticleKind[]; fieldOptions?: boolean } | null>(null);
   const theme = useTheme();
@@ -101,13 +105,13 @@ export function Sidebar() {
 
   // Always reveal the current particle and what it holds.
   const shown = useMemo(
-    () => new Set([...open, ...(currentId ? [currentId, ...ancestorIds(nodes, currentId)] : [])]),
+    () => new Set([...(open ?? fieldIds(nodes)), ...(currentId ? [currentId, ...ancestorIds(nodes, currentId)] : [])]),
     [open, nodes, currentId],
   );
 
   const toggle = (id: string) =>
     setOpen((prev) => {
-      const next = new Set(prev);
+      const next = new Set(prev ?? fieldIds(nodes));
       if (next.has(id)) next.delete(id);
       else next.add(id);
       localStorage.setItem(OPEN_KEY, JSON.stringify([...next]));
@@ -117,7 +121,7 @@ export function Sidebar() {
   function created(node: GraphNode | null, parent: CreateParent | null) {
     setCreating(null);
     if (!node) return;
-    if (parent) setOpen((prev) => new Set([...prev, parent.id]));
+    if (parent) setOpen((prev) => new Set([...(prev ?? fieldIds(nodes)), parent.id]));
     load();
     router.push(`/node/${node.id}`);
   }
@@ -245,7 +249,7 @@ export function Sidebar() {
     else setAsking({ drop, change: { title: node.title, from, to, where: byId.get(parentId)!.title } });
   }
 
-  const renderItem = (item: TreeItem, depth: number, parentLevel: GraphNode["level"] | null, colour: string, siblings: TreeItem[] = []) => {
+  const renderItem = (item: TreeItem, parentLevel: GraphNode["level"] | null, colour: string, siblings: TreeItem[] = []) => {
     const isOpen = shown.has(item.id);
     const kind = kindOf(item.level, parentLevel);
     // Anything but a field can be dragged: onto a row's middle (inside it) or its edges (before or after it).
@@ -254,12 +258,12 @@ export function Sidebar() {
     const ring = zone === "before" ? "inset 0 2px 0 var(--ink)" : zone === "after" ? "inset 0 -2px 0 var(--ink)" : zone === "inside" ? "inset 0 0 0 1px var(--ink)" : undefined;
     const hasToggle = item.children.length > 0 || kind === "field";
     return (
-      <li key={item.id}>
+      <li key={item.id} style={{ "--row": colour } as React.CSSProperties}>
         <div
-          className={`group flex items-center gap-1.5 rounded px-1 py-0.5 text-sm hover:bg-[var(--chip)] ${
-            item.id === currentId ? "bg-[var(--chip)] font-medium" : ""
-          }`}
-          style={{ paddingLeft: depth * 12 + 4, boxShadow: ring }}
+          className={`gauge-row group ${kind === "field" ? "font-serif text-lg font-semibold" : kind === "hadron" ? "text-[15px] font-medium" : "text-[15px]"}`}
+          style={{ boxShadow: ring }}
+          data-here={item.id === currentId || undefined}
+          data-node-id={item.id}
           data-drop={zone ?? undefined}
           draggable={movable}
           onDragStart={(e) => {
@@ -288,19 +292,11 @@ export function Sidebar() {
             setOver(null);
           }}
         >
-          <button
-            aria-label={`${isOpen ? "Collapse" : "Expand"} ${item.title}`}
-            aria-expanded={hasToggle ? isOpen : undefined}
-            onClick={() => toggle(item.id)}
-            className={`w-4 text-[var(--muted)] ${hasToggle ? "" : "invisible"}`}
-          >
-            {isOpen ? "▾" : "▸"}
-          </button>
-          <ParticleGlyph kind={kind} size={kind === "field" ? 14 : 12} colour={colour} />
+          <ParticleGlyph kind={kind} size={kind === "field" ? 18 : 15} colour={colour} />
           {renaming === item.id ? (
             <RenameInput title={item.title} onDone={(t) => void rename(item, t)} />
           ) : (
-            <Link href={`/node/${item.id}`} className="flex-1 truncate">
+            <Link href={`/node/${item.id}`} className="min-w-0 flex-1 leading-snug [overflow-wrap:anywhere]">
               {item.title}
             </Link>
           )}
@@ -310,16 +306,32 @@ export function Sidebar() {
             aria-haspopup="menu"
             aria-expanded={menu?.id === item.id}
             onClick={(e) => setMenu({ id: item.id, anchor: e.currentTarget.getBoundingClientRect() })}
-            className={`px-1 text-[var(--muted)] hover:text-[var(--ink)] focus:visible group-hover:visible ${menu?.id === item.id ? "visible" : "invisible"}`}
+            style={{ right: hasToggle ? 28 : 6 }}
+            className={`absolute h-7 rounded-full bg-[var(--menu)] px-2 font-sans text-base text-[var(--muted)] hover:text-[var(--ink)] focus:visible group-hover:visible ${menu?.id === item.id ? "visible" : "invisible"}`}
           >
             ⋯
           </button>
+          {hasToggle && (
+            <button
+              type="button"
+              aria-label={`${isOpen ? "Collapse" : "Expand"} ${item.title}`}
+              aria-expanded={isOpen}
+              onClick={() => toggle(item.id)}
+              className="grid h-7 w-6 shrink-0 place-items-center"
+            >
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke={colour} strokeWidth="1.5" aria-hidden="true" className={isOpen ? "" : "-rotate-90"}>
+                <path d="M2 4 L6 8 L10 4" />
+              </svg>
+            </button>
+          )}
         </div>
         {isOpen && item.children.length > 0 && (
-          <ul>{item.children.map((c) => renderItem(c, depth + 1, item.level, colour, item.children))}</ul>
+          <ul className="gauge-in" data-gluon={kind === "hadron" || undefined}>
+            {item.children.map((c) => renderItem(c, item.level, colour, item.children))}
+          </ul>
         )}
         {isOpen && kind === "field" && item.children.length === 0 && (
-          <p className="py-0.5 text-xs italic text-[var(--muted)]" style={{ paddingLeft: (depth + 1) * 12 + 26 }}>
+          <p className="py-1 pl-9 text-sm text-[var(--muted)]">
             Empty
           </p>
         )}
@@ -334,15 +346,19 @@ export function Sidebar() {
   const menuFor = menu ? byId.get(menu.id) : undefined;
   const looksAt = looks ? tree.find((t) => t.id === looks.id) : undefined;
   return (
-    <aside className="w-64 shrink-0 overflow-y-auto border-r border-[var(--border)] bg-[var(--panel)] p-2" aria-label="Particles" aria-busy={saving > 0}>
+    <aside className="gauge-side" aria-label="Particles" aria-busy={saving > 0}>
       <SidebarSearch nodes={nodes} look={look}>
-        <ul>{tree.map((t) => renderItem(t, 0, null, colours.get(t.id)!))}</ul>
+        <ul>{tree.map((t) => renderItem(t, null, colours.get(t.id)!))}</ul>
       </SidebarSearch>
       <button
         onClick={() => setCreating({ parent: null, kinds: ["field"], fieldOptions: true })}
-        className="mt-2 w-full rounded px-2 py-1 text-left text-sm text-[var(--muted)] hover:bg-[var(--chip)]"
+        className="mt-2.5 flex min-h-11 w-full items-center gap-2 rounded-full px-2 text-left hover:bg-[var(--chip)]"
       >
-        + Add field
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.6" strokeDasharray="2 2.1" />
+          <path d="M8 5 V11 M5 8 H11" />
+        </svg>
+        New field
       </button>
       {menu && menuFor && (
         <RowMenu

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { createParticleAction } from "@/app/actions";
 import { KIND_LABEL, kindWord, type ParticleKind } from "@/lib/particles";
 import { FIELD_COLOURS } from "@/lib/theme";
@@ -150,7 +151,7 @@ export function CreateParticleBox({
         </>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-500">
+        <p role="alert" className="text-sm text-[var(--bad)]">
           {error}
         </p>
       )}
@@ -168,11 +169,13 @@ export function CreateParticleBox({
   );
 
   if (inline) return form;
-  return (
+  // On the body, so it is above the page wherever it was opened from.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[18vh]" onMouseDown={(e) => e.target === e.currentTarget && onDone(null)}>
       <div role="dialog" aria-modal="true" aria-labelledby={`${id}-h`} className="w-[min(26rem,92vw)] rounded-lg border border-[var(--border)] bg-[var(--panel)] p-4 text-[var(--ink)] shadow-xl">
         {form}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -64,7 +64,7 @@ export function MathBox({ tex, anchor, onSave, onCancel }: Props) {
         {"html" in preview ? (
           draft.trim() ? <span dangerouslySetInnerHTML={{ __html: preview.html }} /> : <span className="text-sm text-[var(--muted)]">Preview</span>
         ) : (
-          <span className="text-xs text-red-400" title={preview.error}>
+          <span className="text-xs text-[var(--bad)]" title={preview.error}>
             {preview.error.replace(/^KaTeX parse error: /, "")}
           </span>
         )}

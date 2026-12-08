@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { MathBox } from "./math-box";
 import { PdfBlock } from "./file-blocks";
 import { MathView } from "./math";
+import { LatticeBlock } from "./lattice/lattice";
 import { NodeLink } from "./node-link";
 import { ParticlePage } from "./particle-page";
 import { TabBlock, TabsBlock } from "./tabs";
@@ -124,7 +125,7 @@ const Code = createStyleSpecFromTipTapMark(
 // `pdf` must come before the default `file` block: on drop/paste BlockNote uses the first block whose
 // fileBlockAccept matches the file.
 export const schema = BlockNoteSchema.create({
-  blockSpecs: { pdf: PdfBlock(), ...defaultBlockSpecs, equation: Equation(), particlePage: ParticlePage(), tabs: TabsBlock(), tab: TabBlock() },
+  blockSpecs: { pdf: PdfBlock(), ...defaultBlockSpecs, equation: Equation(), particlePage: ParticlePage(), tabs: TabsBlock(), tab: TabBlock(), lattice: LatticeBlock() },
   inlineContentSpecs: { ...defaultInlineContentSpecs, math: InlineMath, nodeLink: NodeLink },
   styleSpecs: { ...defaultStyleSpecs, code: Code },
 });

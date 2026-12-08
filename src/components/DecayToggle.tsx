@@ -29,7 +29,7 @@ export function DecayToggle({ initial }: { initial: boolean }) {
           <span className="block text-[var(--muted)]">Particles you haven’t opened for months fade, until you excite them.</span>
         </span>
       </label>
-      {error && <p role="alert" className="text-red-500">{error}</p>}
+      {error && <p role="alert" className="text-[var(--bad)]">{error}</p>}
     </div>
   );
 }

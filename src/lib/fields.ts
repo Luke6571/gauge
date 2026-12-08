@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { freshness, isDecaying } from "./halflife";
 import { syncTextLinks } from "./links";
 import { deleteNote } from "./notes";
 import { byOrder } from "./order";
@@ -80,13 +81,15 @@ export type FieldCard = {
   colour: string | null;
   hidden: boolean;
   counts: FieldContents["counts"];
+  /** Its hadrons (with their quarks) and leptons, in order. `old`: decaying. */
+  kids: { id: string; title: string; kind: "hadron" | "lepton"; old: boolean; quarks: { id: string; title: string; old: boolean }[] }[];
 };
 
-/** Every field, in order, with how many of each kind it holds (one query). */
-export async function universe(sb: SupabaseClient): Promise<FieldCard[]> {
-  const { data, error } = await sb.from("nodes").select("id, title, level, parent_id, sort_order, description, colour, hidden");
+/** Every field, in order, with what it holds (one query). With `decayAt`, particles that have decayed by then are `old`. */
+export async function universe(sb: SupabaseClient, decayAt: Date | null = null): Promise<FieldCard[]> {
+  const { data, error } = await sb.from("nodes").select("id, title, level, parent_id, sort_order, description, colour, hidden, excited_at");
   if (error) throw error;
-  const rows = (data ?? []) as (Row & { description: string | null; colour: string | null; hidden: boolean | null })[];
+  const rows = (data ?? []) as (Row & { description: string | null; colour: string | null; hidden: boolean | null; excited_at?: string | null })[];
   const byId = new Map(rows.map((r) => [r.id, r]));
   const fieldOf = (r: Row): string | null => {
     let cur: Row | undefined = r;
@@ -96,6 +99,8 @@ export async function universe(sb: SupabaseClient): Promise<FieldCard[]> {
     }
     return null;
   };
+  const old = (r: (typeof rows)[number]) => !!decayAt && !!r.excited_at && isDecaying(freshness(r.excited_at, decayAt));
+  const within = (id: string) => rows.filter((r) => r.parent_id === id).sort(byOrder);
   const cards = new Map<string, FieldCard>();
   for (const f of rows.filter((r) => r.level === "field").sort(byOrder)) {
     cards.set(f.id, {
@@ -105,6 +110,19 @@ export async function universe(sb: SupabaseClient): Promise<FieldCard[]> {
       colour: f.colour ?? null,
       hidden: !!f.hidden,
       counts: { hadrons: 0, quarks: 0, leptons: 0, neutrinos: 0 },
+      kids: within(f.id).flatMap((k) =>
+        k.level === "topic" || k.level === "concept"
+          ? [
+              {
+                id: k.id,
+                title: k.title,
+                kind: k.level === "topic" ? ("hadron" as const) : ("lepton" as const),
+                old: old(k),
+                quarks: k.level === "topic" ? within(k.id).filter((q) => q.level === "concept").map((q) => ({ id: q.id, title: q.title, old: old(q) })) : [],
+              },
+            ]
+          : [],
+      ),
     });
   }
   for (const r of rows) {

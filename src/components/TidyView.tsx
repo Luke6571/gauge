@@ -51,7 +51,7 @@ export function TidyView({ state }: { state: Tidy }) {
                       Into words
                     </button>
                   )}
-                  <button disabled={pending} aria-label={`Delete ${h.source.title} → ${h.target.title}`} onClick={() => act(() => deleteHandMadeAction([h.id]))} className="rounded px-2 py-0.5 text-xs text-red-600 hover:bg-red-500/10">
+                  <button disabled={pending} aria-label={`Delete ${h.source.title} → ${h.target.title}`} onClick={() => act(() => deleteHandMadeAction([h.id]))} className="rounded px-2 py-0.5 text-xs text-[var(--bad)] hover:bg-red-500/10">
                     Delete
                   </button>
                 </span>
@@ -76,7 +76,7 @@ export function TidyView({ state }: { state: Tidy }) {
                 <button onClick={() => setConfirming(false)} className="px-2 text-[var(--muted)]">Keep</button>
               </span>
             ) : (
-              <button disabled={pending} onClick={() => setConfirming(true)} className="rounded border border-red-500/60 px-3 py-1.5 text-sm text-red-600">
+              <button disabled={pending} onClick={() => setConfirming(true)} className="rounded border border-red-500/60 px-3 py-1.5 text-sm text-[var(--bad)]">
                 Delete all
               </button>
             )}
@@ -105,7 +105,7 @@ export function TidyView({ state }: { state: Tidy }) {
           </button>
         </section>
       )}
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-[var(--bad)]">{error}</p>}
     </div>
   );
 }

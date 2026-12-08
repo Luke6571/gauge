@@ -55,7 +55,7 @@ export function FileUpload({ nodeId }: { nodeId: string }) {
           <div className="h-2 rounded bg-[var(--accent)]" style={{ width: `${Math.round(progress * 100)}%` }} />
         </div>
       )}
-      {error && <p role="alert" className="mt-2 text-red-600">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-[var(--bad)]">{error}</p>}
     </div>
   );
 }

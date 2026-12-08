@@ -25,6 +25,7 @@ import { ensureNeutrinoLines, ensureQuarkBlocks, pageBlock } from "@/lib/note-bl
 import { ensureTabsShape, tabsBlock } from "@/lib/tabs-shape";
 import { ParticlesContext, type ParticleInfo } from "./particle-page";
 import { toPlainText } from "./plain-text";
+import { newLattice } from "@/lib/lattice/model";
 import { schema, type GaugeEditor } from "./schema";
 import { findSuggestionRange, setSuggestions, suggestionsPlugin, type OpenSuggestion, type PendingSuggestion } from "./suggestions";
 import { useAutosave } from "./use-autosave";
@@ -32,7 +33,7 @@ import { useUnsavedGuard } from "./use-unsaved-guard";
 import { useTheme } from "../use-theme";
 import { ContentsStrip } from "./contents-strip";
 import { TabsKeys } from "./tabs";
-import { EquationIcon, InlineMathIcon, PdfIcon, TabsIcon } from "./icons";
+import { EquationIcon, InlineMathIcon, LatticeIcon, PdfIcon, TabsIcon } from "./icons";
 import { ParticleGlyph } from "../ParticleGlyph";
 
 type SaveState = "saved" | "unsaved" | "saving" | "error" | "conflict";
@@ -118,6 +119,14 @@ function mathItems(editor: GaugeEditor) {
         else editor.insertBlocks([b as never], here, "after");
         editor.setTextCursorPosition(b.children[0].children[0].id, "start");
       },
+    },
+    {
+      title: "Lattice",
+      icon: LatticeIcon,
+      subtext: "A table with observables, sorting and filters",
+      aliases: ["lattice", "table", "database", "observable"],
+      group: "Basic blocks",
+      onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type: "lattice", props: { data: JSON.stringify(newLattice()) } }),
     },
     {
       title: "Equation",
@@ -307,7 +316,7 @@ export function NoteEditor({
       {contents && <ContentsStrip doc={doc} />}
       <span className="absolute -top-6 right-4 text-xs text-[var(--muted)]" aria-live="polite">
         {state === "conflict" ? (
-          <span className="text-amber-500">
+          <span className="text-[var(--warn)]">
             {PAGE_CHANGED}{" "}
             <button className="underline" onClick={() => window.location.reload()}>
               Reload
@@ -410,7 +419,7 @@ export function NoteEditor({
             <p className="font-medium">Link to {open.suggestion.targetTitle}</p>
             {open.suggestion.rationale && <p className="mt-1 text-[var(--muted)]">{open.suggestion.rationale}</p>}
             <div className="mt-3 flex gap-2">
-              <button className="rounded bg-violet-600 px-3 py-1 text-white" onClick={() => acceptSuggestion(open)}>
+              <button className="rounded-full bg-[var(--ink)] px-3 py-1 text-[var(--bg)]" onClick={() => acceptSuggestion(open)}>
                 ✓ Accept
               </button>
               <button className="rounded border border-[var(--border)] px-3 py-1" onClick={() => rejectSuggestion(open)}>
@@ -452,7 +461,7 @@ function NameBox({ label, placeholder, style, onSubmit, onClose }: { label: stri
         }}
         className="w-full rounded border border-[var(--border)] bg-transparent px-2 py-1 outline-none"
       />
-      {error && <p role="alert" className="pt-1 text-red-600">{error}</p>}
+      {error && <p role="alert" className="pt-1 text-[var(--bad)]">{error}</p>}
     </div>
   );
 }

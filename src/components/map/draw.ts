@@ -1,7 +1,7 @@
-import { lineTrim, toScreen, toWorld, type Camera } from "@/lib/map/camera";
+import { lineTrim, toScreen, type Camera } from "@/lib/map/camera";
 import { feynPoints, SHAPE_OF } from "@/lib/map/feynman";
-import type { Scene, SceneInteraction, SceneNode } from "@/lib/map/physics";
-import { gridLevels, rippleSources, warp, type RippleSource } from "@/lib/map/vacuum";
+import type { Particle, Scene, SceneInteraction, SceneNode } from "@/lib/map/physics";
+import { STEP, type MapLines } from "@/lib/map/lines";
 import { symbolText } from "@/lib/symbol";
 import { fieldColour, type MapTokens, type Theme } from "@/lib/theme";
 
@@ -9,7 +9,6 @@ export type Look = { theme: Theme; tokens: MapTokens; fonts: { serif: string; sa
 export type DrawState = { focus: string | null; neighbours: Set<string> | null; /** The line under the pointer, by key. */ line: string | null; time: number };
 export type View = { w: number; h: number; dpr: number };
 
-const PHASE_SPEED = 3.7; // rad/s
 const RING_CYCLE = 3.6; // s
 const CULL = 200; // px beyond the view still drawn
 const DIM = 0.25;
@@ -19,7 +18,7 @@ type Ctx = CanvasRenderingContext2D;
 type Pt = { sx: number; sy: number };
 
 /** Draws one frame of the field map. */
-export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look: Look, state: DrawState): void {
+export function drawScene(ctx: Ctx, scene: Scene, lines: MapLines, cam: Camera, view: View, look: Look, state: DrawState): void {
   const { w, h } = view;
   const t = look.tokens;
   const col = (n: SceneNode) => fieldColour(n.fieldColour, n.fieldIndex, look.theme);
@@ -39,74 +38,46 @@ export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look:
 
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.globalAlpha = 1;
-  ctx.fillStyle = t.bg;
-  ctx.fillRect(0, 0, w, h);
-
-  // ── The vacuum
-  const fieldsForRipples = (scene.depth === 0 ? scene.nodes : scene.regions).map((n) => ({ ...at.get(n.id)!, energy: Math.max(0.4, n.energy) }));
+  ctx.clearRect(0, 0, w, h);
+  const colours = new Map([...scene.regions, ...scene.nodes].map((n) => [n.field, col(n)]));
+  drawLines(ctx, lines, cam, view, colours, scene.depth);
   const focusPt = state.focus ? at.get(state.focus) : undefined;
-  const sources = rippleSources(
-    fieldsForRipples.map((f) => ({ x: f.sx, y: f.sy, energy: f.energy })),
-    focusPt ? { x: focusPt.sx, y: focusPt.sy } : null,
-    view,
-  );
-  drawVacuum(ctx, cam, view, t.lattice, sources, state.time * PHASE_SPEED);
-
-  // ── Field regions (Hadrons scale and finer) or field cores (Fields scale)
-  for (const r of scene.regions) {
-    const p = at.get(r.id)!;
-    const rad = r.radius * cam.k * (1 + 0.03 * Math.sin(state.time * 0.8));
-    if (!onScreen(p, rad)) continue;
-    glow(ctx, p.sx, p.sy, rad, col(r), 0.3);
-  }
-  if (scene.depth === 0) {
-    for (const n of scene.nodes) {
-      const p = at.get(n.id)!;
-      if (!onScreen(p, 200)) continue;
-      ctx.globalAlpha = bright(n);
-      glow(ctx, p.sx, p.sy, (90 + 110 * n.energy) * (1 + 0.04 * Math.sin(state.time * 0.8)), col(n), 0.55);
-    }
-  }
-
-  // ── Hadron bodies
   const resolved = scene.depth >= 2;
+
+  // ── Hadrons: a dotted bag; once its quarks show, gluons hold them
   for (const n of scene.nodes) {
     if (n.particle !== "hadron") continue;
     const p = at.get(n.id)!;
     const r = n.radius * cam.k;
     if (!onScreen(p, r)) continue;
     const c = col(n);
-    ctx.globalAlpha = bright(n);
-    circle(ctx, p.sx, p.sy, r);
-    ctx.fillStyle = withAlpha(c, resolved ? 0.05 : 0.13);
-    ctx.fill();
-    if (resolved) {
-      ctx.save();
-      ctx.shadowColor = c;
-      ctx.shadowBlur = 14;
-      ctx.strokeStyle = withAlpha(c, 0.35);
-      ctx.lineWidth = 5;
-      circle(ctx, p.sx, p.sy, r);
-      ctx.stroke();
-      ctx.restore();
-      ctx.setLineDash([2, 5]);
-      ctx.strokeStyle = withAlpha(c, 0.6);
-      ctx.lineWidth = 1;
-    } else {
-      ctx.strokeStyle = withAlpha(c, 0.9);
-      ctx.lineWidth = 1.6;
-    }
+    ctx.globalAlpha = bright(n) * 0.85;
+    ctx.strokeStyle = c;
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([2, 5]);
     circle(ctx, p.sx, p.sy, r);
     ctx.stroke();
     ctx.setLineDash([]);
-    if (!resolved) {
-      // Its quarks, folded inside, orbiting.
-      for (let i = 0; i < n.children; i++) {
-        const a = -Math.PI / 2 + (2 * Math.PI * i) / n.children + state.time * 0.3 * (i % 2 ? 1 : -1);
-        circle(ctx, p.sx + 0.68 * r * Math.cos(a), p.sy + 0.68 * r * Math.sin(a), 2.6);
-        ctx.fillStyle = c;
-        ctx.fill();
-      }
+    if (resolved) continue;
+    // Its quarks, folded inside, orbiting.
+    for (let i = 0; r > 16 && i < n.children; i++) {
+      const a = -Math.PI / 2 + (2 * Math.PI * i) / n.children + state.time * 0.3 * (i % 2 ? 1 : -1);
+      circle(ctx, p.sx + r * Math.cos(a), p.sy + r * Math.sin(a), 2.6);
+      ctx.fillStyle = c;
+      ctx.fill();
+    }
+  }
+  if (resolved) {
+    for (const n of scene.nodes) {
+      const hub = n.particle === "quark" ? at.get(n.parent_id ?? "") : undefined;
+      const p = at.get(n.id)!;
+      if (!hub || !onScreen(p) || Math.hypot(hub.sx - p.sx, hub.sy - p.sy) < 34) continue;
+      ctx.globalAlpha = bright(n) * 0.45;
+      ctx.strokeStyle = col(n);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      feynPoints("gluon", hub.sx, hub.sy, p.sx, p.sy, 14, 10).forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.stroke();
     }
   }
 
@@ -127,122 +98,127 @@ export function drawScene(ctx: Ctx, scene: Scene, cam: Camera, view: View, look:
     ctx.globalAlpha = 1;
   }
 
-  // ── Particles and their labels
-  for (const n of scene.nodes) {
-    const p = at.get(n.id)!;
-    if (!onScreen(p) || n.particle === "hadron" || n.particle === "field") continue;
-    const c = col(n);
-    ctx.globalAlpha = bright(n);
-    if (n.particle === "neutrino") {
-      circle(ctx, p.sx, p.sy, 2.6);
-      ctx.fillStyle = t.bg;
-      ctx.fill();
-      ctx.strokeStyle = c;
-      ctx.lineWidth = 1.2;
+  // ── At the Fields scale, what each field holds is only a dot
+  const dot = (x: number, y: number, r: number, kind: Particle) => {
+    ctx.fillStyle = t.bg;
+    circle(ctx, x, y, r + 4);
+    ctx.fill();
+    ctx.fillStyle = ctx.strokeStyle = t.ink;
+    ctx.lineWidth = 1.6;
+    circle(ctx, x, y, r);
+    if (kind === "neutrino") ctx.stroke();
+    else ctx.fill();
+    if (kind === "lepton") {
+      circle(ctx, x, y, r + 5);
       ctx.stroke();
-      text(ctx, label(n), p.sx + 7, p.sy + 4, font(400, 11.5, look.fonts.serif, true), t.muted, "left");
-    } else if (n.particle === "lepton") {
-      circle(ctx, p.sx, p.sy, 12);
-      ctx.fillStyle = withAlpha(c, 0.1);
-      ctx.fill();
-      circle(ctx, p.sx, p.sy, 7.5);
-      ctx.strokeStyle = c;
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-      circle(ctx, p.sx, p.sy, 4);
-      ctx.fillStyle = c;
-      ctx.fill();
-      text(ctx, label(n), p.sx + 16, p.sy + 4, font(500, 12, look.fonts.sans), t.ink, "left");
-    } else {
-      circle(ctx, p.sx, p.sy, 3.8);
-      ctx.fillStyle = c;
-      ctx.fill();
-      const hub = at.get(n.parent_id ?? "");
-      const a = hub ? Math.atan2(p.sy - hub.sy, p.sx - hub.sx) : 0;
-      const cx = Math.cos(a);
-      const align: CanvasTextAlign = cx > 0.3 ? "left" : cx < -0.3 ? "right" : "center";
-      const tx = align === "left" ? p.sx + 9 : align === "right" ? p.sx - 9 : p.sx;
-      const ty = align !== "center" ? p.sy + 4 : Math.sin(a) < 0 ? p.sy - 10 : p.sy + 18;
-      text(ctx, label(n), tx, ty, font(500, 11, look.fonts.sans), t.ink, align);
+    }
+  };
+  if (scene.depth === 0) {
+    for (const c of lines.centres) {
+      const [x, y] = toScreen(cam, c.x, c.y, w, h);
+      if (c.kind === "field" || at.has(c.id) || !onScreen({ sx: x, sy: y })) continue;
+      ctx.globalAlpha = c.freshness * (state.neighbours && !state.neighbours.has(c.field) ? DIM : 1);
+      dot(x, y, c.kind === "lepton" ? 3.4 : 4.4, c.kind);
     }
   }
 
-  // ── Hadron names (on top of everything inside them)
-  for (const n of scene.nodes) {
-    if (n.particle !== "hadron") continue;
-    const p = at.get(n.id)!;
-    const r = n.radius * cam.k;
-    if (!onScreen(p, r)) continue;
-    ctx.globalAlpha = bright(n);
-    if (resolved) {
-      text(ctx, label(n), p.sx - r * 0.72, p.sy - r * 0.72 - 4, font(600, 14, look.fonts.serif), col(n), "right");
-    } else {
-      text(ctx, label(n), p.sx, p.sy + 4, font(600, 16, look.fonts.serif), t.ink, "center");
-      if (r > 40) text(ctx, `${n.children} ${n.children === 1 ? "quark" : "quarks"}`, p.sx, p.sy + 20, font(400, 10, look.fonts.mono), t.muted, "center");
-    }
-  }
-
-  // ── Field names
-  ctx.globalAlpha = 1;
+  // ── Field names, under the particles once those show
+  ctx.lineJoin = "round";
+  ctx.textBaseline = "middle";
+  const narrow = Math.max(0.5, Math.min(1, w / 1000));
   for (const r of scene.regions) {
     const p = at.get(r.id)!;
     if (!onScreen(p, r.radius * cam.k)) continue;
-    ctx.globalAlpha = 0.85;
-    text(ctx, label(r), p.sx, p.sy + 8, font(600, 26, look.fonts.serif), col(r), "center");
+    ctx.globalAlpha = scene.depth === 1 ? 0.95 : 0.4;
+    halo(ctx, label(r), p.sx, p.sy, font(400, 38 * narrow, look.fonts.serif), t.ink, t.bg, 12);
   }
-  if (scene.depth === 0) {
-    for (const n of scene.nodes) {
-      const p = at.get(n.id)!;
-      if (!onScreen(p)) continue;
-      ctx.globalAlpha = bright(n);
-      circle(ctx, p.sx, p.sy, 15);
-      ctx.fillStyle = col(n);
-      ctx.fill();
-      circle(ctx, p.sx, p.sy, 22);
-      ctx.strokeStyle = withAlpha(col(n), 0.5);
-      ctx.lineWidth = 1;
+  const named: [number, number, number][] = [];
+  for (const n of scene.nodes) {
+    if (n.particle !== "field") continue;
+    const p = at.get(n.id)!;
+    if (!onScreen(p)) continue;
+    ctx.globalAlpha = bright(n);
+    // Names that would cover each other step apart.
+    ctx.font = font(400, 38 * narrow, look.fonts.serif);
+    const wide = ctx.measureText(label(n)).width;
+    let y = p.sy;
+    for (let k = 0; k < 6 && named.some(([x, ty, tw]) => Math.abs(x - p.sx) < (wide + tw) / 2 + 12 && Math.abs(ty - y) < 46 * narrow); k++) y += 48 * narrow;
+    named.push([p.sx, y, wide]);
+    halo(ctx, label(n), p.sx, y, font(400, 38 * narrow, look.fonts.serif), t.ink, t.bg, 14);
+  }
+
+  // ── Particles and their names; a name that would cover another is left out
+  const rank: Record<Particle, number> = { field: 0, hadron: 1, lepton: 1, quark: 2, neutrino: 3 };
+  const taken: [number, number, number][] = [];
+  for (const n of [...scene.nodes].sort((a, b) => Number(b.id === state.focus) - Number(a.id === state.focus) || rank[a.particle] - rank[b.particle])) {
+    const p = at.get(n.id)!;
+    if (n.particle === "field" || !onScreen(p)) continue;
+    const R = { hadron: 6 + 1.5 * Math.min(2, scene.depth), lepton: 4 + 1.5 * Math.min(2, scene.depth), quark: 4.6, neutrino: 3.4 }[n.particle];
+    ctx.globalAlpha = bright(n);
+    dot(p.sx, p.sy, R, n.particle);
+    if (n.id === state.focus) {
+      circle(ctx, p.sx, p.sy, R + 9);
       ctx.stroke();
-      text(ctx, label(n), p.sx, p.sy + 50, font(600, 24, look.fonts.serif), t.ink, "center");
     }
+    const size = rank[n.particle] === 1 ? 20 : n.particle === "quark" ? 17 : 15;
+    const f = font(rank[n.particle] === 1 ? 600 : 400, size, look.fonts.serif, n.particle === "neutrino");
+    ctx.font = f;
+    const name = label(n);
+    const wide = ctx.measureText(name).width;
+    const off = R + (n.particle === "lepton" ? 6 : 1);
+    const spot = [
+      [p.sx, p.sy + off + size * 0.9],
+      [p.sx, p.sy - off - size * 0.8],
+      [p.sx + off + 10 + wide / 2, p.sy],
+      [p.sx - off - 10 - wide / 2, p.sy],
+    ].find(([x, y]) => !taken.some(([tx, ty, tw]) => Math.abs(x - tx) < (wide + tw) / 2 + 8 && Math.abs(y - ty) < 23));
+    if (!spot) continue;
+    taken.push([spot[0], spot[1], wide]);
+    halo(ctx, name, spot[0], spot[1], f, rank[n.particle] === 1 ? t.ink : col(n), t.bg, 8);
   }
+  ctx.textBaseline = "alphabetic";
   ctx.globalAlpha = 1;
 }
 
-function drawVacuum(ctx: Ctx, cam: Camera, view: View, colour: string, sources: RippleSource[], phase: number) {
-  const { w, h } = view;
-  const [x0, y0] = toWorld(cam, -40, -40, w, h);
-  const [x1, y1] = toWorld(cam, w + 40, h + 40, w, h);
-  const levels = gridLevels(cam.k);
-  ctx.strokeStyle = colour;
-  levels.forEach((lv, li) => {
-    const coarser = li > 0 ? levels[li - 1].step : 0;
-    const sample = li === levels.length - 1 ? 18 : 9;
-    // Faint levels are drawn straight: bending them costs the most and shows the least.
-    const bend = lv.alpha >= 0.3 ? sources : [];
-    ctx.globalAlpha = lv.alpha;
-    ctx.lineWidth = li === levels.length - 1 && levels.length > 2 ? 0.7 : 1;
-    ctx.beginPath();
-    const line = (fx: (s: number) => [number, number], len: number) => {
-      for (let s = -40; s <= len + 40; s += sample) {
-        const [px, py] = fx(s);
-        const [qx, qy] = bend.length ? warp(px, py, bend, phase) : [px, py];
-        if (s === -40) ctx.moveTo(qx, qy);
-        else ctx.lineTo(qx, qy);
+/** The field lines, dotted; kept as a picture until the view, the lines or the theme change. */
+let kept: { key: string; lines: MapLines | null; canvas: HTMLCanvasElement } | null = null;
+function drawLines(ctx: Ctx, lines: MapLines, cam: Camera, view: View, colours: Map<string, string>, depth: number) {
+  const { w, h, dpr } = view;
+  const key = [cam.cx, cam.cy, cam.k, w, h, dpr, depth, ...colours.values()].join();
+  if (!kept || kept.key !== key || kept.lines !== lines) {
+    const canvas = kept?.canvas ?? document.createElement("canvas");
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    const c = canvas.getContext("2d");
+    if (!c) return;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const near = Math.min(2, depth);
+    c.lineCap = "round";
+    c.lineWidth = 2 + 0.3 * near;
+    c.setLineDash([0, 6 + 1.5 * near]);
+    const reach = STEP * 15 * cam.k;
+    const skip = Math.max(1, Math.floor(4 / (STEP * cam.k)));
+    for (const p of lines.pieces) {
+      if (p.points.length < 2) continue;
+      const [x, y] = toScreen(cam, p.points[0][0], p.points[0][1], w, h);
+      if (x < -reach || y < -reach || x > w + reach || y > h + reach) continue;
+      c.globalAlpha = p.alpha * (p.own ? 0.5 + 0.2 * near : 0.9) * (depth > 1 ? 0.65 : 1);
+      c.strokeStyle = colours.get(p.field) ?? "#888888";
+      c.lineDashOffset = p.from * cam.k;
+      c.beginPath();
+      c.moveTo(x, y);
+      const last = p.points.length - 1;
+      for (let i = Math.min(skip, last); ; i = Math.min(i + skip, last)) {
+        c.lineTo(...toScreen(cam, p.points[i][0], p.points[i][1], w, h));
+        if (i === last) break;
       }
-    };
-    for (let gx = Math.ceil(x0 / lv.step) * lv.step; gx <= x1; gx += lv.step) {
-      if (coarser && Math.abs(gx % coarser) < 1e-6) continue;
-      const sx = (gx - cam.cx) * cam.k + w / 2;
-      line((s) => [sx, s], h);
+      c.stroke();
     }
-    for (let gy = Math.ceil(y0 / lv.step) * lv.step; gy <= y1; gy += lv.step) {
-      if (coarser && Math.abs(gy % coarser) < 1e-6) continue;
-      const sy = (gy - cam.cy) * cam.k + h / 2;
-      line((s) => [s, sy], w);
-    }
-    ctx.stroke();
-  });
-  ctx.globalAlpha = 1;
+    kept = { key, lines, canvas };
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(kept.canvas, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
 function drawInteraction(
@@ -300,7 +276,7 @@ function drawInteraction(
     ctx.strokeStyle = look.tokens.border;
     ctx.lineWidth = 1;
     ctx.stroke();
-    text(ctx, `×${i.weight}`, mx, my + 3.5, `500 10px ${look.fonts.mono}`, look.tokens.ink, "center");
+    text(ctx, `×${i.weight}`, mx, my + 3.5, `500 11px ${look.fonts.sans}`, look.tokens.ink, "center");
   }
   ctx.globalAlpha = 1;
 }
@@ -314,14 +290,15 @@ function circle(ctx: Ctx, x: number, y: number, r: number) {
   ctx.arc(x, y, Math.max(0, r), 0, Math.PI * 2);
 }
 
-function glow(ctx: Ctx, x: number, y: number, r: number, colour: string, strength: number) {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, Math.max(1, r));
-  g.addColorStop(0, withAlpha(colour, strength));
-  g.addColorStop(0.35, withAlpha(colour, strength * 0.3));
-  g.addColorStop(1, withAlpha(colour, 0));
-  ctx.fillStyle = g;
-  circle(ctx, x, y, r);
-  ctx.fill();
+/** Words with a rim of the ground round them, so lines behind don't cross them. */
+function halo(ctx: Ctx, s: string, x: number, y: number, f: string, colour: string, ground: string, rim: number) {
+  ctx.font = f;
+  ctx.textAlign = "center";
+  ctx.strokeStyle = ground;
+  ctx.lineWidth = rim;
+  ctx.strokeText(s, x, y);
+  ctx.fillStyle = colour;
+  ctx.fillText(s, x, y);
 }
 
 function text(ctx: Ctx, s: string, x: number, y: number, f: string, colour: string, align: CanvasTextAlign) {
@@ -329,10 +306,4 @@ function text(ctx: Ctx, s: string, x: number, y: number, f: string, colour: stri
   ctx.fillStyle = colour;
   ctx.textAlign = align;
   ctx.fillText(s, x, y);
-}
-
-/** "#rrggbb" + alpha → rgba(). */
-export function withAlpha(hex: string, a: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }

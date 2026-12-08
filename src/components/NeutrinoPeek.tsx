@@ -45,10 +45,10 @@ export function NeutrinoPeek({ id, title, font, onClose }: { id: string; title?:
       data-font={font}
       role="dialog"
       aria-label={data?.node.title ?? title ?? "Neutrino"}
-      className="fixed bottom-0 right-0 top-14 z-40 flex w-[min(560px,92vw)] flex-col border-l border-[var(--border)] bg-[var(--bg)] text-[var(--ink)] shadow-2xl"
+      className="fixed bottom-0 right-0 top-16 z-40 flex w-[min(560px,92vw)] flex-col border-l border-[var(--border)] bg-[var(--bg)] text-[var(--ink)] shadow-2xl"
     >
-      <div className="flex items-center justify-between border-b border-[var(--border)] px-6 py-2 font-mono text-xs uppercase tracking-wide text-[var(--muted)]">
-        <span>Neutrino{data?.node.parentTitle ? ` · in ${data.node.parentTitle}` : ""}</span>
+      <div className="flex items-center justify-between border-b border-[var(--border)] px-6 py-2 text-sm text-[var(--muted)]">
+        <span>Neutrino{data?.node.parentTitle ? ` in ${data.node.parentTitle}` : ""}</span>
         <span className="flex items-center gap-1">
           <PageMenu id={id} title={data?.node.title ?? title ?? "neutrino"} />
           <button type="button" aria-label="Close" onClick={onClose} className="px-1 text-base hover:text-[var(--ink)]">
@@ -57,7 +57,7 @@ export function NeutrinoPeek({ id, title, font, onClose }: { id: string; title?:
         </span>
       </div>
       <div className="flex-1 space-y-3 overflow-y-auto px-6 py-4">
-        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        {error && <p role="alert" className="text-sm text-[var(--bad)]">{error}</p>}
         {!data && !error && (
           <>
             {title && <p className="gauge-title text-3xl font-semibold">{title}</p>}
@@ -66,7 +66,7 @@ export function NeutrinoPeek({ id, title, font, onClose }: { id: string; title?:
         )}
         {data && (
           <>
-            <NodeTitle key={`peek-title-${id}`} id={id} title={data.node.title} symbol={data.node.symbol} />
+            <NodeTitle key={`peek-title-${id}`} id={id} title={data.node.title} symbol={data.node.symbol} small />
             <Interactions key={`peek-int-${id}`} nodeId={id} initial={data.interactions} />
             <div className="-mx-6 pt-2">
               <NoteEditor key={data.page.id} here={data.here} noteId={data.page.id} nodeId={id} initialContent={data.page.content} existing={data.existing} updatedAt={data.page.updated_at} />

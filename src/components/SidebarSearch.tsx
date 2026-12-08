@@ -37,7 +37,7 @@ export function SidebarSearch({ nodes, look, children }: { nodes: GraphNode[]; l
             router.push(`/node/${found[at].id}`);
           }
         }}
-        className="mb-2 w-full rounded-md border border-[var(--border)] bg-[var(--chip)] px-2.5 py-1.5 text-sm text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--accent)]"
+        className="mb-2 w-full rounded-full border border-transparent bg-[var(--chip)] px-3.5 py-1.5 text-[15px] text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--accent)]"
       />
       {!found ? (
         children

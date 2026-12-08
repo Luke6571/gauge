@@ -4,7 +4,7 @@ import { childLevel } from "@/lib/levels";
 import { createNode } from "@/lib/nodes";
 import { saveNote } from "@/lib/notes";
 import type { GraphNode, NodeLevel } from "@/lib/types";
-import { findPhrase, wrapPhrase } from "./wrap";
+import { findPhrase, sentenceAround, wrapPhrase } from "./wrap";
 
 type Node = { id: string; title: string; level: NodeLevel; parent_id: string | null };
 type Evidence = { phrase?: string; blockId?: string; targetBlockId?: string };
@@ -118,6 +118,8 @@ export type PendingLink = {
   targetBlockId: string;
   rationale: string;
   stillThere: boolean;
+  /** The words, in the sentence they come from. */
+  sentence: { before: string; phrase: string; after: string };
 };
 export type PendingPage = { id: string; title: string; parentId: string | null; parentTitle: string | null; level: NodeLevel; rationale: string };
 
@@ -152,6 +154,7 @@ export async function listPending(sb: SupabaseClient, sourceId?: string): Promis
         targetBlockId: l.evidence?.targetBlockId ?? "",
         rationale: l.rationale ?? "",
         stillThere: findPhrase(contents.get(l.source_id) as never, l.evidence?.phrase ?? ""),
+        sentence: sentenceAround(contents.get(l.source_id) as never, l.evidence?.blockId || null, l.evidence?.phrase ?? ""),
       })),
     pages: pages.map((p) => ({
       id: p.id,

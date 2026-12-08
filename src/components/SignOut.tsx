@@ -27,9 +27,9 @@ export function SignOut({ go = load }: { go?: (url: string) => void }) {
   }
 
   return (
-    <div className="flex items-center gap-2 text-sm">
-      {error && <p role="alert" className="text-red-500">{error}</p>}
-      <button type="button" disabled={busy} onClick={() => void signOut()} className="whitespace-nowrap rounded-md px-3 py-2 text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-40">
+    <div className="flex items-center gap-2">
+      {error && <p role="alert" className="text-[var(--bad)]">{error}</p>}
+      <button type="button" disabled={busy} onClick={() => void signOut()} className="whitespace-nowrap min-h-11 px-1 text-[var(--muted)] hover:text-[var(--ink)] disabled:opacity-40">
         Log out
       </button>
     </div>

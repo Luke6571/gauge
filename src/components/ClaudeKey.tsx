@@ -59,7 +59,7 @@ export function ClaudeKey({ madeAt }: { madeAt: string | null }) {
           </button>
         )}
       </div>
-      {error && <p role="alert" className="text-red-500">{error}</p>}
+      {error && <p role="alert" className="text-[var(--bad)]">{error}</p>}
     </div>
   );
 }

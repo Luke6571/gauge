@@ -3,33 +3,49 @@
 
 :root,
 [data-theme="dark"] {
-  --bg: #080b11;
-  --ink: #e6e9ef;
-  --muted: #8e96a8;
-  --border: rgba(230, 233, 239, 0.1);
-  --chip: rgba(230, 233, 239, 0.06);
-  --panel: rgba(12, 16, 24, 0.84);
-  --accent: #4fc3e0;
-  --page: #080b11;
-  --menu: #141a24;
-  --link: #8fb8ff;
-  --link-bg: rgb(111 160 255 / 0.16);
-  --shadow: rgb(0 0 0 / 0.5);
+  /* Gold foil */
+  --bg: #222a31;
+  --glow: #35404a;
+  --ink: #f3f1ec;
+  --muted: #b9bdbf;
+  --border: rgba(243, 241, 236, 0.16);
+  --chip: rgba(243, 241, 236, 0.08);
+  --panel: rgba(34, 42, 49, 0.88);
+  --accent: #e9c97f;
+  --page: #222a31;
+  --menu: #2d3740;
+  --link: #9cc8ea;
+  --link-bg: rgb(156 200 234 / 0.14);
+  --warn: #e9c97f;
+  --bad: #f2aba3;
+  --line-strong: #e9c97f;
+  --line-em: #9cc8ea;
+  --line-weak: #f2aba3;
+  --line-higgs: #b9bdbf;
+  --shadow: rgb(0 0 0 / 0.4);
   color-scheme: dark;
 }
 [data-theme="light"] {
-  --bg: #f4f3ee;
-  --ink: #15171d;
-  --muted: #575d6b;
-  --border: rgba(21, 23, 29, 0.12);
-  --chip: rgba(21, 23, 29, 0.04);
-  --panel: rgba(252, 251, 248, 0.9);
-  --accent: #0b7895;
-  --page: #fff;
-  --menu: #fff;
-  --link: rgb(29 78 216);
-  --link-bg: rgb(37 99 235 / 0.1);
-  --shadow: rgb(21 23 29 / 0.14);
+  /* Litmus */
+  --bg: #f3d5d3;
+  --glow: #fbe9e6;
+  --ink: #1f2a44;
+  --muted: #4f5670;
+  --border: rgba(31, 42, 68, 0.2);
+  --chip: rgba(31, 42, 68, 0.07);
+  --panel: rgba(243, 213, 211, 0.9);
+  --accent: #22508a;
+  --page: #f3d5d3;
+  --menu: #fbe9e6;
+  --link: #22508a;
+  --link-bg: rgb(34 80 138 / 0.12);
+  --warn: #764e00;
+  --bad: #a0233a;
+  --line-strong: #764e00;
+  --line-em: #22508a;
+  --line-weak: #a0233a;
+  --line-higgs: #4f5670;
+  --shadow: rgb(31 42 68 / 0.18);
   color-scheme: light;
 }
 
@@ -42,7 +58,7 @@
 }
 
 body {
-  background: var(--bg);
+  background: radial-gradient(circle at 60% 55%, var(--glow), transparent 68%) fixed var(--bg);
   color: var(--ink);
   font-family: var(--face-ui);
 }
@@ -67,10 +83,10 @@ body {
 
 /* An AI-suggested link waiting for a yes or no: dotted underline, solid once accepted. */
 .gauge-suggestion {
-  text-decoration: underline dotted #7c3aed 2px;
+  text-decoration: underline dotted var(--accent) 2px;
   text-underline-offset: 3px;
   cursor: pointer;
-  background: rgb(124 58 237 / 0.06);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 /* Field colour swatches: the dark or light shade, whichever ground they sit on. */
@@ -95,19 +111,19 @@ body {
   cursor: pointer;
   border-radius: 3px;
   padding: 0 2px;
-  background: color-mix(in srgb, #A884E0 22%, transparent);
+  background: color-mix(in srgb, var(--line-weak) 22%, transparent);
   color: inherit;
   text-decoration: none;
-  box-shadow: inset 0 -1px 0 color-mix(in srgb, #A884E0 60%, transparent);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--line-weak) 60%, transparent);
 }
 .gauge-neutrino:hover {
-  background: color-mix(in srgb, #A884E0 36%, transparent);
+  background: color-mix(in srgb, var(--line-weak) 36%, transparent);
 }
 
 /* The editor follows the app's theme: BlockNote's colours come from the app's variables. */
 html .bn-root[data-color-scheme] {
   --bn-colors-editor-text: var(--ink);
-  --bn-colors-editor-background: var(--page);
+  --bn-colors-editor-background: transparent;
   --bn-colors-menu-text: var(--ink);
   --bn-colors-menu-background: var(--menu);
   --bn-colors-tooltip-text: var(--page);
@@ -252,4 +268,215 @@ html .bn-editor .node-tabs + .bn-block-group .bn-block-outer:before {
 /* Wide pages (Settings): content pages use the full width instead of a reading column. */
 html[data-wide] .gauge-page {
   max-width: none;
+}
+
+/* Header links: the page you are on is a little bolder. Its bold width is kept for it, so nothing shifts. */
+.gauge-nav {
+  display: inline-grid;
+  align-content: center;
+  min-height: 44px;
+  color: var(--muted);
+}
+.gauge-nav::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+}
+.gauge-nav:hover,
+.gauge-nav[aria-current] {
+  color: var(--ink);
+}
+.gauge-nav[aria-current] {
+  font-weight: 600;
+}
+
+/* The sidebar: what a field holds hangs from a dotted track; a hadron's quarks are bound by a gluon. */
+.gauge-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 34px;
+  padding: 3px 4px 3px 8px;
+  border-radius: 17px;
+}
+.gauge-row:hover {
+  background: color-mix(in srgb, var(--row) 14%, transparent);
+}
+.gauge-row[data-here] {
+  background: color-mix(in srgb, var(--row) 24%, transparent);
+}
+.gauge-in {
+  position: relative;
+  margin-left: 16px;
+  padding-left: 10px;
+}
+.gauge-in::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 2px;
+  bottom: 8px;
+  width: 2px;
+  background: radial-gradient(circle, var(--row) 1px, transparent 1.2px) 0 0 / 2px 6px;
+  opacity: 0.75;
+}
+.gauge-in[data-gluon]::before {
+  left: -6px;
+  width: 12px;
+  background: var(--row);
+  opacity: 0.9;
+  --gluon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='11'%3E%3Cpath d='M9 0 C9 9 1 8 1 5 S9 2 9 11' fill='none' stroke='%23000' stroke-width='1.2'/%3E%3C/svg%3E");
+  -webkit-mask: var(--gluon) repeat-y;
+  mask: var(--gluon) repeat-y;
+}
+
+/* The map's zoom ruler. */
+.gauge-ruler {
+  appearance: none;
+  -webkit-appearance: none;
+  display: block;
+  width: 100%;
+  height: 34px;
+  margin: 0;
+  cursor: pointer;
+  color: var(--ink);
+  background:
+    repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 3.3333%) 0 100% / 100% 9px no-repeat,
+    linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat;
+}
+.gauge-ruler::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 5px;
+  height: 34px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.gauge-ruler::-moz-range-thumb {
+  width: 5px;
+  height: 34px;
+  border: 0;
+  border-radius: 2px;
+  background: currentColor;
+}
+:is(a, button, input[type="range"]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.gauge-side {
+  width: 284px;
+  flex: none;
+  position: sticky;
+  top: 0;
+  height: calc(100vh - 64px);
+  overflow-y: auto;
+  padding: 6px 12px 40px 22px;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, currentColor 30%, transparent) transparent;
+}
+@media (width < 48rem) {
+  .gauge-side {
+    position: static;
+    height: auto;
+    padding-top: 14px;
+    background: var(--bg);
+  }
+}
+
+/* A page: its words, and on a wide screen its interactions in the margin. */
+.gauge-screen {
+  container: screen / inline-size;
+}
+.gauge-note {
+  max-width: 48rem;
+  margin-inline: auto;
+  padding: 20px 1rem 3rem;
+}
+.gauge-note > * + * {
+  margin-top: 0.75rem;
+}
+@media (width >= 48rem) {
+  .gauge-note {
+    padding-inline: 3rem;
+  }
+}
+@container screen (width >= 980px) {
+  html:not([data-wide]) .gauge-note {
+    max-width: 46rem;
+    margin-inline: 0;
+  }
+  html:not([data-wide]) .gauge-margin {
+    position: absolute;
+    left: 46rem;
+    right: 56px;
+    top: 0;
+    margin: 0;
+  }
+  html:not([data-wide]) .gauge-margin > h2 {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  html:not([data-wide]) .gauge-margin > p {
+    margin-top: 190px;
+    max-width: 15rem;
+  }
+  html:not([data-wide]) .gauge-margin li {
+    position: absolute;
+    top: var(--y, 220px);
+    left: 0;
+    right: 0;
+    margin: 0;
+  }
+}
+.gauge-title-big {
+  font-size: clamp(38px, 4.4vw, 60px);
+  font-weight: 400;
+  line-height: 1.22;
+  letter-spacing: -0.015em;
+  color: var(--field-dark, inherit);
+}
+[data-theme="light"] .gauge-title-big {
+  color: var(--field-light, inherit);
+}
+/* A title's box grows with its words. */
+.gauge-grow {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+}
+.gauge-grow::after {
+  content: attr(data-value) " ";
+  visibility: hidden;
+}
+.gauge-grow::after,
+.gauge-grow > textarea {
+  grid-area: 1 / 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.gauge-grow > textarea {
+  resize: none;
+  overflow: hidden;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  outline: none;
+}
+html [data-font="original"] .bn-editor {
+  font-size: 19px;
+  line-height: 1.6;
+}
+html [data-font="original"] .bn-editor [data-content-type="heading"] {
+  --level: 1.75em;
+}
+html [data-font="original"] .bn-editor [data-content-type="heading"][data-level="2"] {
+  --level: 1.4em;
+}
+html [data-font="original"] .bn-editor [data-content-type="heading"][data-level="3"] {
+  --level: 1.15em;
 }

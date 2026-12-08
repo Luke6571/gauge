@@ -17,7 +17,7 @@ const SECTIONS: [string, string][] = [
 export default function Privacy() {
   return (
     <main className="mx-auto max-w-xl space-y-6 p-6">
-      <h1 className="text-2xl font-semibold">Privacy</h1>
+      <h1 className="font-serif text-3xl">Privacy</h1>
       <p className="text-[var(--muted)]">{APP_NAME} is a private, invite-only app for study notes. Last updated 8 December 2026.</p>
       {SECTIONS.map(([title, body]) => (
         <section key={title} className="space-y-1">

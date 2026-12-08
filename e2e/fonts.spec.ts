@@ -6,7 +6,7 @@ const SHOTS = process.env.FONT_SHOTS; // a folder to save a picture of each font
 
 /** The font each set's notes and headings should be drawn in. */
 const FACES: Record<string, { head: string; text: string }> = {
-  original: { head: "IBM Plex Sans", text: "IBM Plex Sans" },
+  original: { head: "STIX Two Text", text: "STIX Two Text" },
   book: { head: "Literata", text: "Literata" },
   draft: { head: "iA Writer Quattro", text: "iA Writer Quattro" },
   principia: { head: "IM Fell English", text: "EB Garamond" },

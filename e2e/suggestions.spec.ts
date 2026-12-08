@@ -43,7 +43,7 @@ test("a link Claude suggests shows dotted in the page; Accept turns it into a li
     await page.goto(`/node/${sf}`);
     const dotted = page.locator(".gauge-suggestion", { hasText: "quantum tunneling" });
     await expect(dotted).toBeVisible();
-    await expect(page.getByRole("link", { name: /^Review \([1-9][0-9]*\)$/ })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Review", exact: true })).toBeVisible();
 
     await dotted.click();
     const pop = page.getByRole("dialog", { name: "Suggested link" });
@@ -86,17 +86,18 @@ test("Review page: reject a link, accept a link and a new page", async ({ page, 
     expect(await toolText(pr)).toContain("added");
 
     await page.goto("/review");
-    const entRow = page.getByTestId("link-suggestion").filter({ hasText: `Entropy ${s2}` });
-    await entRow.getByRole("button", { name: "✕ Reject" }).click();
-    await expect(entRow).toHaveCount(0, { timeout: 20_000 });
-
-    const pfRow = page.getByTestId("link-suggestion").filter({ hasText: `Partition function ${s2}` });
-    await pfRow.getByRole("button", { name: "✓ Accept" }).click();
-    await expect(pfRow).toHaveCount(0, { timeout: 20_000 });
-
-    const newRow = page.getByTestId("page-suggestion").filter({ hasText: `Boltzmann distribution ${s2}` });
-    await newRow.getByRole("button", { name: "✓ Accept" }).click();
-    await expect(newRow).toHaveCount(0, { timeout: 20_000 });
+    const waiting = page.getByRole("list", { name: "Waiting" });
+    const answer = async (name: string, target: string, reply: "Accept" | "Reject") => {
+      await waiting.getByRole("button", { name }).click();
+      const shown = page.getByTestId("review-item");
+      await expect(shown.getByRole("heading")).toHaveText(target);
+      await shown.getByRole("button", { name: reply, exact: true }).click();
+      await expect(waiting.getByRole("button", { name })).toHaveCount(0, { timeout: 20_000 });
+    };
+    await page.waitForLoadState("networkidle");
+    await answer(`Stat mech notes ${s2} to Entropy ${s2}`, `Entropy ${s2}`, "Reject");
+    await answer(`Stat mech notes ${s2} to Partition function ${s2}`, `Partition function ${s2}`, "Accept");
+    await answer(`New hadron: Boltzmann distribution ${s2}`, `Boltzmann distribution ${s2}`, "Accept");
 
     const sb = admin();
     const { data: links } = await sb.from("links").select("target_id, status").eq("source_id", sm);

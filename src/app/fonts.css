@@ -149,8 +149,8 @@
 :root,
 [data-font="original"] {
   --face-head: var(--font-stix), Georgia, serif;
-  --face-title: var(--font-plex), system-ui, sans-serif;
-  --face-text: var(--font-plex), system-ui, sans-serif;
+  --face-title: var(--font-stix), Georgia, serif;
+  --face-text: var(--font-stix), Georgia, serif;
   --face-ui: var(--font-plex), system-ui, sans-serif;
   --face-mono: var(--font-plexmono), ui-monospace, monospace;
 }

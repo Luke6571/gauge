@@ -54,4 +54,4 @@ export function interactionOf(a: End, b: End): InteractionKind {
 }
 
 /** The colour a particle's interaction summary draws each kind in (no names are shown, only the colour). */
-export const INTERACTION_COLOUR: Record<InteractionKind, string> = { strong: "#E8833A", em: "#4FA3E0", weak: "#A884E0", higgs: "#8A8F98" };
+export const INTERACTION_COLOUR: Record<InteractionKind, string> = { strong: "var(--line-strong)", em: "var(--line-em)", weak: "var(--line-weak)", higgs: "var(--line-higgs)" };

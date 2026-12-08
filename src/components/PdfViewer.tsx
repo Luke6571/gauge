@@ -15,7 +15,7 @@ export default function PdfViewer({ fileId }: { fileId: string }) {
   const [shown, setShown] = useState(BATCH);
   const [error, setError] = useState<string | null>(null);
 
-  if (error) return <p role="alert" className="text-sm text-red-600">Could not open this PDF: {error}</p>;
+  if (error) return <p role="alert" className="text-sm text-[var(--bad)]">Could not open this PDF: {error}</p>;
 
   return (
     <div className="max-h-[80vh] overflow-y-auto rounded border bg-[var(--chip)] p-2">

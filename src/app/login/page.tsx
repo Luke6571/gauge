@@ -8,7 +8,7 @@ async function LoginWithError({ searchParams }: { searchParams: Promise<{ error?
 
 export default function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   return (
-    <Suspense fallback={<LoginForm />}>
+    <Suspense fallback={null}>
       <LoginWithError searchParams={searchParams} />
     </Suspense>
   );

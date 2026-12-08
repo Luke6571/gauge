@@ -18,7 +18,8 @@ const nextConfig: NextConfig = {
     ];
   },
   // Pages opened in the last 5 minutes come straight from the browser. Saving or changing anything discards them (revalidatePath, router.refresh).
-  experimental: { staleTimes: { dynamic: 300 } },
+  // A note with a big lattice is saved in one go, which can pass the usual 1 MB (Vercel's own limit is 4.5 MB).
+  experimental: { staleTimes: { dynamic: 300 }, serverActions: { bodySizeLimit: "4mb" } },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

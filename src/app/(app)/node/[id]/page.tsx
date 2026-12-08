@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, type CSSProperties } from "react";
 import { NoteEditor } from "@/components/client-only";
 import { FieldView } from "@/components/FieldView";
 import { Interactions } from "@/components/Interactions";
@@ -15,11 +15,21 @@ import { PeekHost } from "@/components/NeutrinoPeek";
 import { redirect } from "next/navigation";
 import { getNodeWithAncestors, listChildren } from "@/lib/nodes";
 import { KIND_LABEL, kindOf } from "@/lib/particles";
-import { readFont } from "@/lib/theme";
+import { fieldColour as colourOf, readFont } from "@/lib/theme";
 import { getPage } from "@/lib/notes";
 import { exciteState, touchParticle } from "@/lib/halflife";
 import { Excite } from "@/components/Excite";
 import { PageMenu } from "@/components/PageMenu";
+
+/** The fields in their order, which gives each its colour. */
+async function fieldOrder(supabase: Awaited<ReturnType<typeof requireMember>>["supabase"]) {
+  const { data } = await supabase.from("nodes").select("id, title, sort_order").eq("level", "field");
+  return ((data ?? []) as { id: string; title: string; sort_order: number | null }[]).sort(byOrder);
+}
+
+/** A page's title is in its field's colour, in either theme. */
+const fieldInk = (colour: string | null, index: number) =>
+  ({ "--field-dark": colourOf(colour, index, "dark"), "--field-light": colourOf(colour, index, "light") }) as CSSProperties;
 
 async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -50,7 +60,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   const pageP = getPage(supabase, id);
   const childrenP = listChildren(supabase, id);
   const neutrinosP = childrenP.then((children) => children.filter((c) => c.level === "detail").map((c) => ({ id: c.id, title: c.title })));
-  const [page, children, interactions, pending, neutrinos, needLines, targets] = await Promise.all([
+  const [page, children, interactions, pending, neutrinos, needLines, targets, , order] = await Promise.all([
     pageP,
     childrenP,
     listInteractions(supabase, id),
@@ -59,7 +69,10 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
     neutrinosP.then((n) => neutrinosNeedingLines(supabase, n)),
     pageP.then((p) => existingTargets(supabase, p.content)),
     touched,
+    fieldOrder(supabase),
   ]);
+  const fieldIndex = Math.max(0, order.findIndex((f) => f.id === (ancestors[0]?.id ?? node.id)));
+  const fieldColour = ancestors[0]?.colour ?? null;
   const quarks = kind === "hadron" ? children.filter((c) => c.level === "concept").map((c) => ({ id: c.id, title: c.title, symbol: c.symbol ?? null })) : undefined;
   const suggestions = pending.links
     .filter((l) => l.stillThere)
@@ -69,23 +82,26 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <PeekHost font={font}>
-    <main data-particle data-font={font} className="gauge-page mx-auto max-w-3xl space-y-3 px-4 md:px-12 py-8">
+    <main data-particle data-font={font} className="gauge-page gauge-note" style={fieldInk(fieldColour, fieldIndex)}>
       <PageMenu id={node.id} title={node.title} className="absolute right-3 top-3" />
-      <nav className="text-sm text-[var(--muted)]" aria-label="Breadcrumb">
-        {ancestors.map((a, i) => (
-          <span key={a.id}>
-            {i > 0 && " / "}
-            <Link href={`/node/${a.id}`}>{a.title}</Link>
-          </span>
+      <nav className="flex flex-wrap gap-x-5 text-[var(--muted)]" aria-label="Breadcrumb">
+        <Link href="/" className="hover:text-[var(--ink)]">Your universe</Link>
+        {ancestors.map((a) => (
+          <Link key={a.id} href={`/node/${a.id}`} className="hover:text-[var(--ink)]">
+            {a.title}
+          </Link>
         ))}
       </nav>
-      <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-[var(--muted)]">
-        <span>{KIND_LABEL[kindOf(node.level, ancestors.at(-1)?.level ?? null)]}</span>
+      <NodeTitle key={`title-${node.id}`} id={node.id} title={node.title} symbol={node.symbol ?? null} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--muted)]">
+        <span>
+          A {KIND_LABEL[kind].toLowerCase()}
+          {ancestors.length > 0 && ` in ${ancestors.at(-1)!.title}`}
+        </span>
         <DeleteNodeButton id={node.id} parentId={node.parent_id} />
         {decay && <Excite key={node.id} id={node.id} initial={halflife} />}
       </div>
-      <NodeTitle key={`title-${node.id}`} id={node.id} title={node.title} symbol={node.symbol ?? null} />
-      <Interactions key={node.id} nodeId={node.id} initial={interactions} />
+      <Interactions key={node.id} nodeId={node.id} initial={interactions} margin />
       <div className="-mx-4 pt-4 md:-mx-12">
         <NoteEditor key={page.id} here={here} noteId={page.id} nodeId={node.id} initialContent={page.content} existing={existing} neutrinos={needLines} quarks={quarks} suggestions={suggestions} updatedAt={page.updated_at} contents />
       </div>
@@ -96,16 +112,15 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
 
 async function FieldScreen({ node }: { node: Awaited<ReturnType<typeof getNodeWithAncestors>>["node"] }) {
   const { supabase } = await requireMember();
-  const [contents, legacy, allFields, connected] = await Promise.all([
+  const [contents, legacy, order, connected] = await Promise.all([
     fieldContents(supabase, node.id),
     legacyFieldNote(supabase, node.id),
-    supabase.from("nodes").select("id, title, sort_order").eq("level", "field"),
+    fieldOrder(supabase),
     connectedFields(supabase, node.id),
   ]);
-  const order = ((allFields.data ?? []) as { id: string; title: string; sort_order: number | null }[]).sort(byOrder);
   const index = Math.max(0, order.findIndex((f) => f.id === node.id));
   return (
-    <main data-particle className="gauge-page mx-auto max-w-3xl px-4 md:px-12 py-8">
+    <main data-particle className="gauge-page gauge-note" style={fieldInk(node.colour ?? null, index)}>
       <PageMenu id={node.id} title={node.title} className="absolute right-3 top-3" />
       <FieldView field={node} colourIndex={index} contents={contents} legacy={legacy} connected={connected} fieldOrder={order.map((f) => f.id)} />
     </main>

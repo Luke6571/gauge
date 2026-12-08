@@ -55,3 +55,29 @@ export function wrapPhrase(content: Block[], blockId: string | null, phrase: str
 export function findPhrase(content: Block[], phrase: string): boolean {
   return wrapPhrase(content, null, phrase, { targetId: "", targetBlockId: "", label: "" }) !== null;
 }
+
+const textOf = (content: any): string =>
+  Array.isArray(content) ? content.map((i) => (typeof i?.text === "string" ? i.text : textOf(i?.content))).join("") : "";
+
+/** What is written either side of the phrase in its sentence (in block `blockId`, else wherever it comes first); nothing when it has gone. */
+export function sentenceAround(content: Block[], blockId: string | null, phrase: string): { before: string; phrase: string; after: string } {
+  const all: Block[] = [];
+  const walk = (bs: Block[]) => bs.forEach((b) => (all.push(b), walk(b.children ?? [])));
+  walk(content ?? []);
+  const want = phrase.toLowerCase();
+  const has = (b?: Block) => !!b && textOf(b.content).toLowerCase().includes(want);
+  const named = all.find((b) => b.id === blockId);
+  const block = has(named) ? named : all.find(has);
+  if (!block || !want.trim()) return { before: "", phrase, after: "" };
+  const text = textOf(block.content);
+  const at = text.toLowerCase().indexOf(want);
+  const end = at + phrase.length;
+  const start = Math.max(0, ...[". ", "! ", "? ", "\n"].map((s) => text.lastIndexOf(s, at - 1)).map((i) => (i < 0 || at === 0 ? 0 : i + 1)));
+  const stop = text.slice(end).search(/[.!?](\s|$)|\n/);
+  const close = stop < 0 ? text.length : end + stop + 1;
+  let before = text.slice(start, at).trimStart();
+  let after = text.slice(end, close).trimEnd();
+  if (before.length > 140) before = `…${before.slice(-140).replace(/^\S*\s/, "")}`;
+  if (after.length > 140) after = `${after.slice(0, 140).replace(/\s\S*$/, "")}…`;
+  return { before, phrase: text.slice(at, end), after };
+}

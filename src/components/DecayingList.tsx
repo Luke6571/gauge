@@ -12,19 +12,19 @@ export function DecayingList({ items, fieldOrder }: { items: Decaying[]; fieldOr
   const theme = useTheme();
   return (
     <section aria-label="Decaying" className="space-y-2">
-      <h2 className="font-serif text-lg">Decaying</h2>
+      <h2 className="font-serif text-[26px]">Decaying</h2>
       {items.length ? (
-        <ul className="divide-y divide-[var(--border)] rounded border border-[var(--border)]">
+        <ul className="divide-y divide-[var(--border)]">
           {items.map((d) => {
             const colour = fieldColour(d.field.colour, Math.max(0, fieldOrder.indexOf(d.field.id)), theme);
             return (
-              <li key={d.id} className="flex items-center gap-2 px-3 py-2" style={{ opacity: 0.55 + 0.45 * d.state.freshness }}>
+              <li key={d.id} className="flex items-center gap-2 py-2" style={{ opacity: 0.55 + 0.45 * d.state.freshness }}>
                 <ParticleGlyph kind={d.kind} colour={colour} />
                 <Link href={`/node/${d.id}`} className="flex-1 truncate hover:underline">
                   {d.title}
                 </Link>
                 <span className="text-xs text-[var(--muted)]">{d.field.title}</span>
-                <span className="w-10 text-right font-mono text-xs text-[var(--muted)]">{Math.floor(d.state.freshness * 100)}%</span>
+                <span className="w-10 text-right text-xs tabular-nums text-[var(--muted)]">{Math.floor(d.state.freshness * 100)}%</span>
                 <Excite id={d.id} initial={d.state} compact />
               </li>
             );

@@ -202,9 +202,9 @@ export function PaletteButton() {
     <button
       type="button"
       onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE))}
-      className="flex items-center gap-2 rounded-md border border-[var(--border)] px-2 py-1.5 text-[var(--muted)] hover:text-[var(--ink)] md:px-3"
+      className="flex min-h-11 items-center gap-2 px-1 text-[var(--muted)] hover:text-[var(--ink)]"
     >
-      <span className="max-md:sr-only">Search</span><span aria-hidden="true" className="md:hidden">⌕</span> <kbd className="font-mono text-xs max-md:hidden">⌘K</kbd>
+      <span className="max-md:sr-only">Find anything</span><span aria-hidden="true" className="md:hidden">⌕</span> <kbd className="font-mono text-xs max-md:hidden">⌘K</kbd>
     </button>
   );
 }

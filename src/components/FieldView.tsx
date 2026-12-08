@@ -44,7 +44,6 @@ export function FieldView({
   const [creating, setCreating] = useState<ParticleKind | null>(null);
   const [confirming, setConfirming] = useState(false);
   const { counts } = contents;
-  const total = counts.hadrons + counts.quarks + counts.leptons + counts.neutrinos;
 
   async function saveDescription() {
     if (description === saved) return;
@@ -63,14 +62,14 @@ export function FieldView({
 
   return (
     <div data-font={font} className="space-y-6">
-      <div className="flex items-center gap-3 font-mono text-xs uppercase tracking-wide text-[var(--muted)]">
-        <ParticleGlyph kind="field" size={16} colour={colour} />
-        <span>
-          Field · {total} {total === 1 ? "particle" : "particles"}
-        </span>
+      <Link href="/" className="text-[var(--muted)] hover:text-[var(--ink)]">
+        Your universe
+      </Link>
+      <NodeTitle key={`title-${field.id}`} id={field.id} title={field.title} symbol={field.symbol ?? null} />
+      <div className="flex flex-wrap gap-x-4 text-[var(--muted)]">
+        <span>A field</span>
         <DeleteNodeButton id={field.id} parentId={field.parent_id} />
       </div>
-      <NodeTitle key={`title-${field.id}`} id={field.id} title={field.title} symbol={field.symbol ?? null} />
 
       <label className="block space-y-1">
         <span className="sr-only">Description</span>
@@ -82,19 +81,19 @@ export function FieldView({
           placeholder="What this field covers (optional)"
           onChange={(e) => setDescription(e.target.value)}
           onBlur={saveDescription}
-          className="w-full resize-y rounded border border-[var(--border)] bg-transparent px-3 py-2 text-[15px] leading-relaxed"
+          className="w-full resize-y border-0 bg-transparent font-serif text-xl leading-relaxed outline-none placeholder:text-[var(--muted)]"
         />
-        <span className="block text-right font-mono text-xs text-[var(--muted)]">
+        <span className="block text-right text-xs tabular-nums text-[var(--muted)]">
           {description.length}/{MAX}
         </span>
       </label>
-      <p aria-label="Overview" className="font-mono text-sm text-[var(--muted)]">
-        {count(counts.hadrons, "hadron")} · {count(counts.quarks, "quark")} · {count(counts.leptons, "lepton")} · {count(counts.neutrinos, "neutrino")}
+      <p aria-label="Overview" className="text-[var(--muted)]">
+        {count(counts.hadrons, "hadron")}, {count(counts.quarks, "quark")}, {count(counts.leptons, "lepton")}, {count(counts.neutrinos, "neutrino")}
       </p>
 
 
       {error && (
-        <p role="alert" className="text-sm text-red-500">
+        <p role="alert" className="text-sm text-[var(--bad)]">
           {error}
         </p>
       )}
@@ -140,7 +139,7 @@ export function FieldView({
       <FieldOutline items={contents.outline} colour={colour} />
 
       <section aria-label="Most connected" className="space-y-2">
-        <h2 className="font-serif text-lg">Most connected</h2>
+        <h2 className="font-serif text-[22px] font-semibold">Most connected</h2>
         {connected.length ? (
           <ul className="space-y-1 text-sm">
             {connected.map((c) => (
@@ -149,7 +148,7 @@ export function FieldView({
                 <Link href={`/node/${c.id}`} className="hover:underline">
                   {c.title}
                 </Link>
-                <span className="font-mono text-xs text-[var(--muted)]">{count(c.count, "interaction")}</span>
+                <span className="text-sm text-[var(--muted)]">{count(c.count, "interaction")}</span>
               </li>
             ))}
           </ul>
@@ -160,7 +159,7 @@ export function FieldView({
 
 
       <Link href={`/map?focus=${field.id}`} className="inline-block text-sm text-[var(--muted)] underline-offset-4 hover:underline">
-        Show on map →
+        Show on map
       </Link>
 
       {creating && (

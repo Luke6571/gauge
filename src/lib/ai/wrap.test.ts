@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findPhrase, wrapPhrase } from "./wrap";
+import { findPhrase, wrapPhrase, sentenceAround } from "./wrap";
 
 const link = { targetId: "T", targetBlockId: "h1", label: "Quantum Tunneling" };
 const para = (id: string, text: string, styles = {}) => ({ id, type: "paragraph", props: {}, content: [{ type: "text", text, styles }], children: [] });
@@ -31,4 +31,15 @@ describe("findPhrase", () => {
     expect(findPhrase([para("b1", "Gamow peak")], "gamow PEAK")).toBe(true);
     expect(findPhrase([para("b1", "Gamow peak")], "tunnel")).toBe(false);
   });
+});
+
+describe("sentenceAround", () => {
+  const p = (id: string, text: string) => ({ id, type: "paragraph", content: [{ type: "text", text, styles: {} }] });
+  it("gives the sentence the words are in", () =>
+    expect(sentenceAround([p("a", "First. The Spin of it matters. Last.")], "a", "spin")).toEqual({ before: "The ", phrase: "Spin", after: " of it matters." }));
+  it("looks elsewhere when the block has lost them, and gives up quietly when they are gone", () => {
+    expect(sentenceAround([p("a", "Nothing"), p("b", "spin")], "a", "spin")).toEqual({ before: "", phrase: "spin", after: "" });
+    expect(sentenceAround([p("a", "Nothing")], "a", "spin")).toEqual({ before: "", phrase: "spin", after: "" });
+  });
+  it("shortens a very long sentence", () => expect(sentenceAround([p("a", `${"long ".repeat(80)}spin`)], "a", "spin").before.length).toBeLessThan(145));
 });

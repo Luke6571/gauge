@@ -1,80 +1,73 @@
-import Link from "next/link";
 import { Suspense } from "react";
-import { AcceptAll, ReviewBusyProvider, ReviewButtons } from "@/components/ReviewButtons";
-import { listPending, type PendingLink } from "@/lib/ai/suggest";
+import { ReviewQueue, type ReviewItem } from "@/components/review/ReviewQueue";
+import { listPending } from "@/lib/ai/suggest";
 import { requireMember } from "@/lib/auth";
+import { byOrder } from "@/lib/order";
 import { kindOfLevel, kindWord } from "@/lib/particles";
+import { fieldColour } from "@/lib/theme";
+
+type Row = { id: string; title: string; level: string; parent_id: string | null; sort_order: number | null; colour: string | null };
 
 async function ReviewList() {
   const { supabase } = await requireMember();
-  const { links, pages } = await listPending(supabase);
-  const bySource = new Map<string, PendingLink[]>();
-  for (const l of links) bySource.set(l.sourceId, [...(bySource.get(l.sourceId) ?? []), l]);
-
-  if (!links.length && !pages.length) {
-    return (
-      <p className="text-[var(--muted)]">
-        Nothing waiting. Ask Claude to “go through my new notes in Gauge” and its suggestions will show up here and in your particles.
-      </p>
-    );
-  }
-  return (
-    <ReviewBusyProvider>
-    <div className="space-y-8">
-      <AcceptAll links={links.filter((l) => l.stillThere).map((l) => l.id)} pages={pages.map((p) => p.id)} />
-      {pages.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="font-semibold">New particles</h2>
-          <ul className="divide-y rounded border">
-            {pages.map((p) => (
-              <li key={p.id} className="flex items-start justify-between gap-4 p-3 text-sm" data-testid="page-suggestion">
-                <span>
-                  <span className="font-medium">{p.title}</span>{" "}
-                  <span className="text-[var(--muted)]">
-                    ({kindWord(kindOfLevel(p.level))}
-                    {p.parentTitle ? ` in ${p.parentTitle}` : ""})
-                  </span>
-                  {p.rationale && <span className="block text-[var(--muted)]">{p.rationale}</span>}
-                </span>
-                <ReviewButtons kind="page" id={p.id} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      {[...bySource.entries()].map(([sourceId, list]) => (
-        <section key={sourceId} className="space-y-2">
-          <h2 className="font-semibold">
-            Interactions in <Link href={`/node/${sourceId}`} className="underline">{list[0].sourceTitle}</Link>
-          </h2>
-          <ul className="divide-y rounded border">
-            {list.map((l) => (
-              <li key={l.id} className="flex items-start justify-between gap-4 p-3 text-sm" data-testid="link-suggestion">
-                <span>
-                  “{l.phrase}” → <span className="font-medium">{l.targetTitle}</span>
-                  {l.rationale && <span className="block text-[var(--muted)]">{l.rationale}</span>}
-                  {!l.stillThere && <span className="block text-amber-500">These words are no longer in the particle.</span>}
-                </span>
-                <ReviewButtons kind="link" id={l.id} canAccept={l.stillThere} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-    </div>
-    </ReviewBusyProvider>
-  );
+  const [{ links, pages }, { data }] = await Promise.all([listPending(supabase), supabase.from("nodes").select("id, title, level, parent_id, sort_order, colour")]);
+  const rows = (data ?? []) as Row[];
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const fields = rows.filter((r) => r.level === "field").sort(byOrder);
+  const colourOf = (id: string | null) => {
+    let at = id ? byId.get(id) : undefined;
+    for (let i = 0; at && at.level !== "field" && i < 5; i++) at = at.parent_id ? byId.get(at.parent_id) : undefined;
+    const index = at ? fields.findIndex((f) => f.id === at.id) : fields.length;
+    return { dark: fieldColour(at?.colour ?? null, Math.max(0, index), "dark"), light: fieldColour(at?.colour ?? null, Math.max(0, index), "light") };
+  };
+  const items: ReviewItem[] = [
+    ...pages.map((p): ReviewItem => {
+      const kind = kindWord(kindOfLevel(p.level));
+      const where = p.parentTitle ?? "Your universe";
+      return {
+        kind: "page",
+        id: p.id,
+        from: `Claude would make a new ${kind} in`,
+        fromId: p.parentId,
+        before: "",
+        phrase: where,
+        after: "",
+        to: "It would be called",
+        target: p.title,
+        why: p.rationale,
+        colours: [colourOf(p.parentId), colourOf(p.parentId)],
+        canAccept: true,
+        name: `New ${kind}: ${p.title}`,
+      };
+    }),
+    ...links.map(
+      (l): ReviewItem => ({
+        kind: "link",
+        id: l.id,
+        from: `In ${l.sourceTitle}, you wrote`,
+        fromId: l.sourceId,
+        ...l.sentence,
+        to: "Claude would link it to",
+        target: l.targetTitle,
+        why: l.rationale,
+        colours: [colourOf(l.sourceId), colourOf(l.targetId)],
+        canAccept: l.stillThere,
+        name: `${l.sourceTitle} to ${l.targetTitle}`,
+      }),
+    ),
+  ];
+  return <ReviewQueue items={items} />;
 }
 
 export default function ReviewPage() {
   return (
-    <>
-      <main className="gauge-page mx-auto max-w-3xl space-y-6 px-4 md:px-12 py-8">
-        <h1 className="text-2xl font-semibold">Review</h1>
-        <Suspense fallback={<p className="text-[var(--muted)]">Loading…</p>}>
-          <ReviewList />
-        </Suspense>
-      </main>
-    </>
+    <main className="relative flex min-h-[calc(100vh-64px)] flex-col overflow-hidden px-5 pb-6 pt-2 md:px-9">
+      <h1 data-text className="relative self-start font-serif text-[32px] tracking-[-0.01em] md:text-[40px]">
+        Review
+      </h1>
+      <Suspense fallback={<p className="pt-6 text-[var(--muted)]">Loading…</p>}>
+        <ReviewList />
+      </Suspense>
+    </main>
   );
 }

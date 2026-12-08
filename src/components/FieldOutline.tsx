@@ -10,7 +10,7 @@ export function FieldOutline({ items, colour }: { items: OutlineItem[]; colour: 
     <ul>
       {level.map((i) => (
         <li key={i.id}>
-          <Link href={`/node/${i.id}`} className="flex items-center gap-2 rounded py-1 pr-2 hover:bg-[var(--chip)]" style={{ paddingLeft: depth * 20 + 8 }}>
+          <Link href={`/node/${i.id}`} className="flex items-center gap-2 rounded-full py-1.5 pr-2 hover:bg-[var(--chip)]" style={{ paddingLeft: depth * 20 + 8 }}>
             <ParticleGlyph kind={i.kind} size={i.kind === "neutrino" ? 12 : 14} colour={colour} />
             <span className="truncate">{i.title}</span>
           </Link>
@@ -23,7 +23,7 @@ export function FieldOutline({ items, colour }: { items: OutlineItem[]; colour: 
   return (
     <section aria-label="Contents">
       {items.length ? (
-        <div className="text-base">{list(items, 0)}</div>
+        <div className="font-serif text-xl">{list(items, 0)}</div>
       ) : (
         <p className="text-sm text-[var(--muted)]">Nothing in this field yet.</p>
       )}

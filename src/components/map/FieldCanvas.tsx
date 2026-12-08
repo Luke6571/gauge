@@ -3,6 +3,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
 import { fitCamera, hitLine, hitTest, ratioOf, toScreen, toWorld, wheelFactor, zoomAt, type Camera } from "@/lib/map/camera";
 import { arrowDirection, isArrow } from "@/lib/map/pan";
+import type { MapLines } from "@/lib/map/lines";
 import type { Scene } from "@/lib/map/physics";
 import { MAP_TOKENS, type Theme } from "@/lib/theme";
 import { drawScene, type Look } from "./draw";
@@ -23,6 +24,7 @@ export type FieldCanvasHandle = {
 
 type Props = {
   scene: Scene;
+  lines: MapLines;
   /** Every page's position: the whole-map view fits these. */
   bounds: { x: number; y: number }[];
   theme: Theme;
@@ -83,7 +85,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
       const p = latest.current;
       const c = cam.current;
       if (!c || !size.current.w) return;
-      drawScene(ctx, p.scene, c, size.current, { theme: p.theme, tokens: MAP_TOKENS[p.theme], fonts: fonts.current }, {
+      drawScene(ctx, p.scene, p.lines, c, size.current, { theme: p.theme, tokens: MAP_TOKENS[p.theme], fonts: fonts.current }, {
         focus: p.focus,
         neighbours: p.neighbours,
         line: p.line,
@@ -144,7 +146,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
   // Redraw whenever what is shown changes.
   useEffect(() => {
     kickRef.current();
-  }, [props.scene, props.theme, props.focus, props.neighbours, props.line]);
+  }, [props.scene, props.lines, props.theme, props.focus, props.neighbours, props.line]);
   useEffect(() => {
     const { w, h } = size.current;
     if (w) fit.current = fitCamera(props.bounds, w, h);

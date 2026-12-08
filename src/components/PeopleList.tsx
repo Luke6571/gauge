@@ -41,7 +41,7 @@ export function PeopleList({ people }: { people: Person[] }) {
             <span className="min-w-0 flex-1 truncate">{p.email}</span>
             <span className="text-[var(--muted)]">{p.isAdmin ? "You" : p.joined ? "Joined" : "Not signed in yet"}</span>
             {!p.isAdmin && (
-              <button type="button" disabled={busy} aria-label={`Remove ${p.email}`} onClick={() => onRemove(p)} className="rounded px-2 py-1 text-red-500 hover:bg-[var(--chip)] disabled:opacity-40">
+              <button type="button" disabled={busy} aria-label={`Remove ${p.email}`} onClick={() => onRemove(p)} className="rounded px-2 py-1 text-[var(--bad)] hover:bg-[var(--chip)] disabled:opacity-40">
                 Remove
               </button>
             )}
@@ -63,7 +63,7 @@ export function PeopleList({ people }: { people: Person[] }) {
         </button>
       </form>
       {note && <p role="status" className="break-words text-[var(--muted)]">{note}</p>}
-      {error && <p role="alert" className="text-red-500">{error}</p>}
+      {error && <p role="alert" className="text-[var(--bad)]">{error}</p>}
     </div>
   );
 }

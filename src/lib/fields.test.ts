@@ -100,8 +100,8 @@ describe("universe", () => {
       ],
     });
     expect(await universe(s as never)).toEqual([
-      { id: "F", title: "Quantum", description: null, colour: "#4FC3E0", hidden: false, counts: { hadrons: 1, quarks: 1, leptons: 1, neutrinos: 1 } },
-      { id: "G", title: "Zoology", description: "Animals", colour: null, hidden: true, counts: { hadrons: 0, quarks: 0, leptons: 1, neutrinos: 0 } },
+      { id: "F", title: "Quantum", description: null, colour: "#4FC3E0", hidden: false, counts: { hadrons: 1, quarks: 1, leptons: 1, neutrinos: 1 }, kids: [{ id: "H1", title: "Spin", kind: "hadron", old: false, quarks: [{ id: "Q1", title: "Pauli", old: false }] }, { id: "L1", title: "Planck", kind: "lepton", old: false, quarks: [] }].sort((a, b) => a.title.localeCompare(b.title)) },
+      { id: "G", title: "Zoology", description: "Animals", colour: null, hidden: true, counts: { hadrons: 0, quarks: 0, leptons: 1, neutrinos: 0 }, kids: [{ id: "L2", title: "Cats", kind: "lepton", old: false, quarks: [] }] },
     ]);
   });
 });

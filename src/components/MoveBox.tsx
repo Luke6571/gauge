@@ -37,7 +37,7 @@ export function MoveBox({ id, move, anchor, onGo, onClose }: { id: string; move:
   return (
     <Box label={confine ? "Confine into" : "Tunnel to"} anchor={anchor} width={300} onClose={onClose}>
       {error ? (
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="text-[var(--bad)]">
           {error}
         </p>
       ) : !targets ? (

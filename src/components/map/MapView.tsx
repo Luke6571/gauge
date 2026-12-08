@@ -7,12 +7,13 @@ import { depthForRatio, type Depth, type MapLink, type MapNode } from "@/lib/map
 import { hadronRadii, layoutGraph, mergePositions } from "@/lib/map/layout";
 import { buildScene, neighboursOf, particleOf, type InteractionKind, type Particle } from "@/lib/map/physics";
 import { INTERACTION_LABEL, KIND_LABEL, kindsUnder } from "@/lib/particles";
+import { mapLines } from "@/lib/map/lines";
 import { placeAt, type Placement } from "@/lib/map/place";
 import { CreateParticleBox } from "../CreateParticleBox";
 import { TREE_CHANGED } from "../Sidebar";
-import { ancestorsOf, descendantCounts, dragGroup, linksBehind, searchNodes } from "@/lib/map/view";
+import { ancestorsOf, dragGroup, linksBehind, searchNodes } from "@/lib/map/view";
 import { byOrder } from "@/lib/order";
-import { colourForField, fieldColour as colourOfField } from "@/lib/theme";
+import { fieldColour as colourOfField } from "@/lib/theme";
 import { useCollapsed } from "../use-collapsed";
 import { useTheme } from "../use-theme";
 import { FieldCanvas, type FieldCanvasHandle } from "./FieldCanvas";
@@ -41,16 +42,27 @@ const KIND_OF: Record<Particle, string> = {
   lepton: "Lepton",
   neutrino: "Neutrino",
 };
-const panel = "rounded-[10px] border border-[var(--border)] bg-[var(--panel)] p-3.5 text-[var(--ink)] backdrop-blur-md";
+const panel = "rounded-2xl bg-[var(--menu)] p-4 text-[var(--ink)] shadow-[0_6px_24px_var(--shadow)]";
 const LINKS_SHOWN = 6;
-const heading = "mb-2 font-mono text-[11px] font-semibold uppercase tracking-[.12em] text-[var(--muted)]";
-
+/** The ruler reads 0 to 300, a hundred for each scale; between scales it is even in how much bigger things get. */
+const rulerOf = (ratio: number) => {
+  const i = SCALES.findIndex((s, k) => k + 1 < SCALES.length && ratio >= SCALES[k + 1].ratio);
+  if (i < 0) return 300;
+  const u = Math.log(ratio / SCALES[i].ratio) / Math.log(SCALES[i + 1].ratio / SCALES[i].ratio);
+  return Math.max(0, (i + u) * 100);
+};
+const ratioAt = (ruler: number) => {
+  const i = Math.min(SCALES.length - 2, Math.floor(ruler / 100));
+  return SCALES[i].ratio * (SCALES[i + 1].ratio / SCALES[i].ratio) ** (ruler / 100 - i);
+};
 
 export function MapView({ nodes, links }: Props) {
   const router = useRouter();
   const theme = useTheme();
   const canvas = useRef<FieldCanvasHandle>(null);
   const card = useRef<HTMLDivElement>(null);
+  const ruler = useRef<HTMLInputElement>(null);
+  const turning = useRef(false);
   const ratio = useRef(1);
   const pinned = useRef(new Set(nodes.filter((n) => n.pinned).map((n) => n.id)));
 
@@ -85,13 +97,27 @@ export function MapView({ nodes, links }: Props) {
   const [query, setQuery] = useState("");
 
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
-  const counts = useMemo(() => descendantCounts(nodes), [nodes]);
   const radii = useMemo(() => hadronRadii(nodes, positions), [nodes, positions]);
   const bounds = useMemo(() => [...positions.values()], [positions]);
   const scene = useMemo(
     () => buildScene({ nodes, links, positions, radii, depth, expanded, fields: shownFields, kinds: shownKinds }),
     [nodes, links, positions, radii, depth, expanded, shownFields, shownKinds],
   );
+  // The lines take a moment to work out, so while something is dragged they catch up when it pauses.
+  const [lines, setLines] = useState(() => mapLines(nodes, positions, shownFields));
+  const linesFor = useRef<unknown[]>([nodes, positions, shownFields]);
+  useEffect(() => {
+    const now = [nodes, positions, shownFields];
+    if (now.every((x, i) => x === linesFor.current[i])) return;
+    const t = setTimeout(
+      () => {
+        linesFor.current = now;
+        setLines(mapLines(nodes, positions, shownFields));
+      },
+      linesFor.current[1] === positions ? 0 : 120,
+    );
+    return () => clearTimeout(t);
+  }, [nodes, positions, shownFields]);
   // The interaction line under the pointer, with the links it stands for (several may be drawn as one).
   const line = useMemo(() => {
     const i = hoveredLine ? scene.interactions.find((x) => x.key === hoveredLine) : undefined;
@@ -242,7 +268,7 @@ export function MapView({ nodes, links }: Props) {
 
   return (
     <div
-      className="relative h-[calc(100vh-56px)] overflow-hidden bg-[var(--bg)]"
+      className="relative h-[calc(100vh-64px)] overflow-hidden"
       onPointerMove={(e) => {
         const el = card.current;
         if (!el) return;
@@ -264,12 +290,14 @@ export function MapView({ nodes, links }: Props) {
         <FieldCanvas
           ref={canvas}
           scene={scene}
+          lines={lines}
           bounds={bounds}
           theme={theme}
           focus={focus}
           neighbours={neighbours}
           onCamera={(r) => {
             ratio.current = r;
+            if (ruler.current && !turning.current) ruler.current.value = String(rulerOf(r));
             setDepth(depthForRatio(r));
           }}
           line={line?.key ?? null}
@@ -284,7 +312,9 @@ export function MapView({ nodes, links }: Props) {
         />
       </div>
 
-      <div className="absolute left-5 top-5 w-60 space-y-3">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-b from-transparent to-[var(--bg)] to-60%" />
+
+      <div className="absolute left-4 top-1 z-10 w-60 md:left-6">
         <div className="relative">
           <input
             type="search"
@@ -297,107 +327,99 @@ export function MapView({ nodes, links }: Props) {
               focusOn(results[0].id);
               e.currentTarget.blur(); // so the arrow keys move the map
             }}
-            className="h-9 w-full rounded-lg border border-[var(--border)] bg-[var(--panel)] px-3 text-sm text-[var(--ink)] outline-none backdrop-blur-md placeholder:text-[var(--muted)] focus:border-[var(--accent)]"
+            className="h-10 w-full rounded-full border border-transparent bg-[var(--menu)] px-4 text-[15px] text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--accent)]"
           />
           {query && (
-            <ul role="listbox" className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg)] text-sm shadow-lg">
+            <ul role="listbox" className="absolute z-10 mt-1 w-full overflow-hidden rounded-2xl bg-[var(--menu)] text-[15px] shadow-lg">
               {results.map((r) => (
                 <li key={r.id} role="option" aria-selected={false} className="cursor-pointer px-3 py-2 hover:bg-[var(--chip)]" onMouseDown={() => focusOn(r.id)}>
-                  {r.title} <span className="font-mono text-[11px] text-[var(--muted)]">{KIND_OF[particleOf(r, byId)]}</span>
+                  {r.title} <span className="text-sm text-[var(--muted)]">{KIND_OF[particleOf(r, byId)]}</span>
                 </li>
               ))}
               {!results.length && <li className="px-3 py-2 text-[var(--muted)]">No matches</li>}
             </ul>
           )}
         </div>
-        <fieldset className={`min-w-0 ${panel}`}>
-          <legend className="sr-only">Fields</legend>
-          <PanelHeading title="Fields" collapsed={fieldsCollapsed} onToggle={toggleFields} />
-          {!fieldsCollapsed && fields.map((f, i) => (
-            <label key={f.id} className="relative flex h-9 cursor-pointer items-center gap-2.5 rounded-md px-2 text-[13.5px] hover:bg-[var(--chip)]">
-              <input type="checkbox" className="absolute inset-0 cursor-pointer opacity-0" checked={shownFields.has(f.id)} onChange={() => toggle(setOffFields, f.id)} />
-              <span
-                className="h-2.5 w-2.5 rounded-full"
-                style={{
-                  background: shownFields.has(f.id) ? colourOfField(f.colour, i, theme) : "transparent",
-                  border: `1.5px solid ${colourOfField(f.colour, i, theme)}`,
-                  boxShadow: shownFields.has(f.id) ? `0 0 10px ${colourOfField(f.colour, i, theme)}` : undefined,
-                }}
-              />
-              <span className={`flex-1 truncate ${shownFields.has(f.id) ? "" : "text-[var(--muted)] line-through"}`}>{f.title}</span>
-              <span className="font-mono text-[11px] text-[var(--muted)]">{(counts.get(f.id) ?? 0) + 1}</span>
-            </label>
-          ))}
-        </fieldset>
       </div>
 
-      <div className={`max-md:hidden absolute bottom-5 left-5 w-60 ${panel}`}>
+      <fieldset className="absolute left-4 min-w-0 max-md:right-4 max-md:top-12 md:bottom-6 md:left-6 md:w-56 md:bg-[color-mix(in_srgb,var(--bg)_75%,transparent)] md:shadow-[0_0_22px_22px_color-mix(in_srgb,var(--bg)_75%,transparent)]">
+        <legend className="sr-only">Fields</legend>
+        <div className="max-md:hidden">
+          <PanelHeading title="Fields" collapsed={fieldsCollapsed} onToggle={toggleFields} />
+        </div>
+        {!fieldsCollapsed && (
+          <div className="max-h-[34vh] overflow-y-auto max-md:flex max-md:gap-5 max-md:overflow-x-auto max-md:whitespace-nowrap">
+            {fields.map((f, i) => (
+              <label key={f.id} className="relative flex min-h-9 cursor-pointer items-center gap-2.5 rounded-full has-[:focus-visible]:outline-2 max-md:shrink-0">
+                <input type="checkbox" className="absolute inset-0 cursor-pointer opacity-0" checked={shownFields.has(f.id)} onChange={() => toggle(setOffFields, f.id)} />
+                <span
+                  className="h-3 w-3 shrink-0 rounded-full"
+                  style={{ background: shownFields.has(f.id) ? colourOfField(f.colour, i, theme) : "transparent", border: `1.5px solid ${colourOfField(f.colour, i, theme)}` }}
+                />
+                <span className={`truncate ${shownFields.has(f.id) ? "" : "text-[var(--muted)]"}`}>{f.title}</span>
+              </label>
+            ))}
+          </div>
+        )}
+      </fieldset>
+
+      <fieldset className="absolute bottom-6 right-6 w-48 max-lg:hidden">
+        <legend className="sr-only">Interactions</legend>
         <PanelHeading title="Interactions" collapsed={interactionsCollapsed} onToggle={toggleInteractions} />
-        {!interactionsCollapsed && (<>
-        <fieldset>
-          <legend className="sr-only">Interactions</legend>
-          {KINDS.map(({ kind, label }) => (
-            <label key={kind} className={`relative flex h-7 cursor-pointer items-center gap-3 text-[13px] ${shownKinds.has(kind) ? "" : "opacity-40"}`}>
+        {!interactionsCollapsed &&
+          KINDS.map(({ kind, label }) => (
+            <label key={kind} className={`relative flex min-h-8 cursor-pointer items-center gap-3 rounded-full text-[15px] text-[var(--muted)] has-[:focus-visible]:outline-2 ${shownKinds.has(kind) ? "" : "opacity-40"}`}>
               <input type="checkbox" className="absolute inset-0 cursor-pointer opacity-0" checked={shownKinds.has(kind)} onChange={() => toggle(setShownKinds, kind)} />
-              <LineSample kind={kind} colour={kind === "strong" ? colourForField(0, theme) : "var(--ink)"} />
+              <LineSample kind={kind} colour="currentColor" />
               {label}
             </label>
           ))}
-        </fieldset>
-        <p className={`${heading} mt-3`}>Particles</p>
-        <ul className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[12.5px]">
-          {(["hadron", "quark", "lepton", "neutrino"] as const).map((p) => (
-            <li key={p} className="flex h-6 items-center gap-2">
-              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="var(--accent)" strokeWidth="1.2">
-                {p === "hadron" && <circle cx="10" cy="10" r="8" fill="var(--accent)" fillOpacity=".15" />}
-                {p === "hadron" && <circle cx="7" cy="9" r="1.6" fill="var(--accent)" stroke="none" />}
-                {p === "hadron" && <circle cx="12.5" cy="12" r="1.6" fill="var(--accent)" stroke="none" />}
-                {p === "quark" && <circle cx="10" cy="10" r="3.6" fill="var(--accent)" stroke="none" />}
-                {p === "lepton" && <circle cx="10" cy="10" r="7" />}
-                {p === "lepton" && <circle cx="10" cy="10" r="3.6" fill="var(--accent)" stroke="none" />}
-                {p === "neutrino" && <circle cx="10" cy="10" r="2.6" />}
-              </svg>
-              {p[0].toUpperCase() + p.slice(1)}
-            </li>
-          ))}
-        </ul>
-        </>)}
-      </div>
+      </fieldset>
 
-      <nav aria-label="Zoom level" className={`absolute bottom-5 right-5 w-40 ${panel}`}>
-        <p className={heading.replace("mb-2", "mb-0.5")}>Scale</p>
-        <p className="mb-2.5 font-serif text-[13px] italic text-[var(--muted)]">zoom in, finer structure resolves</p>
-        {SCALES.map((s, i) => (
-          <button
-            key={s.label}
-            type="button"
-            aria-pressed={depth === i}
-            onClick={() => zoomToScale(s.ratio)}
-            className={`mb-1 flex h-10 w-full items-center gap-2.5 rounded-md border px-2.5 text-[13.5px] transition active:translate-y-px ${
-              depth === i ? "border-[var(--border)] bg-[var(--chip)]" : "border-transparent hover:bg-[var(--chip)]"
-            }`}
-          >
-            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-              <circle cx="9" cy="9" r={[6.5, 5, 3.5, 1.8][i]} fill={depth === i ? "var(--ink)" : "none"} stroke="var(--ink)" strokeWidth="1.4" />
-            </svg>
-            {s.label}
-          </button>
-        ))}
-        <div className="mt-1.5 flex gap-1.5">
-          <button type="button" aria-label="Zoom out" onClick={() => canvas.current?.zoomTo(ratio.current * 1.8)} className="h-9 flex-1 rounded-md border border-[var(--border)] bg-[var(--chip)] text-lg active:translate-y-px">−</button>
-          <button type="button" aria-label="Zoom in" onClick={() => canvas.current?.zoomTo(ratio.current / 1.8)} className="h-9 flex-1 rounded-md border border-[var(--border)] bg-[var(--chip)] text-lg active:translate-y-px">+</button>
+      <nav aria-label="Zoom level" className="absolute bottom-3 left-1/2 w-[min(540px,calc(100%-3rem))] -translate-x-1/2 md:bottom-6 md:w-[min(540px,42vw)]">
+        <input
+          ref={ruler}
+          type="range"
+          aria-label="Zoom"
+          min={0}
+          max={300}
+          step="any"
+          defaultValue={0}
+          className="gauge-ruler"
+          onPointerDown={() => (turning.current = true)}
+          onPointerUp={() => (turning.current = false)}
+          onPointerCancel={() => (turning.current = false)}
+          onChange={(e) => canvas.current?.zoomTo(ratioAt(Number(e.currentTarget.value)))}
+        />
+        <div className="-mx-3 flex justify-between">
+          {SCALES.map((s, i) => (
+            <button
+              key={s.label}
+              type="button"
+              aria-pressed={depth === i}
+              data-label={s.label}
+              onClick={() => zoomToScale(s.ratio)}
+              className={`gauge-nav text-[15px] ${depth === i ? "font-semibold !text-[var(--ink)]" : ""}`}
+            >
+              {s.label}
+            </button>
+          ))}
         </div>
-        <button
-          type="button"
-          className="mt-2 w-full text-left text-xs text-[var(--muted)] hover:text-[var(--ink)]"
-          onClick={() => {
-            setExpanded(new Set());
-            setSelected(null);
-            canvas.current?.reset();
-          }}
-        >
-          Reset view
-        </button>
+        <div className="flex items-center justify-center gap-5 text-sm text-[var(--muted)]">
+          <button type="button" aria-label="Zoom out" onClick={() => canvas.current?.zoomTo(ratio.current * 1.8)} className="h-8 w-8 text-lg hover:text-[var(--ink)]">−</button>
+          <button
+            type="button"
+            className="h-8 hover:text-[var(--ink)]"
+            onClick={() => {
+              setExpanded(new Set());
+              setSelected(null);
+              canvas.current?.reset();
+            }}
+          >
+            Reset view
+          </button>
+          <button type="button" aria-label="Zoom in" onClick={() => canvas.current?.zoomTo(ratio.current / 1.8)} className="h-8 w-8 text-lg hover:text-[var(--ink)]">+</button>
+        </div>
       </nav>
       {creating && (
         <CreateParticleBox
@@ -417,15 +439,15 @@ export function MapView({ nodes, links }: Props) {
         />
       )}
       {notice && (
-        <p role="status" className="absolute bottom-6 left-1/2 -translate-x-1/2 rounded-md border border-[var(--border)] bg-[var(--panel)] px-3 py-1.5 text-sm text-[var(--ink)]">
+        <p role="status" className="absolute bottom-40 left-1/2 -translate-x-1/2 rounded-full bg-[var(--menu)] px-4 py-2 text-[var(--ink)]">
           {notice}
         </p>
       )}
 
       <div ref={card} className="pointer-events-none absolute z-10" style={{ left: -9999, top: 0 }}>
         {line && (
-          <div role="tooltip" className={`w-64 shadow-2xl ${panel}`}>
-            <p className="flex items-center gap-2 font-mono text-[10.5px] font-medium uppercase tracking-[.1em] text-[var(--muted)]">
+          <div role="tooltip" className={`w-64 ${panel}`}>
+            <p className="flex items-center gap-2 text-sm text-[var(--muted)]">
               {INTERACTION_LABEL[line.kind]} {line.weight > 1 && `×${line.weight}`}
             </p>
             {[line.a, line.b].map((n, i) => (
@@ -449,8 +471,8 @@ export function MapView({ nodes, links }: Props) {
           </div>
         )}
         {hov && hov.id !== selected && (
-          <div className={`w-60 shadow-2xl ${panel}`} style={{ borderTop: `2px solid ${fieldColour(hov)}` }}>
-            <p className="font-mono text-[10.5px] font-medium uppercase tracking-[.1em]" style={{ color: fieldColour(hov) }}>{KIND_OF[particleOf(hov, byId)]}</p>
+          <div className={`w-60 ${panel}`}>
+            <p className="text-sm" style={{ color: fieldColour(hov) }}>{KIND_OF[particleOf(hov, byId)]}</p>
             <p className="mt-1 font-serif text-[19px] font-semibold leading-tight">{hov.title} <SymbolTex tex={hov.symbol} className="ml-1 text-[16px] font-normal" /></p>
             <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">{pathOf(hov)}</p>
             <p className="mt-2 text-[11.5px] text-[var(--muted)]">Click to select · double-click to open</p>
@@ -459,12 +481,11 @@ export function MapView({ nodes, links }: Props) {
       </div>
 
       {sel && (
-        <div role="region" aria-label="Selected" className={`absolute right-5 top-5 max-h-[calc(100%-330px)] w-64 space-y-2 overflow-y-auto shadow-2xl ${panel}`} style={{ borderTop: `2px solid ${fieldColour(sel)}` }}>
-          <p className="font-mono text-[10.5px] font-medium uppercase tracking-[.1em]" style={{ color: fieldColour(sel) }}>{KIND_OF[particleOf(sel, byId)]}</p>
-          <p className="font-serif text-[19px] font-semibold leading-tight">{sel.title} <SymbolTex tex={sel.symbol} className="ml-1 text-[16px] font-normal" /></p>
-          <p className="text-[12.5px] text-[var(--muted)]">{pathOf(sel)}</p>
+        <div role="region" aria-label="Selected" className="absolute right-4 top-24 max-h-[calc(100%-330px)] w-[min(18rem,calc(100%-2rem))] space-y-3 overflow-y-auto bg-[var(--bg)] text-[15px] shadow-[0_0_34px_30px_var(--bg)] md:right-8 md:top-4">
+          <p className="font-serif text-4xl leading-tight">{sel.title} <SymbolTex tex={sel.symbol} className="ml-1 text-[16px] font-normal" /></p>
+          <p className="text-[var(--muted)]">{particleOf(sel, byId) === "field" ? "A field" : `A ${KIND_OF[particleOf(sel, byId)].toLowerCase()} ${pathOf(sel)}`}</p>
           {selLinks.length > 0 && (
-            <ul className="space-y-0.5 text-[12px] text-[var(--muted)]">
+            <ul className="space-y-0.5 text-sm text-[var(--muted)]">
               {selLinks.map((l, i) => (
                 <li key={i} className="truncate">
                   {l.out ? "→ " : "← "}
@@ -473,16 +494,19 @@ export function MapView({ nodes, links }: Props) {
               ))}
             </ul>
           )}
-          <div className="flex gap-2 pt-1">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              className="h-9 rounded-md bg-[var(--ink)] px-3.5 text-[13px] font-medium text-[var(--bg)] active:translate-y-px"
+              className="h-11 rounded-full bg-[var(--ink)] px-5 font-semibold text-[var(--bg)] active:translate-y-px"
               onClick={() => router.push(`/node/${sel.id}`)}
             >
               Open {KIND_OF[particleOf(sel, byId)].toLowerCase()}
             </button>
+            <button type="button" className="h-11 px-3" onClick={() => setSelected(null)}>
+              Close
+            </button>
             {selChildren.length > 0 && (
-              <button type="button" className="h-9 rounded-md border border-[var(--border)] px-3 text-[13px]" onClick={() => toggle(setExpanded, sel.id)}>
+              <button type="button" className="h-11 rounded-full border border-[var(--border)] px-4" onClick={() => toggle(setExpanded, sel.id)}>
                 {expanded.has(sel.id) ? "Hide" : "Show"} {selChildren.length} inside
               </button>
             )}
@@ -493,7 +517,7 @@ export function MapView({ nodes, links }: Props) {
                 <button
                   key={k}
                   type="button"
-                  className="h-8 rounded-md border border-[var(--border)] px-2.5 text-[12.5px] active:translate-y-px"
+                  className="h-8 rounded-full border border-[var(--border)] px-3 text-sm active:translate-y-px"
                   onClick={() => {
                     const p = positions.get(sel.id) ?? { x: 0, y: 0 };
                     const kind = particleOf(sel, byId);
@@ -505,7 +529,7 @@ export function MapView({ nodes, links }: Props) {
               ))}
             </div>
           )}
-          <p className="text-[11px] text-[var(--muted)]">Drag to move it (it stays put). Double-click a particle to open it, or empty space to make one.</p>
+          <p className="text-sm text-[var(--muted)]">Drag to move it (it stays put). Double-click a particle to open it, or empty space to make one.</p>
         </div>
       )}
     </div>

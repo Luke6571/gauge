@@ -313,14 +313,14 @@ test("hovering: no card for a hadron once quarks show; a line says what it joins
     await expect(page.getByText("Click to select · double-click to open")).toBeVisible();
 
     // Panels collapse, and stay collapsed after a reload
-    await page.getByRole("button", { name: "Fields panel" }).click();
+    await page.getByRole("button", { name: "Fields panel" }).press("Enter");
     await page.getByRole("button", { name: "Interactions panel" }).click();
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     await page.reload();
     await expect(page.getByRole("button", { name: "Fields panel" })).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     if (process.env.PANEL_SHOT) await page.screenshot({ path: process.env.PANEL_SHOT });
-    await page.getByRole("button", { name: "Fields panel" }).click();
+    await page.getByRole("button", { name: "Fields panel" }).press("Enter"); // by key: the dev server’s own badge can cover it
     await page.getByRole("button", { name: "Interactions panel" }).click();
     await expect(page.getByRole("checkbox", { name: `Hover Field ${s}` })).toBeVisible();
     await expect(page.getByRole("checkbox", { name: "Strong" })).toBeVisible();

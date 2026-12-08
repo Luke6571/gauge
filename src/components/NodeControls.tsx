@@ -48,16 +48,16 @@ export function AddNodeForm({ parentId, levelLabel }: { parentId: string | null;
         aria-label={`New ${levelLabel}`}
         className="flex-1 rounded border px-2 py-1"
       />
-      <button disabled={pending || !title.trim()} className="rounded bg-black px-3 py-1 text-white disabled:opacity-40">
+      <button disabled={pending || !title.trim()} className="rounded bg-[var(--ink)] px-3 py-1 text-[var(--bg)] disabled:opacity-40">
         Add {levelLabel}
       </button>
-      {error && <span role="alert" className="text-sm text-red-600">{error}</span>}
+      {error && <span role="alert" className="text-sm text-[var(--bad)]">{error}</span>}
     </form>
   );
 }
 
 /** Its symbol is set in its ⋯ menu, which says so here at once (a side peek isn't part of the page that reloads). */
-export function NodeTitle({ id, title, symbol = null }: { id: string; title: string; symbol?: string | null }) {
+export function NodeTitle({ id, title, symbol = null, small = false }: { id: string; title: string; symbol?: string | null; small?: boolean }) {
   const [value, setValue] = useState(title);
   const [changed, setChanged] = useState<string | null>(null);
   const { error, run } = useAction();
@@ -72,16 +72,23 @@ export function NodeTitle({ id, title, symbol = null }: { id: string; title: str
   return (
     <div className="space-y-1">
       <div className="flex items-baseline gap-3">
-        <input
-          aria-label="Title"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onBlur={() => value.trim() && value !== title && run(() => renameNodeAction(id, value))}
-          className="gauge-title min-w-0 flex-1 bg-transparent text-3xl font-semibold outline-none"
-        />
+        <div className={`gauge-title gauge-grow ${small ? "text-3xl font-semibold" : "gauge-title-big"}`} data-value={value}>
+          <textarea
+            aria-label="Title"
+            rows={1}
+            value={value}
+            onChange={(e) => setValue(e.target.value.replace(/\n/g, " "))}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              e.currentTarget.blur();
+            }}
+            onBlur={() => value.trim() && value !== title && run(() => renameNodeAction(id, value))}
+          />
+        </div>
         <SymbolTex tex={changed ?? symbol ?? ""} className="shrink-0 text-2xl" />
       </div>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {error && <p role="alert" className="text-sm text-[var(--bad)]">{error}</p>}
     </div>
   );
 }
@@ -91,7 +98,7 @@ export function DeleteNodeButton({ id, parentId }: { id: string; parentId: strin
   const [asking, setAsking] = useState(false);
   return (
     <span>
-      <button className="text-sm text-red-600 underline" onClick={() => setAsking(true)}>
+      <button className="font-sans text-sm text-[var(--muted)] underline underline-offset-4 hover:text-[var(--bad)]" onClick={() => setAsking(true)}>
         Delete
       </button>
       {asking && (

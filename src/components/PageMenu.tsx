@@ -15,7 +15,7 @@ export function PageMenu({ id, title, className = "" }: { id: string; title: str
           id,
           anchor: e.currentTarget.getBoundingClientRect(),
           // On its own page a particle is renamed in its title.
-          rename: () => home?.querySelector<HTMLInputElement>("input[aria-label=Title]")?.select(),
+          rename: () => home?.querySelector<HTMLTextAreaElement>("[aria-label=Title]")?.select(),
         };
         window.dispatchEvent(new CustomEvent(OPEN_MENU, { detail }));
       }}

@@ -29,8 +29,8 @@ describe("field colours", () => {
     }
   });
   it("has map tokens for both themes", () => {
-    expect(MAP_TOKENS.dark.bg).toBe("#080B11");
-    expect(MAP_TOKENS.light.bg).toBe("#F4F3EE");
+    expect(MAP_TOKENS.dark.bg).toBe("#222A31");
+    expect(MAP_TOKENS.light.bg).toBe("#F3D5D3");
   });
 });
 
@@ -38,6 +38,7 @@ describe("fieldColour", () => {
   it("falls back to the palette by position", () => expect(fieldColour(null, 2, "dark")).toBe(FIELD_COLOURS.dark[2]));
   it("shows a chosen palette colour in the current theme's tone", () =>
     expect(fieldColour(FIELD_COLOURS.dark[3], 0, "light")).toBe(FIELD_COLOURS.light[3]));
+  it("gives a field saved with an old palette colour the new one in its place", () => expect(fieldColour("#4FC3E0", 5, "dark")).toBe(FIELD_COLOURS.dark[0]));
   it("keeps any other chosen colour as it is", () => expect(fieldColour("#123456", 0, "light")).toBe("#123456"));
 });
 
