@@ -134,6 +134,8 @@ export function drawScene(ctx: Ctx, scene: Scene, lines: MapLines, cam: Camera, 
     halo(ctx, label(r), p.sx, p.sy, font(400, 38 * narrow, look.fonts.serif), t.ink, t.bg, 12);
   }
   const named: [number, number, number][] = [];
+  // Where the dots rest, so a name doesn’t jump about as they sway.
+  const centres = lines.centres.filter((c) => c.kind !== "field").map((c) => toScreen(cam, c.x, c.y, w, h));
   for (const n of scene.nodes) {
     if (n.particle !== "field") continue;
     const p = at.get(n.id)!;
@@ -142,10 +144,16 @@ export function drawScene(ctx: Ctx, scene: Scene, lines: MapLines, cam: Camera, 
     // Names that would cover each other step apart.
     ctx.font = font(400, 38 * narrow, look.fonts.serif);
     const wide = ctx.measureText(label(n)).width;
+    const dots = scene.depth === 0 ? centres.filter((c) => Math.abs(c[0] - p.sx) < wide / 2 + 8) : [];
     const free = (y: number) => !named.some(([x, ty, tw]) => Math.abs(x - p.sx) < (wide + tw) / 2 + 12 && Math.abs(ty - y) < 46 * narrow);
     // Away from the nearer edge first, so none ends up under the controls there.
     const way = (p.sy > h / 2 ? -48 : 48) * narrow;
-    const y = p.sy + ([0, 1, -1, 2, -2, 3].map((k) => k * way).find((d) => free(p.sy + d)) ?? 0);
+    // Where it covers the fewest dots, without going far.
+    const cost = (d: number, k: number) => k * 0.6 + (k > 1 ? 5 : 0) + dots.filter((c) => Math.abs(c[1] - p.sy - d) < 25 * narrow).length;
+    const [y] = [0, 0.75, -0.75, 1, -1, 1.5, -1.5, 2, -2, 3]
+      .map((k) => [p.sy + k * way, cost(k * way, Math.abs(k))])
+      .filter(([at]) => free(at))
+      .sort((a, b) => a[1] - b[1])[0] ?? [p.sy];
     named.push([p.sx, y, wide]);
     halo(ctx, label(n), p.sx, y, font(400, 38 * narrow, look.fonts.serif), t.ink, t.bg, 14);
   }
@@ -203,7 +211,8 @@ function drawLines(ctx: Ctx, lines: MapLines, cam: Camera, view: View, colours: 
     const reach = STEP * 15 * cam.k;
     const skip = Math.max(1, Math.floor(4 / (STEP * cam.k)));
     for (const p of lines.pieces) {
-      if (p.points.length < 2) continue;
+      const show = motion.fading(p.key, p.show);
+      if (p.points.length < 2 || show < 0.03) continue;
       const [x, y] = toScreen(cam, p.points[0][0], p.points[0][1], w, h);
       if (x < -reach || y < -reach || x > w + reach || y > h + reach) continue;
       const glow = motion.rippling ? 1 + 1.6 * motion.glow(p.points[0][0], p.points[0][1], cam.k) : 1;
@@ -211,7 +220,7 @@ function drawLines(ctx: Ctx, lines: MapLines, cam: Camera, view: View, colours: 
         const [a, b] = motion.move(p.points[i][0], p.points[i][1], p.push[i * 4], p.push[i * 4 + 1], p.push[i * 4 + 2], p.push[i * 4 + 3]);
         return toScreen(cam, a, b, w, h);
       };
-      c.globalAlpha = Math.min(1, p.alpha * glow) * (p.own ? 0.5 + 0.2 * near : 0.9) * (depth > 1 ? 0.65 : 1);
+      c.globalAlpha = show * Math.min(1, p.alpha * glow) * (p.own ? 0.5 + 0.2 * near : 0.9) * (depth > 1 ? 0.65 : 1);
       c.strokeStyle = colours.get(p.field) ?? "#888888";
       c.lineDashOffset = p.from * cam.k - p.flow * FLOW * motion.time;
       c.beginPath();

@@ -57,13 +57,24 @@ export function makeWaves(fields: { x: number; y: number; q: number }[]): Waves 
 export class Motion {
   /** Seconds the fields have been moving. */
   time = 0;
+  /** How much of the way something fading goes each frame; all of it while nothing moves. */
+  fade = 1;
+  private shown = new Map<string, number>();
   private rings: { x: number; y: number; born: number; strength: number; r: number; width: number; push: number }[] = [];
   private cos = 0;
   private sin = 0;
 
+  /** How bright this is now, on its way to `to`. */
+  fading(key: string, to: number) {
+    const was = this.shown.get(key) ?? to;
+    const now = Math.abs(to - was) < 0.02 ? to : was + (to - was) * this.fade;
+    this.shown.set(key, now);
+    return now;
+  }
   /** Moves on by `dt` seconds, for a view at `k` pixels per unit. */
   step(dt: number, k: number) {
     this.time += dt;
+    this.fade = 1 - Math.exp(-dt * 8);
     const sway = Math.min(15, 9 / k) * smooth(this.time / 2.5);
     this.cos = sway * Math.cos(this.time * BEAT);
     this.sin = sway * Math.sin(this.time * BEAT);

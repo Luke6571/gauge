@@ -104,18 +104,22 @@ export function MapView({ nodes, links }: Props) {
     () => buildScene({ nodes, links, positions, radii, depth, expanded, fields: shownFields, kinds: shownKinds }),
     [nodes, links, positions, radii, depth, expanded, shownFields, shownKinds],
   );
-  // The lines take a moment to work out, so while something is dragged they catch up when it pauses.
+  // The lines follow what is dragged, as often as working them out leaves time for.
   const [lines, setLines] = useState(() => mapLines(nodes, positions, shownFields));
   const linesFor = useRef<unknown[]>([nodes, positions, shownFields]);
+  const linesDue = useRef(0);
   useEffect(() => {
     const now = [nodes, positions, shownFields];
     if (now.every((x, i) => x === linesFor.current[i])) return;
     const t = setTimeout(
       () => {
         linesFor.current = now;
+        const t0 = performance.now();
         setLines(mapLines(nodes, positions, shownFields));
+        const t1 = performance.now();
+        linesDue.current = t1 + Math.max(40, 2 * (t1 - t0));
       },
-      linesFor.current[1] === positions ? 0 : 120,
+      Math.max(0, linesDue.current - performance.now()),
     );
     return () => clearTimeout(t);
   }, [nodes, positions, shownFields]);

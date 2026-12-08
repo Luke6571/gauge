@@ -15,6 +15,16 @@ describe("the map's field lines", () => {
     expect(q.F * q.H).toBeLessThan(0);
   });
   it("leaves out unticked fields", () => expect(new Set(mapLines(nodes, at, new Set(["G"])).pieces.map((p) => p.field))).toEqual(new Set(["G"])));
+  it("keeps every line where fields are far apart, and thins them where they come close", () => {
+    const shown = (d: number) => {
+      const places = new Map([...at].map(([id, p]) => [id, { x: p.x + (["F", "H", "Q"].includes(id) ? 500 - d / 2 : d / 2 - 500), y: p.y }]));
+      const { pieces } = mapLines(nodes, places, new Set(["F", "G"]));
+      return pieces.filter((p) => p.show > 0.5).length / pieces.length;
+    };
+    expect(shown(1400)).toBe(1);
+    expect(shown(250)).toBeLessThan(0.9);
+    expect(shown(120)).toBeLessThan(shown(250));
+  });
   it("draws nothing for an empty map", () => expect(mapLines([], new Map(), new Set())).toEqual({ centres: [], pieces: [] }));
   it("stays quick with hundreds of particles", () => {
     const many = [...nodes.slice(0, 2), ...Array.from({ length: 400 }, (_, i) => node(`h${i}`, "topic", i % 2 ? "F" : "G"))];

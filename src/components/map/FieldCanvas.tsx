@@ -103,7 +103,8 @@ export function FieldCanvas({ ref, ...props }: Props) {
       const anim = animating();
       el.dataset.animating = String(anim);
       if (dirty || (anim && now - last >= wait)) {
-        if (anim && cam.current) motion.current.step(Math.min(0.1, (now - last) / 1000), cam.current.k);
+        if (!anim) motion.current.fade = 1;
+        else if (cam.current) motion.current.step(Math.min(0.1, (now - last) / 1000), cam.current.k);
         const t0 = performance.now();
         draw();
         // On a slow machine, fewer frames: drawing never takes more than about half the time.
