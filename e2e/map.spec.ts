@@ -91,6 +91,20 @@ test("the theme switches to light and stays light after a reload", async ({ page
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
 });
 
+test("the fields move until they are paused, and stay paused", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/map");
+  const map = page.getByRole("img", { name: "Map of your particles as a field" });
+  await expect(map).toHaveAttribute("data-animating", "true");
+  await page.getByRole("button", { name: "Pause the fields" }).click();
+  await expect(map).toHaveAttribute("data-animating", "false");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Play the fields" })).toBeVisible();
+  await expect(map).toHaveAttribute("data-animating", "false");
+  await page.getByRole("button", { name: "Play the fields" }).click();
+  await expect(map).toHaveAttribute("data-animating", "true");
+});
+
 test("with reduced motion the map holds still but still works", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await signIn(page);
@@ -147,6 +161,7 @@ test("shift-drag no longer makes an interaction", async ({ page }) => {
 });
 
 test("double-click creates where you click", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("gauge:collapsed:map-motion", "1")); // measured with the fields paused
   const s = stamp + 20;
   await signIn(page);
   try {
@@ -251,6 +266,7 @@ test("the selected card leaves the Scale panel visible", async ({ page }) => {
 });
 
 test("hovering: no card for a hadron once quarks show; a line says what it joins; panels collapse; arrow keys move the map", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("gauge:collapsed:map-motion", "1")); // measured with the fields paused
   const s = stamp + 40;
   await signIn(page);
   try {

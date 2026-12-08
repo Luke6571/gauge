@@ -4,6 +4,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } fro
 import { fitCamera, hitLine, hitTest, ratioOf, toScreen, toWorld, wheelFactor, zoomAt, type Camera } from "@/lib/map/camera";
 import { arrowDirection, isArrow } from "@/lib/map/pan";
 import type { MapLines } from "@/lib/map/lines";
+import { Motion } from "@/lib/map/motion";
 import type { Scene } from "@/lib/map/physics";
 import { MAP_TOKENS, type Theme } from "@/lib/theme";
 import { drawScene, type Look } from "./draw";
@@ -28,6 +29,8 @@ type Props = {
   /** Every page's position: the whole-map view fits these. */
   bounds: { x: number; y: number }[];
   theme: Theme;
+  /** Hold everything still. */
+  paused: boolean;
   focus: string | null;
   neighbours: Set<string> | null;
   /** The line under the pointer, by key. */
@@ -70,6 +73,9 @@ export function FieldCanvas({ ref, ...props }: Props) {
   const size = useRef({ w: 0, h: 0, dpr: 1 });
   const fonts = useRef<Look["fonts"]>({ serif: "serif", sans: "sans-serif", mono: "monospace" });
   const kickRef = useRef<() => void>(() => {});
+  const motion = useRef(new Motion());
+  /** The scene where it is now, which is what is seen and pointed at. */
+  const sceneNow = () => motion.current.scene(latest.current.scene, latest.current.lines.waves);
 
   // Drawing loop: animates at ~30 fps while the tab is visible and motion is allowed; otherwise draws on change only.
   useEffect(() => {
@@ -79,25 +85,29 @@ export function FieldCanvas({ ref, ...props }: Props) {
     let raf = 0;
     let dirty = true;
     let last = 0;
-    const start = performance.now();
-    const animating = () => !reduce.matches && document.visibilityState === "visible";
-    const draw = (now: number) => {
+    let wait = FRAME_MS;
+    const animating = () => !reduce.matches && !latest.current.paused && document.visibilityState === "visible";
+    const draw = () => {
       const p = latest.current;
       const c = cam.current;
       if (!c || !size.current.w) return;
-      drawScene(ctx, p.scene, p.lines, c, size.current, { theme: p.theme, tokens: MAP_TOKENS[p.theme], fonts: fonts.current }, {
+      drawScene(ctx, sceneNow(), p.lines, c, size.current, { theme: p.theme, tokens: MAP_TOKENS[p.theme], fonts: fonts.current }, {
         focus: p.focus,
         neighbours: p.neighbours,
         line: p.line,
-        time: animating() ? (now - start) / 1000 : 0,
-      });
+        time: motion.current.time,
+      }, motion.current);
     };
     const loop = (now: number) => {
       raf = 0;
       const anim = animating();
       el.dataset.animating = String(anim);
-      if (dirty || (anim && now - last >= FRAME_MS)) {
-        draw(now);
+      if (dirty || (anim && now - last >= wait)) {
+        if (anim && cam.current) motion.current.step(Math.min(0.1, (now - last) / 1000), cam.current.k);
+        const t0 = performance.now();
+        draw();
+        // On a slow machine, fewer frames: drawing never takes more than about half the time.
+        wait = Math.max(FRAME_MS, (performance.now() - t0) * 2);
         dirty = false;
         last = now;
       }
@@ -146,7 +156,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
   // Redraw whenever what is shown changes.
   useEffect(() => {
     kickRef.current();
-  }, [props.scene, props.lines, props.theme, props.focus, props.neighbours, props.line]);
+  }, [props.scene, props.lines, props.theme, props.focus, props.neighbours, props.line, props.paused]);
   useEffect(() => {
     const { w, h } = size.current;
     if (w) fit.current = fitCamera(props.bounds, w, h);
@@ -196,7 +206,8 @@ export function FieldCanvas({ ref, ...props }: Props) {
     },
     screenOf: (id) => {
       const c = cam.current;
-      const n = [...latest.current.scene.nodes, ...latest.current.scene.regions].find((x) => x.id === id);
+      const scene = sceneNow();
+      const n = [...scene.nodes, ...scene.regions].find((x) => x.id === id);
       if (!c || !n) return null;
       const [x, y] = toScreen(c, n.x, n.y, size.current.w, size.current.h);
       return { x, y };
@@ -206,8 +217,14 @@ export function FieldCanvas({ ref, ...props }: Props) {
   const gesture = useRef<{ mode: "drag" | "pan"; id: string | null; x: number; y: number; moved: number } | null>(null);
   const hovered = useRef<{ id: string | null; line: string | null }>({ id: null, line: null });
   const pointer = useRef<readonly [number, number] | null>(null);
+  /** A ring spreads through the fields from a particle. */
+  const ripple = (id: string, strength: number) => {
+    const n = latest.current.scene.nodes.find((x) => x.id === id);
+    if (n && canvas.current?.dataset.animating === "true") motion.current.ripple(n.x, n.y, strength);
+  };
   const setHover = (id: string | null, line: string | null) => {
     if (id === hovered.current.id && line === hovered.current.line) return;
+    if (id && id !== hovered.current.id) ripple(id, 0.6);
     hovered.current = { id, line };
     latest.current.onHover(id, line);
   };
@@ -217,7 +234,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
     if (!c || !pointer.current || gesture.current) return;
     const [sx, sy] = pointer.current;
     const { w, h } = size.current;
-    const { scene } = latest.current;
+    const scene = sceneNow();
     const id = hitTest(scene, c, sx, sy, w, h);
     // Once a hadron's quarks show, the lines inside it come before the hadron itself.
     const openHadron = scene.depth >= 2 && scene.nodes.find((n) => n.id === id)?.particle === "hadron";
@@ -294,7 +311,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
     const r = canvas.current!.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top] as const;
   };
-  const hit = (sx: number, sy: number) => (cam.current ? hitTest(latest.current.scene, cam.current, sx, sy, size.current.w, size.current.h) : null);
+  const hit = (sx: number, sy: number) => (cam.current ? hitTest(sceneNow(), cam.current, sx, sy, size.current.w, size.current.h) : null);
 
   return (
     <div ref={box} className="absolute inset-0">
@@ -340,7 +357,9 @@ export function FieldCanvas({ ref, ...props }: Props) {
             return;
           }
           const [sx, sy] = local(e);
-          props.onSelect(hit(sx, sy));
+          const id = hit(sx, sy);
+          if (id) ripple(id, 1);
+          props.onSelect(id);
         }}
         onPointerCancel={(e) => {
           // A touch the browser takes over (scroll, palm, system gesture): keep a moved particle where it is.

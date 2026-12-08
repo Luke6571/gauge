@@ -2,17 +2,19 @@ import { direction, type Charge } from "@/lib/fieldlines";
 import { freshness } from "@/lib/halflife";
 import { byOrder } from "@/lib/order";
 import { fieldOf, type MapNode } from "./collapse";
+import { makeWaves, type Waves } from "./motion";
 
 /** The field lines behind the map. Fields are charges, neighbours opposite; what each holds is a weaker charge of the other sign, so lines gather round it. World units throughout. */
 
 export type Centre = Charge & { id: string; kind: "field" | "hadron" | "lepton"; field: string; freshness: number };
-/** A short piece of a line: its points, whose colour it takes, how strong it is, and how far along its line it starts. */
-export type Piece = { points: [number, number][]; field: string; alpha: number; own: boolean; from: number };
-export type MapLines = { centres: Centre[]; pieces: Piece[] };
+/** A short piece of a line: its points, whose colour it takes, how strong it is, and how far along its line it starts. Its dots flow along it (1) or back (-1), and `push` is how the waves move each point. */
+export type Piece = { points: [number, number][]; field: string; alpha: number; own: boolean; from: number; flow: number; push: Float32Array };
+export type MapLines = { centres: Centre[]; pieces: Piece[]; waves?: Waves };
 
 export const STEP = 5;
 const PIECE = 14; // steps
 const STEPS = 420;
+const NONE = new Float32Array();
 /** Charges beyond this many: only the fields keep lines of their own, so a big map stays quick. */
 const MANY = 70;
 
@@ -70,12 +72,17 @@ export function mapLines(nodes: MapNode[], positions: Map<string, { x: number; y
         if (near !== c && far < 81) break;
         if (k % PIECE === 0) {
           const last: [number, number] | undefined = (piece as Piece | null)?.points.at(-1);
-          piece = { points: last ? [last] : [], field: near.field, alpha: Math.max(0.12, 0.85 - Math.sqrt(far) / 550), own: c.kind !== "field", from: k * STEP };
+          piece = { points: last ? [last] : [], field: near.field, alpha: Math.max(0.12, 0.85 - Math.sqrt(far) / 550), own: c.kind !== "field", from: k * STEP, flow: s, push: NONE };
           pieces.push(piece);
         }
         piece!.points.push([x, y]);
       }
     }
   }
-  return { centres, pieces };
+  const waves = makeWaves(centres.filter((c) => c.kind === "field"));
+  for (const p of pieces) {
+    p.push = new Float32Array(p.points.length * 4);
+    p.points.forEach(([x, y], i) => p.push.set(waves(x, y), i * 4));
+  }
+  return { centres, pieces, waves };
 }

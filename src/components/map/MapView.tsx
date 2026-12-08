@@ -91,6 +91,7 @@ export function MapView({ nodes, links }: Props) {
   const [shownKinds, setShownKinds] = useState<Set<InteractionKind>>(() => new Set(KINDS.map((k) => k.kind)));
   const [hovered, setHovered] = useState<string | null>(null);
   const [hoveredLine, setHoveredLine] = useState<string | null>(null);
+  const [paused, togglePaused] = useCollapsed("map-motion");
   const [fieldsCollapsed, toggleFields] = useCollapsed("map-fields");
   const [interactionsCollapsed, toggleInteractions] = useCollapsed("map-interactions");
   const [selected, setSelected] = useState<string | null>(focusId);
@@ -293,6 +294,7 @@ export function MapView({ nodes, links }: Props) {
           lines={lines}
           bounds={bounds}
           theme={theme}
+          paused={paused}
           focus={focus}
           neighbours={neighbours}
           onCamera={(r) => {
@@ -419,6 +421,9 @@ export function MapView({ nodes, links }: Props) {
             Reset view
           </button>
           <button type="button" aria-label="Zoom in" onClick={() => canvas.current?.zoomTo(ratio.current / 1.8)} className="h-8 w-8 text-lg hover:text-[var(--ink)]">+</button>
+          <button type="button" aria-label={paused ? "Play the fields" : "Pause the fields"} onClick={togglePaused} className="h-8 w-12 hover:text-[var(--ink)] motion-reduce:hidden">
+            {paused ? "Play" : "Pause"}
+          </button>
         </div>
       </nav>
       {creating && (

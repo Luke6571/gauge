@@ -2,6 +2,7 @@ import { lineTrim, toScreen, type Camera } from "@/lib/map/camera";
 import { feynPoints, SHAPE_OF } from "@/lib/map/feynman";
 import type { Particle, Scene, SceneInteraction, SceneNode } from "@/lib/map/physics";
 import { STEP, type MapLines } from "@/lib/map/lines";
+import type { Motion } from "@/lib/map/motion";
 import { symbolText } from "@/lib/symbol";
 import { fieldColour, type MapTokens, type Theme } from "@/lib/theme";
 
@@ -18,7 +19,7 @@ type Ctx = CanvasRenderingContext2D;
 type Pt = { sx: number; sy: number };
 
 /** Draws one frame of the field map. */
-export function drawScene(ctx: Ctx, scene: Scene, lines: MapLines, cam: Camera, view: View, look: Look, state: DrawState): void {
+export function drawScene(ctx: Ctx, scene: Scene, lines: MapLines, cam: Camera, view: View, look: Look, state: DrawState, motion: Motion): void {
   const { w, h } = view;
   const t = look.tokens;
   const col = (n: SceneNode) => fieldColour(n.fieldColour, n.fieldIndex, look.theme);
@@ -40,7 +41,7 @@ export function drawScene(ctx: Ctx, scene: Scene, lines: MapLines, cam: Camera, 
   ctx.globalAlpha = 1;
   ctx.clearRect(0, 0, w, h);
   const colours = new Map([...scene.regions, ...scene.nodes].map((n) => [n.field, col(n)]));
-  drawLines(ctx, lines, cam, view, colours, scene.depth);
+  drawLines(ctx, lines, cam, view, colours, scene.depth, motion);
   const focusPt = state.focus ? at.get(state.focus) : undefined;
   const resolved = scene.depth >= 2;
 
@@ -115,7 +116,7 @@ export function drawScene(ctx: Ctx, scene: Scene, lines: MapLines, cam: Camera, 
   };
   if (scene.depth === 0) {
     for (const c of lines.centres) {
-      const [x, y] = toScreen(cam, c.x, c.y, w, h);
+      const [x, y] = toScreen(cam, ...(lines.waves ? motion.move(c.x, c.y, ...lines.waves(c.x, c.y)) : ([c.x, c.y] as const)), w, h);
       if (c.kind === "field" || at.has(c.id) || !onScreen({ sx: x, sy: y })) continue;
       ctx.globalAlpha = c.freshness * (state.neighbours && !state.neighbours.has(c.field) ? DIM : 1);
       dot(x, y, c.kind === "lepton" ? 3.4 : 4.4, c.kind);
@@ -141,8 +142,10 @@ export function drawScene(ctx: Ctx, scene: Scene, lines: MapLines, cam: Camera, 
     // Names that would cover each other step apart.
     ctx.font = font(400, 38 * narrow, look.fonts.serif);
     const wide = ctx.measureText(label(n)).width;
-    let y = p.sy;
-    for (let k = 0; k < 6 && named.some(([x, ty, tw]) => Math.abs(x - p.sx) < (wide + tw) / 2 + 12 && Math.abs(ty - y) < 46 * narrow); k++) y += 48 * narrow;
+    const free = (y: number) => !named.some(([x, ty, tw]) => Math.abs(x - p.sx) < (wide + tw) / 2 + 12 && Math.abs(ty - y) < 46 * narrow);
+    // Away from the nearer edge first, so none ends up under the controls there.
+    const way = (p.sy > h / 2 ? -48 : 48) * narrow;
+    const y = p.sy + ([0, 1, -1, 2, -2, 3].map((k) => k * way).find((d) => free(p.sy + d)) ?? 0);
     named.push([p.sx, y, wide]);
     halo(ctx, label(n), p.sx, y, font(400, 38 * narrow, look.fonts.serif), t.ink, t.bg, 14);
   }
@@ -180,11 +183,12 @@ export function drawScene(ctx: Ctx, scene: Scene, lines: MapLines, cam: Camera, 
   ctx.globalAlpha = 1;
 }
 
-/** The field lines, dotted; kept as a picture until the view, the lines or the theme change. */
+const FLOW = 14; // px/s
+/** The field lines, dotted; kept as a picture until they move or the view, the lines or the theme change. */
 let kept: { key: string; lines: MapLines | null; canvas: HTMLCanvasElement } | null = null;
-function drawLines(ctx: Ctx, lines: MapLines, cam: Camera, view: View, colours: Map<string, string>, depth: number) {
+function drawLines(ctx: Ctx, lines: MapLines, cam: Camera, view: View, colours: Map<string, string>, depth: number, motion: Motion) {
   const { w, h, dpr } = view;
-  const key = [cam.cx, cam.cy, cam.k, w, h, dpr, depth, ...colours.values()].join();
+  const key = [motion.time, cam.cx, cam.cy, cam.k, w, h, dpr, depth, ...colours.values()].join();
   if (!kept || kept.key !== key || kept.lines !== lines) {
     const canvas = kept?.canvas ?? document.createElement("canvas");
     canvas.width = Math.round(w * dpr);
@@ -202,14 +206,19 @@ function drawLines(ctx: Ctx, lines: MapLines, cam: Camera, view: View, colours: 
       if (p.points.length < 2) continue;
       const [x, y] = toScreen(cam, p.points[0][0], p.points[0][1], w, h);
       if (x < -reach || y < -reach || x > w + reach || y > h + reach) continue;
-      c.globalAlpha = p.alpha * (p.own ? 0.5 + 0.2 * near : 0.9) * (depth > 1 ? 0.65 : 1);
+      const glow = motion.rippling ? 1 + 1.6 * motion.glow(p.points[0][0], p.points[0][1], cam.k) : 1;
+      const place = (i: number) => {
+        const [a, b] = motion.move(p.points[i][0], p.points[i][1], p.push[i * 4], p.push[i * 4 + 1], p.push[i * 4 + 2], p.push[i * 4 + 3]);
+        return toScreen(cam, a, b, w, h);
+      };
+      c.globalAlpha = Math.min(1, p.alpha * glow) * (p.own ? 0.5 + 0.2 * near : 0.9) * (depth > 1 ? 0.65 : 1);
       c.strokeStyle = colours.get(p.field) ?? "#888888";
-      c.lineDashOffset = p.from * cam.k;
+      c.lineDashOffset = p.from * cam.k - p.flow * FLOW * motion.time;
       c.beginPath();
-      c.moveTo(x, y);
+      c.moveTo(...place(0));
       const last = p.points.length - 1;
       for (let i = Math.min(skip, last); ; i = Math.min(i + skip, last)) {
-        c.lineTo(...toScreen(cam, p.points[i][0], p.points[i][1], w, h));
+        c.lineTo(...place(i));
         if (i === last) break;
       }
       c.stroke();
