@@ -10,6 +10,8 @@ import { INTERACTION_LABEL, KIND_LABEL, kindsUnder } from "@/lib/particles";
 import { mapLines } from "@/lib/map/lines";
 import { placeAt, type Placement } from "@/lib/map/place";
 import { CreateParticleBox } from "../CreateParticleBox";
+import { popIn } from "../motion";
+import { SearchField } from "../SearchField";
 import { TREE_CHANGED } from "../Sidebar";
 import { ancestorsOf, dragGroup, linksBehind, searchNodes } from "@/lib/map/view";
 import { byOrder } from "@/lib/order";
@@ -322,10 +324,10 @@ export function MapView({ nodes, links }: Props) {
 
       <div className="absolute left-4 top-1 z-10 w-60 md:left-6">
         <div className="relative">
-          <input
-            type="search"
-            aria-label="Search the map"
+          <SearchField
+            label="Search the map"
             placeholder="Find a particle"
+            ground="var(--menu)"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -333,10 +335,9 @@ export function MapView({ nodes, links }: Props) {
               focusOn(results[0].id);
               e.currentTarget.blur(); // so the arrow keys move the map
             }}
-            className="h-10 w-full rounded-full border border-transparent bg-[var(--menu)] px-4 text-[15px] text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--accent)]"
           />
           {query && (
-            <ul role="listbox" className="absolute z-10 mt-1 w-full overflow-hidden rounded-2xl bg-[var(--menu)] text-[15px] shadow-lg">
+            <ul ref={popIn} role="listbox" className="absolute z-10 mt-1 w-full overflow-hidden rounded-2xl bg-[var(--menu)] text-[15px] shadow-lg">
               {results.map((r) => (
                 <li key={r.id} role="option" aria-selected={false} className="cursor-pointer px-3 py-2 hover:bg-[var(--chip)]" onMouseDown={() => focusOn(r.id)}>
                   {r.title} <span className="text-sm text-[var(--muted)]">{KIND_OF[particleOf(r, byId)]}</span>
@@ -448,14 +449,14 @@ export function MapView({ nodes, links }: Props) {
         />
       )}
       {notice && (
-        <p role="status" className="absolute bottom-40 left-1/2 -translate-x-1/2 rounded-full bg-[var(--menu)] px-4 py-2 text-[var(--ink)]">
+        <p role="status" className="gauge-rise absolute bottom-40 left-1/2 -translate-x-1/2 rounded-full bg-[var(--menu)] px-4 py-2 text-[var(--ink)]">
           {notice}
         </p>
       )}
 
       <div ref={card} className="pointer-events-none absolute z-10" style={{ left: -9999, top: 0 }}>
         {line && (
-          <div role="tooltip" className={`w-64 ${panel}`}>
+          <div role="tooltip" className={`gauge-rise w-64 ${panel}`}>
             <p className="flex items-center gap-2 text-sm text-[var(--muted)]">
               {INTERACTION_LABEL[line.kind]} {line.weight > 1 && `×${line.weight}`}
             </p>
@@ -480,7 +481,7 @@ export function MapView({ nodes, links }: Props) {
           </div>
         )}
         {hov && hov.id !== selected && (
-          <div className={`w-60 ${panel}`}>
+          <div key={hov.id} className={`gauge-rise w-60 ${panel}`}>
             <p className="text-sm" style={{ color: fieldColour(hov) }}>{KIND_OF[particleOf(hov, byId)]}</p>
             <p className="mt-1 font-serif text-[19px] font-semibold leading-tight">{hov.title} <SymbolTex tex={hov.symbol} className="ml-1 text-[16px] font-normal" /></p>
             <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">{pathOf(hov)}</p>
@@ -490,7 +491,7 @@ export function MapView({ nodes, links }: Props) {
       </div>
 
       {sel && (
-        <div role="region" aria-label="Selected" className="absolute right-4 top-24 max-h-[calc(100%-330px)] w-[min(18rem,calc(100%-2rem))] space-y-3 overflow-y-auto bg-[var(--bg)] text-[15px] shadow-[0_0_34px_30px_var(--bg)] md:right-8 md:top-4">
+        <div key={sel.id} ref={popIn} role="region" aria-label="Selected" className="absolute right-4 top-24 max-h-[calc(100%-330px)] w-[min(18rem,calc(100%-2rem))] space-y-3 overflow-y-auto bg-[var(--bg)] text-[15px] shadow-[0_0_34px_30px_var(--bg)] md:right-8 md:top-4">
           <p className="font-serif text-4xl leading-tight">{sel.title} <SymbolTex tex={sel.symbol} className="ml-1 text-[16px] font-normal" /></p>
           <p className="text-[var(--muted)]">{particleOf(sel, byId) === "field" ? "A field" : `A ${KIND_OF[particleOf(sel, byId)].toLowerCase()} ${pathOf(sel)}`}</p>
           {selLinks.length > 0 && (

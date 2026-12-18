@@ -1,5 +1,6 @@
 "use client";
 
+import { popIn } from "../motion";
 import { useEffect, useState, type CSSProperties } from "react";
 import type { LinkTarget } from "@/lib/notes";
 import { kindOfLevel, kindWord, type ParticleKind } from "@/lib/particles";
@@ -81,9 +82,10 @@ export function InteractPicker({
 
   return (
     <div
+      ref={popIn}
       role="dialog"
       aria-label="Interact"
-      className="z-50 w-80 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2 text-sm text-[var(--ink)] shadow-lg"
+      className="gauge-pop z-50 w-80 p-2 text-sm"
       style={style}
       onMouseDown={(e) => e.stopPropagation()}
     >

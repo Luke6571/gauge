@@ -6,6 +6,7 @@ import { peekAction } from "@/app/actions";
 import type { FontId } from "@/lib/theme";
 import { NoteEditor } from "./client-only";
 import { PeekContext } from "./editor/node-link";
+import { popIn } from "./motion";
 import { Interactions } from "./Interactions";
 import { NodeTitle } from "./NodeControls";
 import { PageMenu } from "./PageMenu";
@@ -41,6 +42,8 @@ export function NeutrinoPeek({ id, title, font, onClose }: { id: string; title?:
 
   return (
     <aside
+      ref={popIn}
+      data-motion="slide"
       data-particle
       data-font={font}
       role="dialog"

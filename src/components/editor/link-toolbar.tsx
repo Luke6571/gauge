@@ -1,6 +1,6 @@
 "use client";
 
-import { BasicTextStyleButton, FormattingToolbar, getFormattingToolbarItems, useBlockNoteEditor, useComponentsContext } from "@blocknote/react";
+import { BasicTextStyleButton, FormattingToolbar, getFormattingToolbarItems, useBlockNoteEditor, useComponentsContext, useEditorState } from "@blocknote/react";
 import type { ReactElement } from "react";
 
 export type SelectionForLink = { from: number; to: number; text: string; top: number; left: number };
@@ -36,6 +36,10 @@ export function toolbarItems(): ReactElement[] {
 
 /** BlockNote's usual formatting toolbar, inline code, and our Interact button. */
 export function GaugeFormattingToolbar({ onLink }: { onLink: (sel: SelectionForLink) => void }) {
+  const editor = useBlockNoteEditor();
+  // A clicked equation opens its own box: there are no words to format.
+  const equation = useEditorState({ editor, selector: ({ editor }) => (editor.prosemirrorState.selection as { node?: { type: { name: string } } }).node?.type.name === "equation" });
+  if (equation) return null;
   return (
     <FormattingToolbar>
       {toolbarItems()}

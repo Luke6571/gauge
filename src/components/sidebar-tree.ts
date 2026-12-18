@@ -18,6 +18,16 @@ export function buildTree(nodes: GraphNode[]): TreeItem[] {
   return roots;
 }
 
+/** The rows `id` sits among, itself included (none if it isn't in the tree). */
+export function siblingsOf(tree: TreeItem[], id: string): TreeItem[] {
+  if (tree.some((t) => t.id === id)) return tree;
+  for (const t of tree) {
+    const found = siblingsOf(t.children, id);
+    if (found.length) return found;
+  }
+  return [];
+}
+
 /** Parent, grandparent, … of `id` (nearest first). */
 export function ancestorIds(nodes: GraphNode[], id: string): string[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));

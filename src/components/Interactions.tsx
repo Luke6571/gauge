@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { listInteractionsAction } from "@/app/actions";
 import type { Interaction } from "@/lib/interactions";
 import { INTERACTION_COLOUR } from "@/lib/particles";
+import { popIn } from "./motion";
 import { LineSample } from "./map/LineSample";
 
 /** Fired (with the particle's id) when its text was saved, so its summary re-reads what the text made. */
@@ -64,7 +65,7 @@ export function Interactions({ nodeId, initial }: { nodeId: string; initial: Int
         {list.length === 1 ? "1 interaction" : `${list.length} interactions`}
       </button>
       {open && (
-        <div role="dialog" aria-label="Interactions" className="gauge-pop absolute right-0 top-full z-50 mt-1 max-h-[60vh] w-72 max-w-[calc(100vw-5rem)] overflow-y-auto px-3 py-2 font-sans text-[15px]">
+        <div ref={popIn} role="dialog" aria-label="Interactions" className="gauge-pop absolute right-0 top-full z-50 mt-1 max-h-[60vh] w-72 max-w-[calc(100vw-5rem)] overflow-y-auto px-3 py-2 font-sans text-[15px]">
           {list.length ? (
             <ul className="space-y-0.5">
               {list.map((i) => (

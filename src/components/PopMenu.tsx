@@ -2,11 +2,13 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { popIn } from "./motion";
 
 /** A small menu under (or, with no room, above) whatever opened it; Escape or a click elsewhere closes it. */
 export function PopMenu({ anchor, label, width = 176, onClose, children }: { anchor: DOMRect; label?: string; width?: number; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(anchor.bottom + 2);
+  useLayoutEffect(() => popIn(ref.current), []);
   useLayoutEffect(() => {
     const h = ref.current?.offsetHeight ?? 0;
     if (anchor.bottom + 2 + h > window.innerHeight - 8) setTop(Math.max(8, window.innerHeight - 8 - h));

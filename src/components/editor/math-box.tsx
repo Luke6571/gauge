@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { popIn } from "../motion";
 import { TexInput } from "../TexInput";
 import { renderTex } from "./math";
 
@@ -21,6 +22,7 @@ export function MathBox({ tex, anchor, onSave, onCancel }: Props) {
   const [top, setTop] = useState(anchor.bottom + 6);
   const preview = useMemo(() => renderTex(draft), [draft]);
 
+  useLayoutEffect(() => popIn(box.current), []);
   useLayoutEffect(() => {
     const h = box.current?.offsetHeight ?? 0;
     if (anchor.bottom + 6 + h > window.innerHeight) setTop(Math.max(8, anchor.top - 6 - h));

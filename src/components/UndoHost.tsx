@@ -82,7 +82,7 @@ export function UndoHost() {
   return (
     <div role="status" aria-live="polite" className="pointer-events-none fixed bottom-4 left-1/2 z-50 -translate-x-1/2">
       {note && (
-        <p key={note.n} className="gauge-pop px-3 py-1.5 text-sm text-[var(--ink)]">
+        <p key={note.n} className="gauge-pop gauge-rise px-3 py-1.5 text-sm text-[var(--ink)]">
           {note.text}
         </p>
       )}

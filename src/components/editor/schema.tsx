@@ -57,7 +57,7 @@ function InlineMathView({ tex, editor, update }: { tex: string; editor: GaugeEdi
   return (
     <span
       ref={ref}
-      className="cursor-pointer rounded px-0.5 hover:bg-[var(--chip)]"
+      className="gauge-eq cursor-pointer rounded px-0.5 transition-colors hover:bg-[var(--chip)]"
       onClick={() => ref.current && setAnchor(ref.current.getBoundingClientRect())}
     >
       {tex ? <MathView tex={tex} /> : <span className="text-[var(--muted)]">New equation</span>}
@@ -88,7 +88,7 @@ function EquationEditor({ tex, onChange }: { tex: string; onChange: (tex: string
       {editing ? (
         <textarea
           autoFocus
-          className="w-full rounded-md border border-[var(--border)] bg-[var(--chip)] p-2 font-mono text-sm text-[var(--ink)] caret-[var(--accent)] outline-none focus:border-[var(--accent)]"
+          className="w-full rounded-md border border-[var(--border)] bg-[var(--chip)] p-2 font-mono text-sm text-[var(--ink)] caret-[var(--accent)] outline-none"
           rows={Math.max(2, draft.split("\n").length)}
           value={draft}
           placeholder="LaTeX, e.g. \int_0^\infty e^{-x^2}\,dx"

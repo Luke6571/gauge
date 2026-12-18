@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
+import { popIn } from "../../motion";
 
 const stop = (e: SyntheticEvent) => e.stopPropagation();
 
@@ -12,6 +13,7 @@ export function Pop({ anchor, label, width = 240, onClose, children }: { anchor:
   useEffect(() => {
     close.current = onClose;
   });
+  useLayoutEffect(() => popIn(ref.current), []);
   useLayoutEffect(() => {
     const place = () => {
       const el = ref.current;

@@ -212,6 +212,166 @@ html .bn-editor .bn-block-content[data-content-type="codeBlock"] > div > select 
   box-shadow: 0 6px 24px var(--shadow);
 }
 
+/* Something small that appears by itself (a note, a hint). */
+.gauge-rise,
+.bn-suggestion-menu,
+.bn-formatting-toolbar,
+.bn-menu-dropdown {
+  animation: gauge-rise 0.2s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+@keyframes gauge-rise {
+  from { opacity: 0; scale: 0.94; translate: 0 6px; }
+}
+/* The palette's icon: the box unrolls from it as it slides aside. */
+.gauge-slide-aside {
+  animation: gauge-slide-aside 0.42s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.gauge-slide-aside + input::placeholder {
+  animation: gauge-placeholder 0.42s;
+}
+@keyframes gauge-placeholder {
+  0%, 60% { opacity: 0; }
+}
+@keyframes gauge-slide-aside {
+  0%, 12% { left: calc(50% - 8px); }
+}
+
+/* A search icon that unrolls into its box. */
+.gauge-search {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  overflow: hidden;
+}
+.gauge-search > label {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 19px;
+  border: 1px solid transparent;
+  overflow: hidden;
+  color: var(--muted);
+  cursor: pointer;
+  transition: width 0.38s cubic-bezier(0.25, 0.8, 0.25, 1), border-color 0.2s;
+}
+.gauge-search > label:hover {
+  color: var(--ink);
+}
+.gauge-search:is(:focus-within, [data-filled]) > label {
+  width: 100%;
+  cursor: text;
+}
+.gauge-search:focus-within > label {
+  border-color: var(--accent);
+}
+.gauge-search svg {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  pointer-events: none;
+  transition: transform 0.38s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+.gauge-search:is(:focus-within, [data-filled]) svg {
+  transform: translateX(2px) scale(0.9);
+}
+.gauge-search input {
+  width: 100%;
+  height: 100%;
+  padding: 0 12px 0 36px;
+  background: transparent;
+  font-size: 15px;
+  color: var(--ink);
+  outline: none;
+  cursor: inherit;
+}
+.gauge-search input::placeholder {
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.gauge-search:is(:focus-within, [data-filled]) input::placeholder {
+  opacity: 1;
+  transition-delay: 0.15s;
+}
+.gauge-search > span {
+  flex: none;
+  padding-left: 10px;
+  font-size: 15px;
+  color: var(--muted);
+  transition: opacity 0.2s, translate 0.38s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+.gauge-search:is(:focus-within, [data-filled]) > span {
+  opacity: 0;
+  translate: 24px 0;
+}
+
+/* Switching theme: the new colours spread over the old ones (the spreading itself is in motion.ts). */
+html[data-ink]::view-transition {
+  pointer-events: none;
+}
+html[data-ink]::view-transition-old(root),
+html[data-ink]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* Colours that fade by themselves would lag behind the ink. */
+html[data-ink] * {
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gauge-rise,
+  .gauge-slide-aside,
+  .bn-suggestion-menu,
+  .bn-formatting-toolbar,
+  .bn-menu-dropdown,
+  .gauge-lift > div {
+    animation: none;
+  }
+  .gauge-search *,
+  .gauge-gap {
+    transition: none !important;
+  }
+}
+
+/* What is picked in a note: a soft ground in the app's colour, not a blue ring. */
+html .bn-editor .ProseMirror-selectednode::after,
+html .bn-editor .ProseMirror-selectednode > .bn-block-content > *::after,
+html .bn-editor .bn-block-content.ProseMirror-selectednode > *::after {
+  background-color: color-mix(in srgb, var(--ink) 7%, transparent);
+  box-shadow: none;
+}
+/* An equation is only a button to its box: picking it leaves it as it is. */
+html .bn-editor .ProseMirror-selectednode:has(> .gauge-eq)::after,
+html .bn-editor :is(.ProseMirror-selectednode > [data-content-type="equation"], [data-content-type="equation"].ProseMirror-selectednode) > *::after {
+  display: none;
+}
+html .bn-editor .gauge-eq,
+html .bn-editor [data-content-type="equation"] .katex-display {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Each block stands apart from the next; ⇧Enter starts a line inside one, at the text's own spacing. */
+html .bn-editor .bn-block-outer + .bn-block-outer {
+  margin-top: 10px;
+}
+html .bn-editor .bn-block > .bn-block-group > .bn-block-outer:first-child {
+  margin-top: 6px;
+}
+html .bn-editor :is(.node-tabs, .node-tab) + .bn-block-group > .bn-block-outer:first-child,
+html .bn-editor .node-tabs + .bn-block-group > .bn-block-outer {
+  margin-top: 0;
+}
+/* The line down an indented list: just under the bullets, and only a hint. */
+html .bn-editor .bn-block-group .bn-block:not(:has(.bn-toggle-wrapper)) .bn-block-group .bn-block-outer:not([data-prev-depth-changed])::before {
+  left: -14px;
+  /* Up through the space above each block, so it stays one line. */
+  top: -10px;
+  height: calc(100% + 10px);
+  border-left-color: color-mix(in srgb, var(--ink) 11%, transparent);
+}
+
 /* The Interact button: a text button as wide as its words, inside the toolbar. */
 .bn-button.gauge-interact {
   width: auto;
@@ -307,6 +467,69 @@ html[data-wide] .gauge-page {
 }
 .gauge-row[data-here] {
   background: color-mix(in srgb, var(--row) 24%, transparent);
+}
+.gauge-row {
+  transition: background-color 0.15s, opacity 0.2s, box-shadow 0.2s;
+}
+/* While it is dragged its old place stays, faint, with a dotted edge. */
+.gauge-row[data-lifted] {
+  opacity: 0.35;
+  outline: 1px dashed var(--row);
+  outline-offset: -2px;
+}
+.gauge-row[data-drop="inside"] {
+  background: color-mix(in srgb, var(--row) 22%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--row);
+}
+/* The list parts where it would land. */
+.gauge-gap {
+  height: 0;
+  overflow: hidden;
+  transition: height 0.2s cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+.gauge-gap[data-open] {
+  height: 38px;
+}
+.gauge-gap > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 34px;
+  margin: 2px 0;
+  padding: 0 8px;
+  border-radius: 17px;
+  font-size: 15px;
+  background: color-mix(in srgb, var(--row) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--row) 45%, transparent);
+}
+[data-still] .gauge-gap {
+  transition: none;
+}
+/* The dragged row, lifted off the list. */
+.gauge-lift {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+.gauge-lift > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  padding: 3px 14px 3px 8px;
+  border-radius: 19px;
+  font-size: 15px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--row) 18%, var(--menu));
+  border: 1px solid color-mix(in srgb, var(--row) 55%, transparent);
+  transform: scale(1.04) rotate(1.2deg);
+  box-shadow: 0 18px 36px var(--shadow), 0 4px 10px var(--shadow);
+  animation: gauge-lift 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes gauge-lift {
+  from { transform: none; box-shadow: 0 0 0 transparent; }
 }
 .gauge-in {
   position: relative;

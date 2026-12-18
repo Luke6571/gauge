@@ -63,7 +63,7 @@ export function ContentsStrip({ doc }: { doc: unknown[] }) {
           />
         ))}
       </div>
-      <ul className="gauge-pop invisible absolute right-0 top-1/2 max-h-[70vh] w-60 -translate-y-1/2 overflow-y-auto py-1.5 text-sm group-hover:visible">
+      <ul className="gauge-pop invisible absolute right-0 top-1/2 max-h-[70vh] w-60 origin-right -translate-y-1/2 scale-90 overflow-y-auto py-1.5 text-sm opacity-0 transition-all duration-200 group-hover:visible group-hover:scale-100 group-hover:opacity-100 motion-reduce:transition-none">
         {headings.map((h) => (
           <li key={h.id}>
             <button

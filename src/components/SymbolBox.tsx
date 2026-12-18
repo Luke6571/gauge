@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { popIn } from "./motion";
 import { renderTex } from "./editor/math";
 import { TexInput } from "./TexInput";
 
@@ -11,6 +12,7 @@ export function SymbolBox({ tex, anchor, onSave, onCancel }: { tex: string; anch
   const box = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(anchor.bottom + 4);
   const preview = useMemo(() => renderTex(draft), [draft]);
+  useLayoutEffect(() => popIn(box.current), []);
   useLayoutEffect(() => {
     const h = box.current?.offsetHeight ?? 0;
     if (anchor.bottom + 4 + h > window.innerHeight) setTop(Math.max(8, anchor.top - 4 - h));

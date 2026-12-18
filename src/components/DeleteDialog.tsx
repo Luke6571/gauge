@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { popIn } from "./motion";
 import { deleteNodeAction, insideAction } from "@/app/actions";
 
 const SHOWN = 6;
@@ -45,8 +46,8 @@ export function DeleteDialog({ id, onDeleted, onCancel }: { id: string; onDelete
 
   const n = found?.inside.length ?? 0;
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onMouseDown={() => !busy && onCancel()}>
-      <div role="alertdialog" aria-modal="true" aria-label="Are you sure?" className="gauge-pop w-96 max-w-full space-y-3 p-4 text-sm" onMouseDown={(e) => e.stopPropagation()}>
+    <div ref={popIn} data-motion="fade" className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onMouseDown={() => !busy && onCancel()}>
+      <div ref={popIn} role="alertdialog" aria-modal="true" aria-label="Are you sure?" className="gauge-pop w-96 max-w-full space-y-3 p-4 text-sm" onMouseDown={(e) => e.stopPropagation()}>
         <h2 className="font-serif text-lg">Are you sure?</h2>
         {found ? (
           <>

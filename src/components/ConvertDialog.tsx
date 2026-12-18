@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
+import { popIn } from "./motion";
 import { KIND_LABEL, type ParticleKind } from "@/lib/particles";
 import { ParticleGlyph } from "./ParticleGlyph";
 
@@ -22,8 +23,8 @@ export function ConvertDialog({ change, onConfirm, onCancel }: { change: Convers
     </span>
   );
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" onMouseDown={onCancel}>
-      <div role="dialog" aria-modal="true" aria-label="Change particle?" className="gauge-pop w-96 space-y-3 p-4 text-sm" onMouseDown={(e) => e.stopPropagation()}>
+    <div ref={popIn} data-motion="fade" className="fixed inset-0 z-50 flex items-center justify-center bg-black/30" onMouseDown={onCancel}>
+      <div ref={popIn} role="dialog" aria-modal="true" aria-label="Change particle?" className="gauge-pop w-96 space-y-3 p-4 text-sm" onMouseDown={(e) => e.stopPropagation()}>
         <h2 className="font-serif text-lg">Change particle?</h2>
         <p className="flex flex-wrap items-center gap-2">
           {side(change.from)} <span className="text-[var(--muted)]">→</span> {side(change.to)}

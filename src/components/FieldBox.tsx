@@ -2,12 +2,14 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { popIn } from "./motion";
 import { FONTS, type FontId } from "@/lib/theme";
 
 /** A small box beside a ⋯ button; Escape or a click elsewhere closes it. */
 export function Box({ label, anchor, width, onClose, children }: { label: string; anchor: DOMRect; width: number; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(anchor.bottom + 4);
+  useLayoutEffect(() => popIn(box.current), []);
   useLayoutEffect(() => {
     const h = box.current?.offsetHeight ?? 0;
     if (anchor.bottom + 4 + h > window.innerHeight - 8) setTop(Math.max(8, window.innerHeight - 8 - h));

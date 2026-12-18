@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { listAllNodesAction, moveAction, placeAction, renameNodeAction, updateNodeAction } from "@/app/actions";
 import type { Move } from "@/lib/moves";
 import { kindOf, type ParticleKind } from "@/lib/particles";
@@ -14,17 +14,20 @@ import type { GraphNode } from "@/lib/types";
 import { ConvertDialog, type Conversion } from "./ConvertDialog";
 import { CreateParticleBox, type CreateParent } from "./CreateParticleBox";
 import { DeleteDialog } from "./DeleteDialog";
+import { DragLift, hideDragImage, useBlankDragImage, type Lifted } from "./DragLift";
 import { ColourBox, FontBox } from "./FieldBox";
+import { foldAway, glideRows, rowTops } from "./motion";
 import { MoveBox } from "./MoveBox";
 import { ParticleGlyph } from "./ParticleGlyph";
 import { RowMenu, type RowAction } from "./RowMenu";
 import { SidebarSearch } from "./SidebarSearch";
 import { SymbolBox } from "./SymbolBox";
 import { useTheme } from "./use-theme";
-import { ancestorIds, buildTree, type TreeItem } from "./sidebar-tree";
+import { ancestorIds, buildTree, siblingsOf, type TreeItem } from "./sidebar-tree";
 import { pushUndo, showNote } from "./UndoHost";
 
 type Zone = "before" | "after" | "inside";
+type Over = { id: string; zone: Zone };
 type FieldPatch = Parameters<typeof updateNodeAction>[1] & Pick<GraphNode, "colour" | "font" | "hidden">;
 /** A colour input needs #rrggbb; palette colours may be written otherwise. */
 const toHex = (c: string) => (/^#[0-9a-fA-F]{6}$/.test(c) ? c : "#888888");
@@ -65,8 +68,14 @@ export function Sidebar() {
   const saves = useRef(oneAtATime());
   const [saving, setSaving] = useState(0);
   // Dragging a particle: which one, and the row and part of it it would land on.
-  const [drag, setDrag] = useState<string | null>(null);
-  const [over, setOver] = useState<{ id: string; zone: Zone } | null>(null);
+  const [lifted, setLifted] = useState<Lifted | null>(null);
+  const drag = lifted?.id ?? null;
+  const [over, setOver] = useState<Over | null>(null);
+  // Dropped and being saved: it rests in the gap that opened for it until the list has it there.
+  const [landed, setLanded] = useState<{ item: Lifted; at: Over } | null>(null);
+  useBlankDragImage();
+  const side = useRef<HTMLElement>(null);
+  const before = useRef<Map<string, number> | null>(null);
   const [asking, setAsking] = useState<{ drop: Drop; change: Conversion } | null>(null);
   // The ⋯ menu (a row's, or the page's), the rename box and the symbol box: which particle, and where on screen.
   const [menu, setMenu] = useState<OpenMenu | null>(null);
@@ -86,12 +95,24 @@ export function Sidebar() {
   useEffect(() => {
     let cancelled = false;
     listAllNodesAction().then((res) => {
-      if (!cancelled && res.ok) setNodes(res.data);
+      if (cancelled) return;
+      if (res.ok) {
+        before.current = rowTops(side.current);
+        const rest = side.current?.querySelector<HTMLElement>("[data-resting]");
+        if (rest) before.current.set(rest.dataset.resting!, rest.getBoundingClientRect().top);
+        setNodes(res.data);
+      }
+      setLanded(null);
     });
     return () => {
       cancelled = true;
     };
   }, [version]);
+
+  useLayoutEffect(() => {
+    if (before.current) glideRows(side.current, before.current);
+    before.current = null;
+  }, [nodes]);
 
   useEffect(() => {
     window.addEventListener(TREE_CHANGED, load);
@@ -149,11 +170,16 @@ export function Sidebar() {
     setDeleting(item);
   }
 
+  const rowOf = (id: string) => side.current?.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(id)}"]`);
+
   function deleted(item: GraphNode) {
     setDeleting(null);
     // A neutrino deleted from its side peek: close that.
     if (new URLSearchParams(window.location.search).get("peek") === item.id) window.history.replaceState(null, "", pathname);
-    load();
+    foldAway(rowOf(item.id)?.parentElement, () => {
+      setNodes((prev) => prev.filter((n) => n.id !== item.id && !ancestorIds(prev, n.id).includes(item.id)));
+      load();
+    });
     if (currentId && inside(currentId, item.id)) router.push(item.parent_id ? `/node/${item.parent_id}` : "/");
     else router.refresh();
   }
@@ -203,6 +229,14 @@ export function Sidebar() {
     return kindOfId(item.id) === "neutrino" ? null : "inside";
   }
 
+  /** The gap to open for a drop: below a row is the same place as above the next one. None where it already is. */
+  function gapFor(item: TreeItem, zone: Zone, siblings: TreeItem[]): Over | null {
+    if (zone === "inside") return { id: item.id, zone };
+    const i = siblings.findIndex((x) => x.id === item.id) + (zone === "after" ? 1 : 0);
+    if (siblings[i]?.id === drag || siblings[i - 1]?.id === drag) return null;
+    return siblings[i] ? { id: siblings[i].id, zone: "before" } : { id: item.id, zone: "after" };
+  }
+
   const commit = ({ id, parentId, beforeId, expect }: Drop) => saveMove(() => placeAction(id, parentId, beforeId, expect));
 
   /** Deconfine, Hadronize, Confine into…, Tunnel to…: change where a particle sits, in physics terms. */
@@ -245,7 +279,11 @@ export function Sidebar() {
     if (refusal) return showNote(refusal);
     const to = kindAfterDrop(from, into)!;
     const drop = { id, parentId, beforeId, expect: to };
-    if (to === from) commit(drop);
+    if (to === from) {
+      const at = gapFor(item, zone, siblings);
+      if (at) setLanded({ item: lifted!, at });
+      commit(drop);
+    }
     else setAsking({ drop, change: { title: node.title, from, to, where: byId.get(parentId)!.title } });
   }
 
@@ -255,40 +293,47 @@ export function Sidebar() {
     // Anything but a field can be dragged: onto a row's middle (inside it) or its edges (before or after it).
     const movable = item.level !== "field";
     const zone = over?.id === item.id ? over.zone : null;
-    const ring = zone === "before" ? "inset 0 2px 0 var(--ink)" : zone === "after" ? "inset 0 -2px 0 var(--ink)" : zone === "inside" ? "inset 0 0 0 1px var(--ink)" : undefined;
+    const gap = (where: "before" | "after") => {
+      const rest = landed?.at.id === item.id && landed.at.zone === where ? landed.item : null;
+      return (
+        <Gap open={zone === where} rest={rest} />
+      );
+    };
     const hasToggle = item.children.length > 0 || kind === "field";
     return (
       <li key={item.id} style={{ "--row": colour } as React.CSSProperties}>
+        {movable && gap("before")}
         <div
           className={`gauge-row group ${kind === "field" ? "font-serif text-lg font-semibold" : kind === "hadron" ? "text-[15px] font-medium" : "text-[15px]"}`}
-          style={{ boxShadow: ring }}
+          data-lifted={drag === item.id || landed?.item.id === item.id || undefined}
           data-here={item.id === currentId || undefined}
           data-node-id={item.id}
           data-drop={zone ?? undefined}
+          data-resting={landed?.at.id === item.id && landed.at.zone === "inside" ? landed.item.id : undefined}
           draggable={movable}
           onDragStart={(e) => {
             if (!movable) return;
             e.dataTransfer.effectAllowed = "move";
             e.dataTransfer.setData("text/plain", item.id);
-            setDrag(item.id);
+            hideDragImage(e.dataTransfer);
+            setLifted({ id: item.id, title: item.title, kind, colour, row: e.currentTarget.getBoundingClientRect(), x: e.clientX, y: e.clientY });
           }}
           onDragOver={(e) => {
             const z = zoneAt(e, item);
-            if (!z) return;
-            e.preventDefault();
-            if (zone !== z) setOver({ id: item.id, zone: z });
+            const at = z && gapFor(item, z, siblings);
+            if (at?.id !== over?.id || at?.zone !== over?.zone) setOver(at);
+            if (z) e.preventDefault();
           }}
-          onDragLeave={() => over?.id === item.id && setOver(null)}
           onDrop={(e) => {
             const z = zoneAt(e, item);
             if (!z) return;
             e.preventDefault();
             setOver(null);
             dropOn(item, z, siblings);
-            setDrag(null);
+            setLifted(null);
           }}
           onDragEnd={() => {
-            setDrag(null);
+            setLifted(null);
             setOver(null);
           }}
         >
@@ -296,7 +341,7 @@ export function Sidebar() {
           {renaming === item.id ? (
             <RenameInput title={item.title} onDone={(t) => void rename(item, t)} />
           ) : (
-            <Link href={`/node/${item.id}`} className="min-w-0 flex-1 leading-snug [overflow-wrap:anywhere]">
+            <Link href={`/node/${item.id}`} draggable={false} className="min-w-0 flex-1 leading-snug [overflow-wrap:anywhere]">
               {item.title}
             </Link>
           )}
@@ -335,6 +380,7 @@ export function Sidebar() {
             Empty
           </p>
         )}
+        {movable && siblings.at(-1)?.id === item.id && gap("after")}
       </li>
     );
   };
@@ -346,7 +392,28 @@ export function Sidebar() {
   const menuFor = menu ? byId.get(menu.id) : undefined;
   const looksAt = looks ? tree.find((t) => t.id === looks.id) : undefined;
   return (
-    <aside className="gauge-side" aria-label="Particles" aria-busy={saving > 0}>
+    <aside
+      ref={side}
+      className="gauge-side"
+      aria-label="Particles"
+      aria-busy={saving > 0}
+      // Off the rows, or out of the sidebar, nothing is offered.
+      onDragOver={(e) => {
+        const on = (e.target as Element).closest("[data-node-id], .gauge-gap");
+        if (over && on?.matches("[data-open]")) e.preventDefault();
+        else if (over && !on) setOver(null);
+      }}
+      onDrop={(e) => {
+        if (!over || !(e.target as Element).closest(".gauge-gap[data-open]")) return;
+        e.preventDefault();
+        const siblings = siblingsOf(tree, over.id);
+        const item = siblings.find((x) => x.id === over.id);
+        setOver(null);
+        if (item) dropOn(item, over.zone, siblings);
+        setLifted(null);
+      }}
+      onDragLeave={(e) => over && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node) && setOver(null)}
+    >
       <SidebarSearch nodes={nodes} look={look}>
         <ul>{tree.map((t) => renderItem(t, null, colours.get(t.id)!))}</ul>
       </SidebarSearch>
@@ -360,6 +427,7 @@ export function Sidebar() {
         </svg>
         New field
       </button>
+      {lifted && <DragLift item={lifted} />}
       {menu && menuFor && (
         <RowMenu
           key={menu.id}
@@ -424,6 +492,27 @@ export function Sidebar() {
         />
       )}
     </aside>
+  );
+}
+
+/** The list parts here for what is dragged; dropped, it rests in the gap while it is saved. */
+function Gap({ open, rest }: { open: boolean; rest: Lifted | null }) {
+  return (
+    <div
+      className="gauge-gap"
+      data-open={open || rest ? "" : undefined}
+      data-resting={rest?.id}
+      aria-hidden="true"
+    >
+      <div>
+        {rest && (
+          <>
+            <ParticleGlyph kind={rest.kind} size={15} colour={rest.colour} />
+            <span className="truncate">{rest.title}</span>
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 

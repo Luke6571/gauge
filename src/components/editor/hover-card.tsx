@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { KIND_LABEL, type ParticleKind } from "@/lib/particles";
+import { popIn } from "../motion";
 import { ParticleGlyph } from "../ParticleGlyph";
 import { SymbolTex } from "../SymbolTex";
 
@@ -16,6 +17,7 @@ export function ParticleCard({ info, anchor, onEnter, onLeave }: { info: CardInf
   const below = typeof window === "undefined" || anchor.bottom + 90 < window.innerHeight;
   return createPortal(
     <div
+      ref={popIn}
       role="tooltip"
       className="gauge-pop fixed z-50 max-w-sm px-3 py-2 text-sm"
       style={below ? { top: anchor.bottom + 6, left: anchor.left } : { bottom: window.innerHeight - anchor.top + 6, left: anchor.left }}

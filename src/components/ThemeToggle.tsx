@@ -1,9 +1,10 @@
 "use client";
 
 import { THEME_COOKIE } from "@/lib/theme";
+import { inkFrom } from "./motion";
 import { useTheme } from "./use-theme";
 
-/** Daylight/Night (a sun or moon on a phone): switches dark ↔ light and remembers it for a year. */
+/** Daylight/Night (a sun or moon on a phone): switches dark ↔ light and remembers it for a year. The new colours spread from here like ink. */
 export function ThemeToggle() {
   const theme = useTheme();
   const next = theme === "dark" ? "light" : "dark";
@@ -12,8 +13,8 @@ export function ThemeToggle() {
     <button
       type="button"
       aria-label={`${word}: Switch to ${next} theme`}
-      onClick={() => {
-        document.documentElement.dataset.theme = next;
+      onClick={(e) => {
+        inkFrom(e.currentTarget, () => (document.documentElement.dataset.theme = next));
         document.cookie = `${THEME_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
       }}
       className="grid min-h-11 place-items-center px-1 text-[var(--muted)] hover:text-[var(--ink)]"

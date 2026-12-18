@@ -52,7 +52,8 @@ test("a field's font changes everything typed in it, and no other field", async 
       expect(await text.evaluate(first)).toBe(body);
       // What you type now looks the same as what was there.
       await text.click();
-      await page.keyboard.press("End");
+      // On a Mac, End scrolls a page taller than the window instead of moving the caret.
+      await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowRight" : "End");
       await page.keyboard.press("Enter");
       await page.keyboard.type(`typed ${id}`);
       expect(await page.locator(".bn-editor p", { hasText: `typed ${id}` }).evaluate(first)).toBe(body);

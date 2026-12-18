@@ -7,6 +7,7 @@ import type { ParticleKind } from "@/lib/particles";
 import { searchParticles } from "./sidebar-tree";
 import type { GraphNode } from "@/lib/types";
 import { ParticleGlyph } from "./ParticleGlyph";
+import { SearchField } from "./SearchField";
 
 /** "Search particles", above the fields: while there are words in it, the matches take the tree's place. */
 export function SidebarSearch({ nodes, look, children }: { nodes: GraphNode[]; look: (id: string) => { kind: ParticleKind; colour: string }; children: React.ReactNode }) {
@@ -17,10 +18,10 @@ export function SidebarSearch({ nodes, look, children }: { nodes: GraphNode[]; l
   const at = Math.min(active, Math.max(0, (found?.length ?? 0) - 1));
   return (
     <>
-      <input
-        type="search"
-        aria-label="Search particles"
+      <SearchField
+        label="Search particles"
         placeholder="Search particles"
+        beside="Particles"
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -37,7 +38,6 @@ export function SidebarSearch({ nodes, look, children }: { nodes: GraphNode[]; l
             router.push(`/node/${found[at].id}`);
           }
         }}
-        className="mb-2 w-full rounded-full border border-transparent bg-[var(--chip)] px-3.5 py-1.5 text-[15px] text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:border-[var(--accent)]"
       />
       {!found ? (
         children

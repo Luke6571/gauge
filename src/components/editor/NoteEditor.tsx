@@ -30,6 +30,7 @@ import { schema, type GaugeEditor } from "./schema";
 import { findSuggestionRange, setSuggestions, suggestionsPlugin, type OpenSuggestion, type PendingSuggestion } from "./suggestions";
 import { useAutosave } from "./use-autosave";
 import { useUnsavedGuard } from "./use-unsaved-guard";
+import { popIn } from "../motion";
 import { useTheme } from "../use-theme";
 import { ContentsStrip } from "./contents-strip";
 import { DollarMath } from "./dollar-math";
@@ -411,9 +412,10 @@ export function NoteEditor({
       {open &&
         createPortal(
           <div
+            ref={popIn}
             role="dialog"
             aria-label="Suggested link"
-            className="z-50 w-72 rounded-lg border border-[var(--border)] bg-[var(--menu)] p-3 text-sm shadow-lg"
+            className="gauge-pop z-50 w-72 p-3 text-sm"
             style={{ position: "fixed", top: open.top, left: open.left }}
             onMouseDown={(e) => e.stopPropagation()}
           >
@@ -440,7 +442,7 @@ function NameBox({ label, placeholder, style, onSubmit, onClose }: { label: stri
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
-    <div className="z-50 w-72 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-2 text-sm text-[var(--ink)] shadow-lg" style={style} onMouseDown={(e) => e.stopPropagation()}>
+    <div ref={popIn} className="gauge-pop z-50 w-72 p-2 text-sm" style={style} onMouseDown={(e) => e.stopPropagation()}>
       <input
         autoFocus
         aria-label={label}

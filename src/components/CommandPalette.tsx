@@ -6,7 +6,9 @@ import { listAllNodesAction } from "@/app/actions";
 import { KIND_LABEL, kindOf, kindsUnder, type ParticleKind } from "@/lib/particles";
 import type { GraphNode } from "@/lib/types";
 import { CreateParticleBox, type CreateParent } from "./CreateParticleBox";
+import { popIn } from "./motion";
 import { ParticleGlyph } from "./ParticleGlyph";
+import { SearchIcon } from "./SearchField";
 import { TREE_CHANGED } from "./Sidebar";
 
 export const OPEN_PALETTE = "gauge:open-palette";
@@ -131,12 +133,14 @@ export function CommandPalette() {
 
   const current = Math.min(active, Math.max(0, rows.length - 1));
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[14vh]" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div ref={popIn} data-motion="fade" className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[14vh]" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div
+        ref={popIn}
+        data-motion="unroll"
         role="dialog"
         aria-modal="true"
         aria-label="Search and create"
-        className="w-[min(34rem,94vw)] overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--panel)] text-[var(--ink)] shadow-2xl"
+        className="gauge-pop w-[min(34rem,94vw)] overflow-hidden"
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.stopPropagation();
@@ -158,6 +162,8 @@ export function CommandPalette() {
             Where does “{name}” go?
           </p>
         )}
+        <div className="relative">
+        <SearchIcon className="gauge-slide-aside absolute left-4 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
         <input
           ref={input}
           role="combobox"
@@ -170,8 +176,9 @@ export function CommandPalette() {
             setActive(0);
           }}
           placeholder={step === "find" ? "Find a particle, or type a new name" : "Search for a particle to put it in"}
-          className="w-full border-b border-[var(--border)] bg-transparent px-4 py-3 text-[15px] outline-none"
+          className="w-full border-b border-[var(--border)] bg-transparent py-3 pl-11 pr-4 text-[15px] outline-none"
         />
+        </div>
         <ul id="palette-list" role="listbox" className="max-h-80 overflow-y-auto py-1">
           {rows.map((r, i) => (
             <li
@@ -204,7 +211,7 @@ export function PaletteButton() {
       onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE))}
       className="flex min-h-11 items-center gap-2 px-1 text-[var(--muted)] hover:text-[var(--ink)]"
     >
-      <span className="max-md:sr-only">Find anything</span><span aria-hidden="true" className="md:hidden">⌕</span> <kbd className="font-mono text-xs max-md:hidden">⌘K</kbd>
+      <span className="max-md:sr-only">Find anything</span><SearchIcon className="md:hidden" /> <kbd className="font-mono text-xs max-md:hidden">⌘K</kbd>
     </button>
   );
 }

@@ -6,6 +6,7 @@ import { createParticleAction } from "@/app/actions";
 import { KIND_LABEL, kindWord, type ParticleKind } from "@/lib/particles";
 import { FIELD_COLOURS } from "@/lib/theme";
 import type { GraphNode } from "@/lib/types";
+import { popIn } from "./motion";
 import { ParticleGlyph } from "./ParticleGlyph";
 
 export type CreateParent = { id: string; title: string; kind: ParticleKind };
@@ -171,8 +172,8 @@ export function CreateParticleBox({
   if (inline) return form;
   // On the body, so it is above the page wherever it was opened from.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[18vh]" onMouseDown={(e) => e.target === e.currentTarget && onDone(null)}>
-      <div role="dialog" aria-modal="true" aria-labelledby={`${id}-h`} className="w-[min(26rem,92vw)] rounded-lg border border-[var(--border)] bg-[var(--panel)] p-4 text-[var(--ink)] shadow-xl">
+    <div ref={popIn} data-motion="fade" className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[18vh]" onMouseDown={(e) => e.target === e.currentTarget && onDone(null)}>
+      <div ref={popIn} role="dialog" aria-modal="true" aria-labelledby={`${id}-h`} className="gauge-pop w-[min(26rem,92vw)] p-4">
         {form}
       </div>
     </div>,
