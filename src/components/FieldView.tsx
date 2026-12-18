@@ -10,7 +10,7 @@ import { fieldColour, readFont } from "@/lib/theme";
 import type { GraphNode } from "@/lib/types";
 import { CreateParticleBox } from "./CreateParticleBox";
 import { FieldOutline } from "./FieldOutline";
-import { DeleteNodeButton, NodeTitle } from "./NodeControls";
+import { NodeTitle } from "./NodeControls";
 import { ParticleGlyph } from "./ParticleGlyph";
 import { TREE_CHANGED } from "./Sidebar";
 import { useTheme } from "./use-theme";
@@ -66,10 +66,6 @@ export function FieldView({
         Your universe
       </Link>
       <NodeTitle key={`title-${field.id}`} id={field.id} title={field.title} symbol={field.symbol ?? null} />
-      <div className="flex flex-wrap gap-x-4 text-[var(--muted)]">
-        <span>A field</span>
-        <DeleteNodeButton id={field.id} parentId={field.parent_id} />
-      </div>
 
       <label className="block space-y-1">
         <span className="sr-only">Description</span>

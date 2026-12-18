@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { admin, cleanup, makeNode, signIn, waitSaved } from "./helpers";
+import { admin, cleanup, interactions, makeNode, signIn, waitSaved } from "./helpers";
 
 const stamp = Date.now();
 
@@ -41,7 +41,7 @@ test("selecting a phrase links it to a section of another particle; interactions
     await page.keyboard.type("Protons fuse via quantum tunneling");
     // Select the words "quantum tunneling" and link them from the toolbar
     for (let i = 0; i < "quantum tunneling".length; i++) await page.keyboard.press("Shift+ArrowLeft");
-    await page.getByRole("button", { name: "Interact" }).click();
+    await page.getByRole("button", { name: /Interact$/ }).click();
     const box = page.getByRole("searchbox", { name: "Interact with…" });
     await expect(box).toHaveValue("quantum tunneling");
     await box.fill(`stellar cores ${stamp}`);
@@ -68,12 +68,12 @@ test("selecting a phrase links it to a section of another particle; interactions
 
     // The list follows the text without a reload
     await expect(
-      page.getByRole("region", { name: "Interactions" }).getByRole("listitem").filter({ hasText: `Quantum Tunneling ${stamp}` }),
+      (await interactions(page)).getByRole("listitem").filter({ hasText: `Quantum Tunneling ${stamp}` }),
     ).toContainText("→");
 
     await link.click();
     await expect(page).toHaveURL(new RegExp(`/node/${qt}#h-stellar$`));
-    const list = page.getByRole("region", { name: "Interactions" });
+    const list = await interactions(page);
     await expect(list.getByRole("listitem").filter({ hasText: `Stellar nuclear fusion ${stamp}` })).toContainText("←");
 
     // Remove the phrase → the connection disappears
@@ -86,7 +86,7 @@ test("selecting a phrase links it to a section of another particle; interactions
       .poll(async () => (await admin().from("links").select("id").eq("source_id", sf)).data, { timeout: 10_000 })
       .toEqual([]);
     await page.goto(`/node/${qt}`);
-    await expect(page.getByRole("region", { name: "Interactions" })).toContainText("No interactions yet");
+    await expect(await interactions(page)).toContainText("No interactions yet");
   } finally {
     await cleanup(page, stamp);
   }
@@ -104,7 +104,7 @@ test("interact can create a quark in a new hadron", async ({ page }) => {
     await page.locator(".bn-editor").first().click();
     await page.keyboard.type(`Uses the trace ${s}`);
     for (let i = 0; i < `trace ${s}`.length; i++) await page.keyboard.press("Shift+ArrowLeft");
-    await page.getByRole("button", { name: "Interact" }).click();
+    await page.getByRole("button", { name: /Interact$/ }).click();
     const picker = page.getByRole("dialog", { name: "Interact" });
     await picker.getByRole("button", { name: "Quark…" }).click();
     await picker.getByRole("searchbox", { name: "Which hadron?" }).fill(`Traces ${s}`);
@@ -116,7 +116,7 @@ test("interact can create a quark in a new hadron", async ({ page }) => {
     const { data: newHadron } = await admin().from("nodes").select("id, level, parent_id").eq("title", `Traces ${s}`).single();
     expect(newHadron).toMatchObject({ level: "topic", parent_id: field });
     expect(made).toEqual({ level: "concept", parent_id: newHadron!.id });
-    await expect(page.getByRole("region", { name: "Interactions" })).toContainText(`trace ${s}`);
+    await expect(await interactions(page)).toContainText(`trace ${s}`);
   } finally {
     await cleanup(page, s);
   }

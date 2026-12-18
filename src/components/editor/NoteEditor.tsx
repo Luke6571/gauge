@@ -32,6 +32,7 @@ import { useAutosave } from "./use-autosave";
 import { useUnsavedGuard } from "./use-unsaved-guard";
 import { useTheme } from "../use-theme";
 import { ContentsStrip } from "./contents-strip";
+import { DollarMath } from "./dollar-math";
 import { TabsKeys } from "./tabs";
 import { EquationIcon, InlineMathIcon, LatticeIcon, PdfIcon, TabsIcon } from "./icons";
 import { ParticleGlyph } from "../ParticleGlyph";
@@ -131,7 +132,7 @@ function mathItems(editor: GaugeEditor) {
     {
       title: "Equation",
       icon: EquationIcon,
-      subtext: "A LaTeX equation on its own line",
+      subtext: "LaTeX on its own line; or type $$…$$",
       aliases: ["latex", "math", "formula", "equation"],
       group: "Math",
       onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type: "equation" }),
@@ -139,7 +140,7 @@ function mathItems(editor: GaugeEditor) {
     {
       title: "Inline math",
       icon: InlineMathIcon,
-      subtext: "LaTeX inside the line, with a live preview",
+      subtext: "LaTeX inside the line; or type $…$",
       aliases: ["inline latex", "inline equation"],
       group: "Math",
       onItemClick: () => editor.insertInlineContent([{ type: "math", props: { tex: "" } }]),
@@ -216,7 +217,7 @@ export function NoteEditor({
   const theme = useTheme();
   const editor = useCreateBlockNote({
     schema,
-    _tiptapOptions: { extensions: [TabsKeys] },
+    _tiptapOptions: { extensions: [TabsKeys, DollarMath] },
     // "Code" reads like a code block: the button makes inline code.
     dictionary: { ...en, formatting_toolbar: { ...en.formatting_toolbar, code: { ...en.formatting_toolbar.code, tooltip: "Inline code" } } },
     initialContent: initialContent.length ? (initialContent as never) : undefined,

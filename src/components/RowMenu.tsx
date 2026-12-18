@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { movesFor, type Move } from "@/lib/moves";
-import { kindWord, kindsUnder, type ParticleKind } from "@/lib/particles";
+import { KIND_LABEL, kindWord, kindsUnder, type ParticleKind } from "@/lib/particles";
 import { explainMove, MOVE_LABEL } from "./MoveBox";
 import { PopItem, PopMenu } from "./PopMenu";
 
@@ -16,6 +16,7 @@ export function RowMenu({
   kind,
   hidden,
   fieldTitle,
+  inTitle,
   onPick,
   onClose,
 }: {
@@ -24,6 +25,8 @@ export function RowMenu({
   /** A field kept off the map. */
   hidden: boolean;
   fieldTitle: string;
+  /** What it sits in, if anything. */
+  inTitle?: string;
   onPick: (a: RowAction) => void;
   onClose: () => void;
 }) {
@@ -32,6 +35,10 @@ export function RowMenu({
   const moves = movesFor(kind);
   return (
     <PopMenu anchor={anchor} onClose={onClose}>
+      <p className="px-3 pb-1 pt-1.5 text-xs text-[var(--muted)] [overflow-wrap:anywhere]">
+        {KIND_LABEL[kind]}
+        {inTitle && ` in ${inTitle}`}
+      </p>
       {adds.map((k) => (
         <PopItem key={k} label={`Add ${kindWord(k)}`} onPick={() => onPick({ add: k })} />
       ))}

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import path from "node:path";
-import { admin, cleanup, groundLuminance, inkLuminance, makeNode, setTheme, signIn, waitSaved } from "./helpers";
+import { admin, cleanup, groundLuminance, inkLuminance, interactions, makeNode, setTheme, signIn, waitSaved } from "./helpers";
 
 const stamp = Date.now();
 
@@ -128,7 +128,7 @@ test("palette: ⌘K finds and creates particles from anywhere", async ({ page })
     await box.getByRole("button", { name: "Add quark" }).click();
     await expect(page).not.toHaveURL(new RegExp(quark));
     await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue(`Total internal reflection ${s}`);
-    await expect(page.getByRole("main").getByText(/^A quark/)).toBeVisible();
+    await expect(page.locator("main[data-kind=quark]:visible")).toBeVisible();
   } finally {
     await cleanup(page, s);
   }
@@ -167,7 +167,7 @@ test("interactions: the summary follows the text", async ({ page }) => {
     await admin().from("links").insert({ source_id: a, target_id: b, type_id: type!.id, status: "approved", origin: "text", evidence: { text: "the sphere", blockId: "blk1", targetBlockId: "" }, owner_id: process.env.ALLOWED_USER_ID });
 
     await page.goto(`/node/${a}`);
-    const list = page.getByRole("region", { name: "Interactions" });
+    const list = await interactions(page);
     const row = list.getByRole("listitem").filter({ hasText: `Bloch ${s}` });
     await expect(row).toContainText("→");
     await expect(list).not.toContainText("by hand");
@@ -177,7 +177,7 @@ test("interactions: the summary follows the text", async ({ page }) => {
     await expect(list.getByRole("button", { name: /Remove interaction/ })).toHaveCount(0);
 
     await page.goto(`/node/${b}`);
-    await expect(page.getByRole("region", { name: "Interactions" }).getByRole("listitem").filter({ hasText: `Pauli ${s}` })).toContainText("←");
+    await expect((await interactions(page)).getByRole("listitem").filter({ hasText: `Pauli ${s}` })).toContainText("←");
   } finally {
     await cleanup(page, s);
   }
@@ -291,17 +291,17 @@ test("moves: hadronize, deconfine, tunnel", async ({ page }) => {
     const q = await makeNode(`Pauli ${s}`, "concept", hadron);
     await makeNode(`Sigma x ${s}`, "detail", q);
     const q2 = await makeNode(`Bloch ${s}`, "concept", hadron);
-    const kind = page.locator("main").getByText(/^A (hadron|quark|lepton|neutrino)/).first();
+    const kind = page.locator("main[data-kind]:visible");
 
     await page.goto(`/node/${q}`);
-    await expect(kind).toHaveText(/^A quark/);
+    await expect(kind).toHaveAttribute("data-kind", "quark");
     await page.waitForLoadState("networkidle"); // buttons only work once the screen's scripts have loaded
     await pageMenu(page, "Hadronize");
-    await expect(kind).toHaveText(/^A hadron/, { timeout: 15_000 }); // the screen refreshes after the move; slow in dev
+    await expect(kind).toHaveAttribute("data-kind", "hadron", { timeout: 15_000 }); // the screen refreshes after the move; slow in dev
     const { data: kept } = await admin().from("nodes").select("level, parent_id").eq("title", `Sigma x ${s}`).single();
     expect(kept).toEqual({ level: "detail", parent_id: q }); // its neutrino stays a neutrino of the new hadron
     await page.goto(`/node/${q2}`);
-    await expect(kind).toHaveText(/^A quark/);
+    await expect(kind).toHaveAttribute("data-kind", "quark");
     await page.waitForLoadState("networkidle");
 
     // A move's description shows only while it is hovered
@@ -316,13 +316,13 @@ test("moves: hadronize, deconfine, tunnel", async ({ page }) => {
     await expect(moves.getByText(/Leaves its hadron/)).toHaveCount(0);
 
     await deconfine.click();
-    await expect(kind).toHaveText(/^A lepton/, { timeout: 15_000 });
+    await expect(kind).toHaveAttribute("data-kind", "lepton", { timeout: 15_000 });
 
     await pageMenu(page, "Tunnel to…");
     await page.getByLabel("Field to tunnel to").selectOption({ label: `E2E Elsewhere ${s}` });
     await page.getByRole("button", { name: "Tunnel", exact: true }).click();
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText(`E2E Elsewhere ${s}`, { timeout: 15_000 });
-    await expect(kind).toHaveText(/^A lepton/);
+    await expect(kind).toHaveAttribute("data-kind", "lepton");
   } finally {
     await cleanup(page, s);
   }
@@ -429,7 +429,7 @@ test("tidy: turn a hand-made interaction into words", async ({ page }) => {
 
     await page.goto(`/node/${a}`);
     await expect(page.locator(".gauge-link", { hasText: `Born ${s}` })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Interactions" })).toContainText(`Born ${s}`);
+    await expect(await interactions(page)).toContainText(`Born ${s}`);
   } finally {
     await cleanup(page, s);
   }
@@ -558,7 +558,7 @@ test("a hadron holds its quarks as blocks", async ({ page }) => {
     // A quark that leaves the hadron leaves its text too
     await page.waitForLoadState("networkidle");
     await pageMenu(page, "Deconfine");
-    await expect(page.locator("main").getByText(/^A lepton/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("main[data-kind=lepton]:visible")).toBeVisible({ timeout: 15_000 });
     await page.goto(`/node/${hadron}`);
     await expect(block(`Basis ${s}`)).toBeVisible();
     await expect(block(`Span ${s}`)).toHaveCount(0);
@@ -629,7 +629,7 @@ test("dark theme: a particle page has no light surfaces", async ({ page }) => {
     const toolbar = page.locator(".bn-formatting-toolbar");
     await expect(toolbar).toBeVisible();
     expect(await groundLuminance(toolbar)).toBeLessThan(0.3);
-    await page.getByRole("button", { name: /Interact/ }).click();
+    await page.getByRole("button", { name: /Interact$/ }).click();
     const picker = page.getByRole("dialog", { name: /Interact/ });
     await expect(picker).toBeVisible();
     expect(await groundLuminance(picker)).toBeLessThan(0.3);

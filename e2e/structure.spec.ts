@@ -12,20 +12,20 @@ test("⌘Z undoes a move, not typing", async ({ page }) => {
     const field = await makeNode(`E2E Undo ${s}`, "field");
     const hadron = await makeNode(`Spin ${s}`, "topic", field);
     const q = await makeNode(`Pauli ${s}`, "concept", hadron);
-    const kind = page.locator("main").getByText(/^A (hadron|quark|lepton|neutrino)/).first();
+    const kind = page.locator("main[data-kind]:visible");
 
     await page.goto(`/node/${q}`);
-    await expect(kind).toHaveText(/^A quark/);
+    await expect(kind).toHaveAttribute("data-kind", "quark");
     await page.waitForLoadState("networkidle");
     await page.getByRole("main").getByRole("button", { name: /^Options for/ }).click();
     await page.getByRole("menuitem", { name: "Deconfine" }).click();
     await expect(page.getByRole("status").filter({ hasText: `Deconfined Pauli ${s} · ⌘Z to undo` })).toBeVisible({ timeout: 15_000 });
-    await expect(kind).toHaveText(/^A lepton/, { timeout: 15_000 });
+    await expect(kind).toHaveAttribute("data-kind", "lepton", { timeout: 15_000 });
 
     await page.locator("body").click({ position: { x: 5, y: 300 } }); // nothing editable focused
     await undoKey(page);
     await expect(page.getByRole("status").filter({ hasText: "Undone" })).toBeVisible({ timeout: 15_000 });
-    await expect(kind).toHaveText(/^A quark/, { timeout: 15_000 });
+    await expect(kind).toHaveAttribute("data-kind", "quark", { timeout: 15_000 });
     expect(await parentOf(`Pauli ${s}`)).toEqual({ level: "concept", parent_id: hadron });
 
     // In the note, ⌘Z undoes typing and leaves the structure alone
@@ -35,7 +35,7 @@ test("⌘Z undoes a move, not typing", async ({ page }) => {
     await waitSaved(page);
     await undoKey(page);
     await expect(editor).not.toContainText("abc");
-    await expect(kind).toHaveText(/^A quark/);
+    await expect(kind).toHaveAttribute("data-kind", "quark");
     expect(await parentOf(`Pauli ${s}`)).toEqual({ level: "concept", parent_id: hadron });
   } finally {
     await cleanup(page, s);
@@ -200,7 +200,8 @@ test("the ⋯ menu adds, renames, sets a symbol and deletes", async ({ page }) =
     const inner = await makeNode(`Inner ${s}`, "concept", h);
     const deepest = await makeNode(`Deepest ${s}`, "detail", inner);
     await page.goto(`/node/${h}`);
-    await page.locator("main").getByRole("button", { name: "Delete", exact: true }).click();
+    await page.locator("main").getByRole("button", { name: /^Options for/ }).click();
+    await menu.getByRole("menuitem", { name: "Delete" }).click();
     await expect(sure).toContainText(`Deepest ${s}`);
     await sure.getByRole("button", { name: /^Delete all/ }).click();
     await expect(page).not.toHaveURL(new RegExp(h), { timeout: 15_000 });

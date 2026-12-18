@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { cleanup, makeNode, setTheme, signIn, waitSaved } from "./helpers";
+import { cleanup, interactions, makeNode, setTheme, signIn, waitSaved } from "./helpers";
 
 const stamp = Date.now();
 const para = (text: string) => ({ type: "paragraph", props: {}, content: [{ type: "text", text, styles: {} }], children: [] });
@@ -22,7 +22,7 @@ test("Interact sits inside the selection toolbar", async ({ page }) => {
     await page.getByText("kernel").dblclick();
     const toolbar = page.locator(".bn-formatting-toolbar");
     await expect(toolbar).toBeVisible();
-    const button = page.getByRole("button", { name: /Interact/ });
+    const button = page.getByRole("button", { name: /Interact$/ });
     const t = (await toolbar.boundingBox())!;
     const b = (await button.boundingBox())!;
     expect(b.x).toBeGreaterThanOrEqual(t.x);
@@ -108,10 +108,20 @@ test("inline math: type LaTeX with a live preview beside it", async ({ page }) =
     await expect(editor.locator(".katex")).toHaveCount(1);
     await expect(editor.getByText("New equation")).toHaveCount(0);
 
-    // Dollar signs are just text
+    // $…$ is the same without the menu; \\$ is a dollar sign
+    await page.keyboard.type("so $y^2$ holds, for \\$5");
+    await expect(editor.locator(".katex")).toHaveCount(2);
+    await expect(editor).toContainText("holds, for $5");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("$$z^2$$and on");
+    await expect(editor.locator(".katex-display")).toHaveCount(1);
+    await expect(editor).toContainText("and on");
+    await page.keyboard.press("Enter");
+
+    // Amounts are just text
     await page.keyboard.type("costs $5 and $10 today");
     await expect(editor).toContainText("costs $5 and $10 today");
-    await expect(editor.locator(".katex")).toHaveCount(1);
+    await expect(editor.locator(".katex")).toHaveCount(3);
   } finally {
     await cleanup(page, s);
   }
@@ -185,10 +195,10 @@ test("tabs: switch, rename, add, delete; links inside count", async ({ page }) =
     await page.keyboard.press("End");
     await page.keyboard.type(" like a kernel");
     for (let i = 0; i < "kernel".length; i++) await page.keyboard.press("Shift+ArrowLeft");
-    await page.getByRole("button", { name: /Interact/ }).click();
+    await page.getByRole("button", { name: /Interact$/ }).click();
     await page.getByRole("searchbox", { name: "Interact with…" }).fill(`Kernel ${s}`);
     await page.getByRole("option", { name: `Kernel ${s}` }).click();
-    await expect(page.getByRole("region", { name: "Interactions" })).toContainText(`Kernel ${s}`, { timeout: 15_000 });
+    await expect(await interactions(page)).toContainText(`Kernel ${s}`, { timeout: 15_000 });
     void q;
   } finally {
     await cleanup(page, s);

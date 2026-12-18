@@ -5,7 +5,7 @@ import { NoteEditor } from "@/components/client-only";
 import { FieldView } from "@/components/FieldView";
 import { Interactions } from "@/components/Interactions";
 import { listInteractions } from "@/lib/interactions";
-import { DeleteNodeButton, NodeTitle } from "@/components/NodeControls";
+import { NodeTitle } from "@/components/NodeControls";
 import { byOrder, connectedFields, fieldContents, legacyFieldNote } from "@/lib/fields";
 import { listPending } from "@/lib/ai/suggest";
 import { requireMember } from "@/lib/auth";
@@ -14,7 +14,7 @@ import { neutrinosNeedingLines } from "@/lib/tidy";
 import { PeekHost } from "@/components/NeutrinoPeek";
 import { redirect } from "next/navigation";
 import { getNodeWithAncestors, listChildren } from "@/lib/nodes";
-import { KIND_LABEL, kindOf } from "@/lib/particles";
+import { kindOf } from "@/lib/particles";
 import { fieldColour as colourOf, readFont } from "@/lib/theme";
 import { getPage } from "@/lib/notes";
 import { exciteState, touchParticle } from "@/lib/halflife";
@@ -82,9 +82,12 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <PeekHost font={font}>
-    <main data-particle data-font={font} className="gauge-page gauge-note" style={fieldInk(fieldColour, fieldIndex)}>
-      <PageMenu id={node.id} title={node.title} className="absolute right-3 top-3" />
-      <nav className="flex flex-wrap gap-x-5 text-[var(--muted)]" aria-label="Breadcrumb">
+    <main data-particle data-kind={kind} data-font={font} className="gauge-page gauge-note" style={fieldInk(fieldColour, fieldIndex)}>
+      <div className="absolute right-3 top-3 z-20 flex items-center gap-1">
+        <Interactions key={node.id} nodeId={node.id} initial={interactions} />
+        <PageMenu id={node.id} title={node.title} />
+      </div>
+      <nav className="flex flex-wrap gap-x-5 text-[var(--muted)] md:pr-36" aria-label="Breadcrumb">
         <Link href="/" className="hover:text-[var(--ink)]">Your universe</Link>
         {ancestors.map((a) => (
           <Link key={a.id} href={`/node/${a.id}`} className="hover:text-[var(--ink)]">
@@ -93,15 +96,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
         ))}
       </nav>
       <NodeTitle key={`title-${node.id}`} id={node.id} title={node.title} symbol={node.symbol ?? null} />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[var(--muted)]">
-        <span>
-          A {KIND_LABEL[kind].toLowerCase()}
-          {ancestors.length > 0 && ` in ${ancestors.at(-1)!.title}`}
-        </span>
-        <DeleteNodeButton id={node.id} parentId={node.parent_id} />
-        {decay && <Excite key={node.id} id={node.id} initial={halflife} />}
-      </div>
-      <Interactions key={node.id} nodeId={node.id} initial={interactions} margin />
+      {decay && <Excite key={node.id} id={node.id} initial={halflife} />}
       <div className="-mx-4 pt-4 md:-mx-12">
         <NoteEditor key={page.id} here={here} noteId={page.id} nodeId={node.id} initialContent={page.content} existing={existing} neutrinos={needLines} quarks={quarks} suggestions={suggestions} updatedAt={page.updated_at} contents />
       </div>

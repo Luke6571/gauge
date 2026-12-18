@@ -412,7 +412,7 @@ export function MapView({ nodes, links }: Props) {
           ))}
         </div>
         <div className="flex items-center justify-center gap-5 text-sm text-[var(--muted)]">
-          <button type="button" aria-label="Zoom out" onClick={() => canvas.current?.zoomTo(ratio.current * 1.8)} className="h-8 w-8 text-lg hover:text-[var(--ink)]">−</button>
+          <button type="button" aria-label="Zoom out" title="Zoom out (A)" aria-keyshortcuts="A" onClick={() => canvas.current?.zoomTo(ratio.current * 1.8)} className="h-8 w-8 text-lg hover:text-[var(--ink)]">−</button>
           <button
             type="button"
             className="h-8 hover:text-[var(--ink)]"
@@ -424,7 +424,7 @@ export function MapView({ nodes, links }: Props) {
           >
             Reset view
           </button>
-          <button type="button" aria-label="Zoom in" onClick={() => canvas.current?.zoomTo(ratio.current / 1.8)} className="h-8 w-8 text-lg hover:text-[var(--ink)]">+</button>
+          <button type="button" aria-label="Zoom in" title="Zoom in (S)" aria-keyshortcuts="S" onClick={() => canvas.current?.zoomTo(ratio.current / 1.8)} className="h-8 w-8 text-lg hover:text-[var(--ink)]">+</button>
           <button type="button" aria-label={paused ? "Play the fields" : "Pause the fields"} onClick={togglePaused} className="h-8 w-12 hover:text-[var(--ink)] motion-reduce:hidden">
             {paused ? "Play" : "Pause"}
           </button>

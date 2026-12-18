@@ -377,6 +377,19 @@ html[data-wide] .gauge-page {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, currentColor 30%, transparent) transparent;
 }
+/* Beside a page it is a card floating over the ground. */
+@media (width >= 48rem) {
+  .gauge-side {
+    top: 14px;
+    height: calc(100vh - 78px);
+    margin: 0 8px 14px 14px;
+    padding: 14px 12px 24px 14px;
+    background: color-mix(in srgb, var(--menu) 88%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    box-shadow: 0 6px 24px var(--shadow);
+  }
+}
 @media (width < 48rem) {
   .gauge-side {
     position: static;
@@ -386,7 +399,7 @@ html[data-wide] .gauge-page {
   }
 }
 
-/* A page: its words, and on a wide screen its interactions in the margin. */
+/* A page: its words. */
 .gauge-screen {
   container: screen / inline-size;
 }
@@ -401,34 +414,6 @@ html[data-wide] .gauge-page {
 @media (width >= 48rem) {
   .gauge-note {
     padding-inline: 3rem;
-  }
-}
-@container screen (width >= 980px) {
-  html:not([data-wide]) .gauge-note {
-    max-width: 46rem;
-    margin-inline: 0;
-  }
-  html:not([data-wide]) .gauge-margin {
-    position: absolute;
-    left: 46rem;
-    right: 56px;
-    top: 0;
-    margin: 0;
-  }
-  html:not([data-wide]) .gauge-margin > h2 {
-    position: absolute;
-    clip-path: inset(50%);
-  }
-  html:not([data-wide]) .gauge-margin > p {
-    margin-top: 190px;
-    max-width: 15rem;
-  }
-  html:not([data-wide]) .gauge-margin li {
-    position: absolute;
-    top: var(--y, 220px);
-    left: 0;
-    right: 0;
-    margin: 0;
   }
 }
 .gauge-title-big {

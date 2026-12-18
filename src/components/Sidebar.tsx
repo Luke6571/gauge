@@ -367,6 +367,7 @@ export function Sidebar() {
           kind={kindOfId(menu.id)}
           hidden={!!menuFor.hidden}
           fieldTitle={byId.get(fieldIdOf(menu.id))?.title ?? ""}
+          inTitle={menuFor.parent_id ? byId.get(menuFor.parent_id)?.title : undefined}
           onPick={(a) => void act(menuFor, a, menu)}
           onClose={closeMenu}
         />

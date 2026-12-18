@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { admin, cleanup, makeNode, signIn } from "./helpers";
+import { admin, cleanup, interactions, makeNode, signIn } from "./helpers";
 
 const stamp = Date.now();
 const count = async (map: import("@playwright/test").Locator, attr: string) => Number(await map.getAttribute(attr));
@@ -154,7 +154,7 @@ test("shift-drag no longer makes an interaction", async ({ page }) => {
     await expect(map).toHaveAttribute("data-edges", edges!);
     await expect(page.getByRole("button", { name: /^Interact\b/ })).toHaveCount(0);
     await page.goto(`/node/${a}`);
-    await expect(page.getByRole("region", { name: "Interactions" })).toContainText("No interactions yet");
+    await expect(await interactions(page)).toContainText("No interactions yet");
   } finally {
     await cleanup(page, s);
   }
@@ -305,6 +305,24 @@ test("hovering: no card for a hadron once quarks show; a line says what it joins
     await page.keyboard.press("ArrowDown");
     await page.waitForTimeout(200);
     expect(await screenOf(page, a)).toEqual(p2);
+
+    // S zooms in and A zooms out, but not while typing
+    const apart = async () => {
+      const [u, d] = [(await screenOf(page, a))!, (await screenOf(page, b))!];
+      return Math.hypot(u.x - d.x, u.y - d.y);
+    };
+    const d0 = await apart();
+    await page.keyboard.press("s");
+    await page.waitForTimeout(200);
+    expect(await apart()).toBeCloseTo(d0);
+    await search.fill("");
+    await search.blur();
+    await page.keyboard.press("s");
+    await expect.poll(apart).toBeGreaterThan(d0 * 1.15);
+    await page.waitForTimeout(200);
+    const d1 = await apart();
+    await page.keyboard.press("a");
+    await expect.poll(apart).toBeLessThan(d1 * 0.87);
 
     // The line between the two quarks
     const up = (await screenOf(page, a))!;

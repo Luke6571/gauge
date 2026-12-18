@@ -3,7 +3,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { createNodeAction, renameNodeAction } from "@/app/actions";
-import { DeleteDialog } from "./DeleteDialog";
 import { SymbolTex } from "./SymbolTex";
 import { SYMBOL_CHANGED, TREE_CHANGED } from "./Sidebar";
 
@@ -90,29 +89,5 @@ export function NodeTitle({ id, title, symbol = null, small = false }: { id: str
       </div>
       {error && <p role="alert" className="text-sm text-[var(--bad)]">{error}</p>}
     </div>
-  );
-}
-
-export function DeleteNodeButton({ id, parentId }: { id: string; parentId: string | null }) {
-  const router = useRouter();
-  const [asking, setAsking] = useState(false);
-  return (
-    <span>
-      <button className="font-sans text-sm text-[var(--muted)] underline underline-offset-4 hover:text-[var(--bad)]" onClick={() => setAsking(true)}>
-        Delete
-      </button>
-      {asking && (
-        <DeleteDialog
-          id={id}
-          onCancel={() => setAsking(false)}
-          onDeleted={() => {
-            setAsking(false);
-            router.push(parentId ? `/node/${parentId}` : "/");
-            window.dispatchEvent(new Event(TREE_CHANGED));
-            router.refresh();
-          }}
-        />
-      )}
-    </span>
   );
 }

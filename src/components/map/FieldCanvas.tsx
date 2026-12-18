@@ -52,9 +52,14 @@ const DRAG_SLOP = 3;
 const MAX_ZOOM = 60;
 const ARROW_STEP = 40; // px for a tap
 const ARROW_SPEED = 700; // px/s while held
+const ZOOM_STEP = 1.2; // for a tap of S or A
+const ZOOM_SPEED = 4; // times a second while held
 
-/** Arrow keys belong to whatever is being typed in or chosen from, and to an open dialog or menu. */
-const arrowsTaken = (e: KeyboardEvent) =>
+/** S zooms in, A zooms out. */
+const zoomKey = (key: string) => (/^[sa]$/i.test(key) ? key.toLowerCase() : null);
+
+/** The map's keys belong to whatever is being typed in or chosen from, and to an open dialog or menu. */
+const keysTaken = (e: KeyboardEvent) =>
   e.defaultPrevented ||
   (e.target instanceof Element &&
     !!e.target.closest('input:not([type="checkbox"]), textarea, select, [contenteditable="true"], [role="menu"], [role="dialog"]')) ||
@@ -262,7 +267,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Arrow keys move the view: a step for a tap, smoothly while held.
+  // Arrow keys move the view, S and A zoom it: a step for a tap, smoothly while held.
   useEffect(() => {
     const held = new Set<string>();
     let raf = 0;
@@ -274,26 +279,39 @@ export function FieldCanvas({ ref, ...props }: Props) {
       setCam({ ...c, cx: c.cx + (x * px) / c.k, cy: c.cy + (y * px) / c.k });
       updateHover();
     };
+    const zoom = (by: number) => {
+      const c = cam.current;
+      const way = Number(held.has("s")) - Number(held.has("a"));
+      if (!c || !way) return;
+      const { w, h } = size.current;
+      setCam(zoomAt(c, w / 2, h / 2, by ** way, w, h, fit.current.k / 2, fit.current.k * MAX_ZOOM));
+      updateHover();
+    };
     const step = (now: number) => {
       raf = 0;
       if (!held.size) return;
-      pan((ARROW_SPEED * Math.min(50, Math.max(0, now - last))) / 1000);
+      const s = Math.min(50, Math.max(0, now - last)) / 1000;
+      pan(ARROW_SPEED * s);
+      zoom(ZOOM_SPEED ** s);
       last = now;
       raf = requestAnimationFrame(step);
     };
     const onKeyDown = (e: KeyboardEvent) => {
       // With ⌘ held the browser never reports an arrow's release.
       if (e.metaKey || e.ctrlKey || e.altKey) return held.clear();
-      if (!isArrow(e.key) || arrowsTaken(e)) return;
+      const z = zoomKey(e.key);
+      if ((!z && !isArrow(e.key)) || keysTaken(e)) return;
       e.preventDefault();
-      if (held.has(e.key)) return;
+      const key = z ?? e.key;
+      if (held.has(key)) return;
       glides.current++; // the user takes over from any glide
-      held.add(e.key);
-      pan(ARROW_STEP);
+      held.add(key);
+      if (z) zoom(ZOOM_STEP);
+      else pan(ARROW_STEP);
       last = performance.now();
       if (!raf) raf = requestAnimationFrame(step);
     };
-    const onKeyUp = (e: KeyboardEvent) => held.delete(e.key);
+    const onKeyUp = (e: KeyboardEvent) => held.delete(zoomKey(e.key) ?? e.key);
     const stop = () => held.clear();
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);

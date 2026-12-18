@@ -50,6 +50,7 @@ export function NeutrinoPeek({ id, title, font, onClose }: { id: string; title?:
       <div className="flex items-center justify-between border-b border-[var(--border)] px-6 py-2 text-sm text-[var(--muted)]">
         <span>Neutrino{data?.node.parentTitle ? ` in ${data.node.parentTitle}` : ""}</span>
         <span className="flex items-center gap-1">
+          {data && <Interactions key={`peek-int-${id}`} nodeId={id} initial={data.interactions} />}
           <PageMenu id={id} title={data?.node.title ?? title ?? "neutrino"} />
           <button type="button" aria-label="Close" onClick={onClose} className="px-1 text-base hover:text-[var(--ink)]">
             ✕
@@ -67,7 +68,6 @@ export function NeutrinoPeek({ id, title, font, onClose }: { id: string; title?:
         {data && (
           <>
             <NodeTitle key={`peek-title-${id}`} id={id} title={data.node.title} symbol={data.node.symbol} small />
-            <Interactions key={`peek-int-${id}`} nodeId={id} initial={data.interactions} />
             <div className="-mx-6 pt-2">
               <NoteEditor key={data.page.id} here={data.here} noteId={data.page.id} nodeId={id} initialContent={data.page.content} existing={data.existing} updatedAt={data.page.updated_at} />
             </div>

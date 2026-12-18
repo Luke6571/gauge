@@ -23,6 +23,13 @@ export async function signIn(page: Page) {
   await expect(page).toHaveURL(/\/$/);
 }
 
+/** Open a particle's interactions pop-up (if it isn't open) and return it. */
+export async function interactions(page: Page) {
+  const list = page.getByRole("dialog", { name: "Interactions" });
+  if (!(await list.isVisible())) await page.locator("main").getByRole("button", { name: /^\d+ interactions?$/ }).click();
+  return list;
+}
+
 /** Create a node (and optionally its page content) directly in the DB, owned by the app's owner. */
 export async function makeNode(
   title: string,
