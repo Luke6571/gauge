@@ -29,6 +29,7 @@ import { newLattice } from "@/lib/lattice/model";
 import { schema, type GaugeEditor } from "./schema";
 import { findSuggestionRange, setSuggestions, suggestionsPlugin, type OpenSuggestion, type PendingSuggestion } from "./suggestions";
 import { useAutosave } from "./use-autosave";
+import { useSaveQueue, type SaveResult } from "./use-save-queue";
 import { useUnsavedGuard } from "./use-unsaved-guard";
 import { popIn } from "../motion";
 import { useTheme } from "../use-theme";
@@ -38,7 +39,6 @@ import { TabsKeys } from "./tabs";
 import { EquationIcon, InlineMathIcon, LatticeIcon, PdfIcon, TabsIcon } from "./icons";
 import { ParticleGlyph } from "../ParticleGlyph";
 
-type SaveState = "saved" | "unsaved" | "saving" | "error" | "conflict";
 
 /** Turn the selected words into a link to `t`, keeping the user's own wording. */
 function linkSelection(editor: GaugeEditor, sel: SelectionForLink, t: LinkTarget) {
@@ -213,7 +213,6 @@ export function NoteEditor({
   );
   useScrollToHash();
   const [doc, setDoc] = useState<unknown[]>(initialContent);
-  const [state, setState] = useState<SaveState>("saved");
 
   const theme = useTheme();
   const editor = useCreateBlockNote({
@@ -248,21 +247,17 @@ export function NoteEditor({
   // Saves run one at a time and carry the version this editor last saw, so a page changed elsewhere
   // (another tab, or a link accepted on Review) is never silently overwritten.
   const version = useRef(updatedAt);
-  const queue = useRef<Promise<void>>(Promise.resolve());
-  const save = useCallback(
-    (blocks: unknown[]) => {
-      queue.current = queue.current.then(async () => {
-        setState((s) => (s === "conflict" ? s : "saving"));
-        const res = await saveNoteAction(noteId, nodeId, blocks, toPlainText(blocks as never), version.current);
-        if (res.ok) {
-          version.current = res.data.updatedAt;
-          setState("saved");
-          window.dispatchEvent(new CustomEvent(INTERACTIONS_CHANGED, { detail: nodeId }));
-        } else setState(res.error === PAGE_CHANGED ? "conflict" : "error");
-      });
+  const send = useCallback(
+    async (blocks: unknown[]): Promise<SaveResult> => {
+      const res = await saveNoteAction(noteId, nodeId, blocks, toPlainText(blocks as never), version.current);
+      if (!res.ok) return res.error === PAGE_CHANGED ? "conflict" : "error";
+      version.current = res.data.updatedAt;
+      window.dispatchEvent(new CustomEvent(INTERACTIONS_CHANGED, { detail: nodeId }));
+      return "saved";
     },
     [noteId, nodeId],
   );
+  const { state, edited, save } = useSaveQueue(doc, send);
   useAutosave(doc, save, 1000);
 
   // Claude's link suggestions: dotted highlights in the text; click one to accept or reject it.
@@ -329,8 +324,9 @@ export function NoteEditor({
       <ExistingPagesContext.Provider value={existing}>
       <ParticlesContext.Provider value={particles}>
       <BlockNoteView editor={editor} slashMenu={false} formattingToolbar={false} theme={theme} onChange={() => {
-          setState((st) => (st === "conflict" ? st : "unsaved"));
-          setDoc(editor.document as unknown[]);
+          const now = editor.document as unknown[];
+          edited(now);
+          setDoc(now);
           // An indent, paste or delete that bent a tabs block's shape is put right at once.
           const t = ensureTabsShape(editor.document as unknown[]);
           // Kept out of undo history, so ⌘Z steps over it instead of undoing it and having it redone.

@@ -23,6 +23,8 @@ test("Interact sits inside the selection toolbar", async ({ page }) => {
     const toolbar = page.locator(".bn-formatting-toolbar");
     await expect(toolbar).toBeVisible();
     const button = page.getByRole("button", { name: /Interact$/ });
+    // It grows as it appears: measure it at its full size.
+    await toolbar.evaluate((e) => Promise.all(e.getAnimations().map((x) => x.finished)).then(() => undefined));
     const t = (await toolbar.boundingBox())!;
     const b = (await button.boundingBox())!;
     expect(b.x).toBeGreaterThanOrEqual(t.x);
