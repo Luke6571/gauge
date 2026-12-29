@@ -37,8 +37,8 @@ export async function proxy(request: NextRequest) {
     return refusal;
   }
   if (!account && !isPublic) {
-    // The MCP endpoint (Phase 3) authenticates with its own bearer token.
-    if (path.startsWith("/api/mcp")) return response;
+    // The MCP endpoint and the scheduled keep-awake check each authenticate with their own bearer token.
+    if (path.startsWith("/api/mcp") || path === "/api/keep-awake") return response;
     if (isApi) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
     return NextResponse.redirect(new URL("/login", request.url));
   }

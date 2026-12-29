@@ -24,6 +24,8 @@ beforeEach(() => {
 describe("someone not signed in", () => {
   it.each(["/login", "/privacy"])("can open %s", async (path) => expect(await goesTo(path)).toBeNull());
   it.each(["/", "/settings", "/node/1"])("is sent from %s to login", async (path) => expect(await goesTo(path)).toBe("http://x/login"));
+  it("reaches the keep-awake check, which has its own secret", async () => expect((await visit("/api/keep-awake")).status).toBe(200));
+  it("gets nothing from the rest of the API", async () => expect((await visit("/api/files/1")).status).toBe(401));
 });
 
 describe("someone invited", () => {

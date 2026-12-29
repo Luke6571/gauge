@@ -61,5 +61,8 @@ npx playwright install chromium && npm run e2e   # end-to-end, against your clou
 ## Deploy (Vercel)
 Import the repo in Vercel, add every variable from `.env.local` in **Settings → Environment Variables**, then deploy. Add the production URL to Supabase redirect URLs and to R2/B2 CORS.
 
+### Keeping Supabase awake
+Supabase pauses a free project after about a week with little activity, and nobody can sign in until it is restored from the dashboard. `vercel.json` calls `/api/keep-awake` every 6 hours, which reads one row. It needs `CRON_SECRET` in Vercel (random letters and numbers, 16+ characters); redeploy after adding or changing it. It can't wake a project that is already paused.
+
 ## Renaming
 The app name lives only in `src/config/app.ts`.
