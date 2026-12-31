@@ -48,7 +48,7 @@ test("a concept is one page: type, add an equation and an inline PDF", async ({
       .getByTestId("pdf-block-input")
       .setInputFiles(path.join(__dirname, "fixtures/sample.pdf"));
     await expect(
-      page.locator(".bn-editor .react-pdf__Page canvas").first(),
+      page.locator(".bn-editor [data-sheet] canvas").first(),
     ).toBeVisible({ timeout: 30_000 });
     await waitSaved(page);
 
@@ -58,7 +58,7 @@ test("a concept is one page: type, add an equation and an inline PDF", async ({
     ).toBeVisible();
     await expect(page.locator(".katex").first()).toBeVisible();
     await expect(
-      page.locator(".bn-editor .react-pdf__Page canvas").first(),
+      page.locator(".bn-editor [data-sheet] canvas").first(),
     ).toBeVisible({ timeout: 30_000 });
   } finally {
     await cleanup(page, stamp);
