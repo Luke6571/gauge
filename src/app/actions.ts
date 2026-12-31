@@ -1,5 +1,6 @@
 "use server";
 
+import { everyRow } from "@/lib/every-row";
 import { revalidatePath } from "next/cache";
 import { requireMember } from "@/lib/auth";
 import * as nodes from "@/lib/nodes";
@@ -77,9 +78,9 @@ export async function searchLinkTargetsAction(query: string, excludeId?: string)
 export async function listAllNodesAction() {
   return run(async () => {
     const { supabase } = await requireMember();
-    const { data, error } = await supabase.from("nodes").select("*").order("title");
+    const { data, error } = await everyRow<import("@/lib/types").GraphNode>(() => supabase.from("nodes").select("*").order("title"));
     if (error) throw error;
-    return (data ?? []) as import("@/lib/types").GraphNode[];
+    return data ?? [];
   });
 }
 

@@ -1,3 +1,4 @@
+import { everyRow } from "@/lib/every-row";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { toPlainText } from "@/components/editor/plain-text";
 import { presignDownload } from "@/lib/storage";
@@ -16,7 +17,7 @@ export function blockTexts(blocks: Block[]): { block_id: string; type: string; t
 }
 
 async function allNodes(sb: SupabaseClient): Promise<Map<string, Node>> {
-  const { data, error } = await sb.from("nodes").select("id, title, level, parent_id").order("title");
+  const { data, error } = await everyRow(() => sb.from("nodes").select("id, title, level, parent_id").order("title"));
   if (error) throw error;
   return new Map(((data ?? []) as Node[]).map((n) => [n.id, n]));
 }
@@ -34,7 +35,7 @@ const pathOf = (nodes: Map<string, Node>, id: string) => {
 /** One line per page: `id | level | path`, plus "needs review" when edited since Claude last went through it. */
 export async function listPagesTool(sb: SupabaseClient, args: { needs_review_only?: boolean }): Promise<string> {
   const nodes = await allNodes(sb);
-  const { data, error } = await sb.from("notes").select("node_id, plain_text, updated_at, ai_processed_at");
+  const { data, error } = await everyRow(() => sb.from("notes").select("node_id, plain_text, updated_at, ai_processed_at"));
   if (error) throw error;
   const notes = new Map(
     ((data ?? []) as { node_id: string; plain_text: string; updated_at: string; ai_processed_at: string | null }[]).map((n) => [n.node_id, n]),

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { everyRow } from "./every-row";
 import { freshness, isDecaying } from "./halflife";
 import { syncTextLinks } from "./links";
 import { deleteNote } from "./notes";
@@ -87,7 +88,7 @@ export type FieldCard = {
 
 /** Every field, in order, with what it holds (one query). With `decayAt`, particles that have decayed by then are `old`. */
 export async function universe(sb: SupabaseClient, decayAt: Date | null = null): Promise<FieldCard[]> {
-  const { data, error } = await sb.from("nodes").select("id, title, level, parent_id, sort_order, description, colour, hidden, excited_at");
+  const { data, error } = await everyRow(() => sb.from("nodes").select("id, title, level, parent_id, sort_order, description, colour, hidden, excited_at"));
   if (error) throw error;
   const rows = (data ?? []) as (Row & { description: string | null; colour: string | null; hidden: boolean | null; excited_at?: string | null })[];
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -151,8 +152,8 @@ export type ConnectedField = { id: string; title: string; colour: string | null;
 /** The fields this one interacts with most (Higgs): every approved interaction between something in it and something in another field. */
 export async function connectedFields(sb: SupabaseClient, fieldId: string, limit = 3): Promise<ConnectedField[]> {
   const [n, l] = await Promise.all([
-    sb.from("nodes").select("id, title, level, parent_id, colour"),
-    sb.from("links").select("source_id, target_id, status").eq("status", "approved").eq("origin", "text"),
+    everyRow(() => sb.from("nodes").select("id, title, level, parent_id, colour")),
+    everyRow(() => sb.from("links").select("source_id, target_id, status").eq("status", "approved").eq("origin", "text")),
   ]);
   if (n.error) throw n.error;
   if (l.error) throw l.error;

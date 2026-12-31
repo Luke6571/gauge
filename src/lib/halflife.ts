@@ -1,3 +1,4 @@
+import { everyRow } from "@/lib/every-row";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { kindOf, type ParticleKind } from "./particles";
 import type { NodeLevel } from "./types";
@@ -75,7 +76,7 @@ type Row = Halflife & { id: string; title: string; parent_id: string | null; col
 
 /** Every decaying particle, least fresh first. */
 export async function listDecaying(sb: SupabaseClient, now = new Date()): Promise<Decaying[]> {
-  const { data, error } = await sb.from("nodes").select("id, title, level, parent_id, colour, excited_at, excite_pending_at");
+  const { data, error } = await everyRow(() => sb.from("nodes").select("id, title, level, parent_id, colour, excited_at, excite_pending_at"));
   if (error) throw error;
   const rows = (data ?? []) as Row[];
   const byId = new Map(rows.map((r) => [r.id, r]));

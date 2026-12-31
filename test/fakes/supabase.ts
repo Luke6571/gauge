@@ -16,8 +16,9 @@ export function fakeSupabase(
     let conflictOn: string | undefined;
     let payload: Row | Row[] | undefined;
     const filters: Filter[] = [];
-    let orderBy: string | undefined;
+    const orderBy: string[] = [];
     let limitN: number | undefined;
+    let span: [number, number] | undefined;
     let mode: "many" | "single" | "maybe" = "many";
 
     const run = () => {
@@ -42,8 +43,11 @@ export function fakeSupabase(
         if (op === "delete") db[table] = rows.filter((r) => !result.includes(r));
       }
       log.push(`${op}:${table}`);
-      if (orderBy) result = [...result].sort((a, b) => String(a[orderBy!]).localeCompare(String(b[orderBy!])));
+      if (orderBy.length)
+        result = [...result].sort((a, b) => orderBy.reduce((way, c) => way || String(a[c]).localeCompare(String(b[c])), 0));
+      if (span) result = result.slice(span[0], span[1] + 1);
       if (limitN !== undefined) result = result.slice(0, limitN);
+      if (op === "select") result = result.slice(0, 1000); // as the real database does
       if (mode === "single") return result.length === 1 ? { data: result[0], error: null } : { data: null, error: { message: "not single" } };
       if (mode === "maybe") return { data: result[0] ?? null, error: null };
       return { data: result, error: null };
@@ -64,7 +68,8 @@ export function fakeSupabase(
         const re = new RegExp("^" + pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*") + "$", "i");
         return filters.push((r) => re.test(String(r[c] ?? ""))), b;
       },
-      order: (c: string) => ((orderBy = c), b),
+      order: (c: string) => (orderBy.push(c), b),
+      range: (from: number, to: number) => ((span = [from, to]), b),
       limit: (n: number) => ((limitN = n), b),
       single: () => ((mode = "single"), b),
       maybeSingle: () => ((mode = "maybe"), b),

@@ -23,6 +23,14 @@ describe("loadGraph", () => {
     expect(g.links).toEqual([{ source: "a", target: "b", type: "mentions", colour: "#2563eb" }]);
     expect(g.types.map((t) => t.name)).toEqual(["mentions", "uses"]);
   });
+  it("finds every link and page when there are more than the database gives at once", async () => {
+    const id = (i: number) => String(i).padStart(5, "0");
+    const nodes = Array.from({ length: 2300 }, (_, i) => ({ id: id(i), title: `P${i % 7}`, level: "topic", parent_id: null }));
+    const links = Array.from({ length: 2000 }, (_, i) => ({ id: id(i), source_id: id(i), target_id: id(i + 1), type_id: "M", status: "approved", origin: "text" }));
+    const g = await loadGraph(fakeSupabase({ nodes, link_types: [{ id: "M", name: "mentions", colour: "#2563eb" }], links }) as never);
+    expect(new Set(g.nodes.map((n) => n.id)).size).toBe(2300);
+    expect(new Set(g.links.map((l) => l.source)).size).toBe(2000);
+  });
   it("knows how faded particles are only when decay is on", async () => {
     const s = fakeSupabase({ nodes: [{ id: "a", title: "A", level: "topic", parent_id: null, excited_at: "2020-01-01" }], link_types: [], links: [] });
     expect((await loadGraph(s as never)).nodes[0].excited_at).toBeUndefined();

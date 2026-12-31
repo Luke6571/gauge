@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { everyRow } from "./every-row";
 import { extractLinks } from "./links";
 import { ensureNeutrinoLines, highlightedIds, highlightLine, notHighlightedIn, type Block } from "./note-blocks";
 import { getPage, writeNote } from "./notes";
@@ -17,9 +18,9 @@ type LinkRow = { id: string; source_id: string; target_id: string; status: strin
 
 async function load(sb: SupabaseClient) {
   const [n, l, t] = await Promise.all([
-    sb.from("nodes").select("id, title, level, parent_id, is_sample"),
-    sb.from("links").select("id, source_id, target_id, status, origin").eq("status", "approved"),
-    sb.from("notes").select("node_id, content"),
+    everyRow(() => sb.from("nodes").select("id, title, level, parent_id, is_sample")),
+    everyRow(() => sb.from("links").select("id, source_id, target_id, status, origin").eq("status", "approved")),
+    everyRow(() => sb.from("notes").select("node_id, content")),
   ]);
   for (const r of [n, l, t]) if (r.error) throw r.error;
   const nodes = new Map(((n.data ?? []) as NodeRow[]).map((r) => [r.id, r]));

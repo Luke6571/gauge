@@ -1,3 +1,4 @@
+import { everyRow } from "@/lib/every-row";
 import { Suspense } from "react";
 import { ReviewQueue, type ReviewItem } from "@/components/review/ReviewQueue";
 import { listPending } from "@/lib/ai/suggest";
@@ -10,7 +11,7 @@ type Row = { id: string; title: string; level: string; parent_id: string | null;
 
 async function ReviewList() {
   const { supabase } = await requireMember();
-  const [{ links, pages }, { data }] = await Promise.all([listPending(supabase), supabase.from("nodes").select("id, title, level, parent_id, sort_order, colour")]);
+  const [{ links, pages }, { data }] = await Promise.all([listPending(supabase), everyRow(() => supabase.from("nodes").select("id, title, level, parent_id, sort_order, colour"))]);
   const rows = (data ?? []) as Row[];
   const byId = new Map(rows.map((r) => [r.id, r]));
   const fields = rows.filter((r) => r.level === "field").sort(byOrder);
