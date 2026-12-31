@@ -72,6 +72,15 @@ export function seedPositions(nodes: MapNode[]): Map<string, { x: number; y: num
   return out;
 }
 
+const USUAL_SPAN = 3000;
+/** How much deeper than usual one has to zoom before things have room: 1 on a map of a few fields, less on a wide one. */
+export function roomScale(points: Iterable<{ x: number; y: number }>): number {
+  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const { x, y } of points) [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+  const span = Math.max(x1 - x0, y1 - y0);
+  return span > USUAL_SPAN ? USUAL_SPAN / span : 1;
+}
+
 /** Where every node goes: pinned positions are kept, the rest follow the nested layout. */
 export function layoutGraph(nodes: MapNode[]): Map<string, { x: number; y: number }> {
   return seedPositions(nodes);

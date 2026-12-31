@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitCamera, hitLine, hitTest, ratioOf, toScreen, toWorld, wheelFactor, zoomAt } from "./camera";
+import { fitCamera, hitLine, hitTest, isBusy, linesToPoint, ratioOf, restStrength, toScreen, toWorld, wheelFactor, zoomAt } from "./camera";
 import type { Scene, SceneNode } from "./physics";
 
 const W = 400;
@@ -18,6 +18,20 @@ describe("camera", () => {
     expect(fit.cx).toBeCloseTo(0);
     expect(fit.k).toBeCloseTo((0.9 * 300) / 200);
     expect(fitCamera([], W, H)).toEqual({ cx: 0, cy: 0, k: 1 });
+  });
+  it("keeps clear of the controls at the bottom", () => {
+    const fit = fitCamera([{ x: 0, y: -50 }, { x: 0, y: 150 }], W, H, 100);
+    expect(toScreen(fit, 0, 150, W, H)[1]).toBeCloseTo(190);
+    expect(toScreen(fit, 0, -50, W, H)[1]).toBeCloseTo(10);
+  });
+  it("on a busy map, only the selected particle's lines can be pointed at", () => {
+    const scene = (n: number) => ({ interactions: Array.from({ length: n }, (_, i) => ({ key: `${i}`, source: `s${i}`, target: "t", kind: "em", weight: 1 })) }) as unknown as Scene;
+    expect(linesToPoint(scene(10), null).interactions).toHaveLength(10);
+    expect(isBusy(scene(100))).toBe(true);
+    expect(linesToPoint(scene(100), null).interactions).toHaveLength(0);
+    expect(linesToPoint(scene(100), "s7").interactions.map((i) => i.key)).toEqual(["7"]);
+    expect(restStrength(10)).toBe(1);
+    expect(restStrength(1500)).toBeLessThan(0.2);
   });
   it("zooms around the cursor and stays within limits", () => {
     const before = toWorld(cam, 100, 80, W, H);

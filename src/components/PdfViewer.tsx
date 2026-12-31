@@ -9,6 +9,16 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.m
 
 const BATCH = 5;
 
+/** One page, saying so while it is still being drawn (pages full of ink take a moment). */
+function SheetOfPaper({ number }: { number: number }) {
+  const [drawn, setDrawn] = useState(false);
+  return (
+    <Page pageNumber={number} width={720} className="mx-auto mb-2 w-fit shadow" onRenderSuccess={() => setDrawn(true)}>
+      {!drawn && <p className="absolute inset-x-0 top-24 text-center text-sm text-neutral-500">Drawing your notes…</p>}
+    </Page>
+  );
+}
+
 /** Shows a stored PDF a few pages at a time so long lecture decks stay light. */
 export default function PdfViewer({ fileId }: { fileId: string }) {
   const [pages, setPages] = useState(0);
@@ -26,7 +36,7 @@ export default function PdfViewer({ fileId }: { fileId: string }) {
         loading={<p className="p-4 text-sm text-[var(--muted)]">Loading PDF…</p>}
       >
         {Array.from({ length: Math.min(shown, pages) }, (_, i) => (
-          <Page key={i} pageNumber={i + 1} width={720} className="mx-auto mb-2 shadow" />
+          <SheetOfPaper key={i} number={i + 1} />
         ))}
       </Document>
       {shown < pages && (

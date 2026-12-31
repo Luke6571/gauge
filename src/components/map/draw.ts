@@ -1,8 +1,9 @@
-import { lineTrim, toScreen, type Camera } from "@/lib/map/camera";
+import { isBusy, lineTrim, restStrength, toScreen, type Camera } from "@/lib/map/camera";
 import { feynPoints, SHAPE_OF } from "@/lib/map/feynman";
 import type { Particle, Scene, SceneInteraction, SceneNode } from "@/lib/map/physics";
 import { STEP, type MapLines } from "@/lib/map/lines";
 import type { Motion } from "@/lib/map/motion";
+import { besideField, dotsUnder, type Box } from "@/lib/map/names";
 import { symbolText } from "@/lib/symbol";
 import { fieldColour, type MapTokens, type Theme } from "@/lib/theme";
 
@@ -14,6 +15,9 @@ const RING_CYCLE = 3.6; // s
 const CULL = 200; // px beyond the view still drawn
 const DIM = 0.25;
 const DIM_LINE = 0.12;
+const PLAIN = 200; // more lines than this rest as straight hairlines
+const NAME = 38; // px, a field's name
+const ROOM = 220; // px between fields for names at full size
 
 type Ctx = CanvasRenderingContext2D;
 type Pt = { sx: number; sy: number };
@@ -84,7 +88,8 @@ export function drawScene(ctx: Ctx, scene: Scene, lines: MapLines, cam: Camera, 
 
   // ── Interactions
   ctx.globalAlpha = 1;
-  for (const i of scene.interactions) drawInteraction(ctx, i, at, cam, view, look, state, col, onScreen);
+  const busy = isBusy(scene);
+  for (const i of scene.interactions) drawInteraction(ctx, i, at, cam, view, look, state, col, onScreen, busy ? scene.interactions.length : 0);
 
   // ── Ripple rings round the page under the pointer
   if (focusPt) {
@@ -99,10 +104,18 @@ export function drawScene(ctx: Ctx, scene: Scene, lines: MapLines, cam: Camera, 
     ctx.globalAlpha = 1;
   }
 
+  // Names and dots are smaller where many fields share the view.
+  const narrow = Math.max(0.5, Math.min(1, w / 1000));
+  const homes = [...scene.regions, ...scene.nodes.filter((n) => n.particle === "field")].map((n) => at.get(n.id)!);
+  const nearest = homes.map((a) => Math.min(...homes.map((b) => (a === b ? Infinity : Math.hypot(a.sx - b.sx, a.sy - b.sy)))));
+  const spacing = homes.length > 1 ? nearest.sort((a, b) => a - b)[Math.floor(nearest.length / 2)] : Infinity;
+  const small = Math.max(0.5, Math.min(1, spacing / (ROOM * narrow)));
+  const nameSize = NAME * narrow * small;
+
   // ── At the Fields scale, what each field holds is only a dot
   const dot = (x: number, y: number, r: number, kind: Particle) => {
     ctx.fillStyle = t.bg;
-    circle(ctx, x, y, r + 4);
+    circle(ctx, x, y, r + 4 * (scene.depth ? 1 : small));
     ctx.fill();
     ctx.fillStyle = ctx.strokeStyle = t.ink;
     ctx.lineWidth = 1.6;
@@ -119,31 +132,43 @@ export function drawScene(ctx: Ctx, scene: Scene, lines: MapLines, cam: Camera, 
       const [x, y] = toScreen(cam, ...(lines.waves ? motion.move(c.x, c.y, ...lines.waves(c.x, c.y)) : ([c.x, c.y] as const)), w, h);
       if (c.kind === "field" || at.has(c.id) || !onScreen({ sx: x, sy: y })) continue;
       ctx.globalAlpha = c.freshness * (state.neighbours && !state.neighbours.has(c.field) ? DIM : 1);
-      dot(x, y, c.kind === "lepton" ? 3.4 : 4.4, c.kind);
+      dot(x, y, (c.kind === "lepton" ? 3.4 : 4.4) * small, c.kind);
     }
   }
 
   // ── Field names, under the particles once those show
   ctx.lineJoin = "round";
   ctx.textBaseline = "middle";
-  const narrow = Math.max(0.5, Math.min(1, w / 1000));
+  const taken: [number, number, number][] = [];
   for (const r of scene.regions) {
     const p = at.get(r.id)!;
     if (!onScreen(p, r.radius * cam.k)) continue;
     ctx.globalAlpha = scene.depth === 1 ? 0.95 : 0.4;
-    halo(ctx, label(r), p.sx, p.sy, font(400, 38 * narrow, look.fonts.serif), t.ink, t.bg, 12);
+    halo(ctx, label(r), p.sx, p.sy, font(400, nameSize, look.fonts.serif), t.ink, t.bg, 12);
+    // Its hadrons' names keep off it.
+    if (scene.depth === 1) for (const row of [-0.3, 0.3]) taken.push([p.sx, p.sy + row * nameSize, ctx.measureText(label(r)).width]);
   }
   const named: [number, number, number][] = [];
   // Where the dots rest, so a name doesn’t jump about as they sway.
-  const centres = lines.centres.filter((c) => c.kind !== "field").map((c) => toScreen(cam, c.x, c.y, w, h));
+  const held = lines.centres.filter((c) => c.kind !== "field").map((c) => ({ field: c.field, spot: toScreen(cam, c.x, c.y, w, h) }));
+  const centres = held.map((c) => c.spot);
+  const boxes: Box[] = [];
+  const middle = { x: homes.reduce((s, p) => s + p.sx, 0) / homes.length, y: homes.reduce((s, p) => s + p.sy, 0) / homes.length };
   for (const n of scene.nodes) {
     if (n.particle !== "field") continue;
     const p = at.get(n.id)!;
     if (!onScreen(p)) continue;
     ctx.globalAlpha = bright(n);
-    // Names that would cover each other step apart.
-    ctx.font = font(400, 38 * narrow, look.fonts.serif);
+    ctx.font = font(400, nameSize, look.fonts.serif);
     const wide = ctx.measureText(label(n)).width;
+    if (small < 1) {
+      const reach = Math.max(14, ...held.filter((c) => c.field === n.id).map(({ spot: [x, y] }) => Math.hypot(x - p.sx, y - p.sy))) + 12;
+      const box = besideField({ x: p.sx, y: p.sy }, middle, reach, { w: wide, h: nameSize * 1.15 }, boxes, centres, { w, top: 8, bottom: h - 130 });
+      boxes.push(box);
+      halo(ctx, label(n), box.x, box.y, ctx.font, t.ink, t.bg, 8);
+      continue;
+    }
+    // Names that would cover each other step apart.
     const dots = scene.depth === 0 ? centres.filter((c) => Math.abs(c[0] - p.sx) < wide / 2 + 8) : [];
     const free = (y: number) => !named.some(([x, ty, tw]) => Math.abs(x - p.sx) < (wide + tw) / 2 + 12 && Math.abs(ty - y) < 46 * narrow);
     // Away from the nearer edge first, so none ends up under the controls there.
@@ -155,35 +180,46 @@ export function drawScene(ctx: Ctx, scene: Scene, lines: MapLines, cam: Camera, 
       .filter(([at]) => free(at))
       .sort((a, b) => a[1] - b[1])[0] ?? [p.sy];
     named.push([p.sx, y, wide]);
-    halo(ctx, label(n), p.sx, y, font(400, 38 * narrow, look.fonts.serif), t.ink, t.bg, 14);
+    halo(ctx, label(n), p.sx, y, font(400, nameSize, look.fonts.serif), t.ink, t.bg, 14);
   }
 
-  // ── Particles and their names; a name that would cover another is left out
+  // ── Particles, then their names; a name that would cover another, or a quark's that would cover dots, is left out
   const rank: Record<Particle, number> = { field: 0, hadron: 1, lepton: 1, quark: 2, neutrino: 3 };
-  const taken: [number, number, number][] = [];
-  for (const n of [...scene.nodes].sort((a, b) => Number(b.id === state.focus) - Number(a.id === state.focus) || rank[a.particle] - rank[b.particle])) {
+  const sizeOf = { field: 0, hadron: 6 + 1.5 * Math.min(2, scene.depth), lepton: 4 + 1.5 * Math.min(2, scene.depth), quark: 4.6, neutrino: 3.4 };
+  const seen = scene.nodes
+    .filter((n) => n.particle !== "field" && onScreen(at.get(n.id)!))
+    .sort((a, b) => Number(b.id === state.focus) - Number(a.id === state.focus) || Number(dimmed(a.id)) - Number(dimmed(b.id)) || rank[a.particle] - rank[b.particle]);
+  const spots = seen.map((n) => [at.get(n.id)!.sx, at.get(n.id)!.sy] as const);
+  for (const n of seen) {
     const p = at.get(n.id)!;
-    if (n.particle === "field" || !onScreen(p)) continue;
-    const R = { hadron: 6 + 1.5 * Math.min(2, scene.depth), lepton: 4 + 1.5 * Math.min(2, scene.depth), quark: 4.6, neutrino: 3.4 }[n.particle];
+    const R = sizeOf[n.particle];
     ctx.globalAlpha = bright(n);
     dot(p.sx, p.sy, R, n.particle);
     if (n.id === state.focus) {
       circle(ctx, p.sx, p.sy, R + 9);
       ctx.stroke();
     }
+  }
+  for (const n of seen) {
+    const p = at.get(n.id)!;
+    const R = sizeOf[n.particle];
+    ctx.globalAlpha = bright(n);
     const size = rank[n.particle] === 1 ? 20 : n.particle === "quark" ? 17 : 15;
     const f = font(rank[n.particle] === 1 ? 600 : 400, size, look.fonts.serif, n.particle === "neutrino");
     ctx.font = f;
     const name = label(n);
     const wide = ctx.measureText(name).width;
     const off = R + (n.particle === "lepton" ? 6 : 1);
+    const clear = ([x, y]: number[]) => dotsUnder({ x, y, w: wide, h: size }, spots, 3);
     const spot = [
       [p.sx, p.sy + off + size * 0.9],
       [p.sx, p.sy - off - size * 0.8],
       [p.sx + off + 10 + wide / 2, p.sy],
       [p.sx - off - 10 - wide / 2, p.sy],
-    ].find(([x, y]) => !taken.some(([tx, ty, tw]) => Math.abs(x - tx) < (wide + tw) / 2 + 8 && Math.abs(y - ty) < 23));
-    if (!spot) continue;
+    ]
+      .filter(([x, y]) => !taken.some(([tx, ty, tw]) => Math.abs(x - tx) < (wide + tw) / 2 + 8 && Math.abs(y - ty) < 23))
+      .sort((a, b) => clear(a) - clear(b))[0];
+    if (!spot || (rank[n.particle] > 1 && n.id !== state.focus && clear(spot) > 0)) continue;
     taken.push([spot[0], spot[1], wide]);
     halo(ctx, name, spot[0], spot[1], f, rank[n.particle] === 1 ? t.ink : col(n), t.bg, 8);
   }
@@ -249,13 +285,21 @@ function drawInteraction(
   state: DrawState,
   col: (n: SceneNode) => string,
   onScreen: (p: Pt, pad?: number) => boolean,
+  /** How many lines share a busy map; 0 on a calm one. */
+  crowd: number,
 ) {
   const a = at.get(i.source);
   const b = at.get(i.target);
   if (!a || !b) return;
   if (!onScreen(a) && !onScreen(b) && !crosses(a, b, view)) return;
-  const pts = feynPoints(SHAPE_OF[i.kind], a.sx, a.sy, b.sx, b.sy, lineTrim(a.n, cam.k), lineTrim(b.n, cam.k));
   const touches = !!state.focus && (i.source === state.focus || i.target === state.focus);
+  const picked = touches || i.key === state.line;
+  // On a busy map, pointing at something leaves only its own lines.
+  if (crowd && !picked && (state.focus || state.line)) return;
+  const plain = !picked && crowd > PLAIN;
+  const pts = plain
+    ? [[a.sx, a.sy], [b.sx, b.sy]]
+    : feynPoints(SHAPE_OF[i.kind], a.sx, a.sy, b.sx, b.sy, lineTrim(a.n, cam.k), lineTrim(b.n, cam.k));
   const focusNode = state.focus ? at.get(state.focus)?.n : undefined;
   let colour = i.kind === "strong" ? col(a.n) : look.tokens.ink;
   let alpha = i.kind === "strong" ? 0.8 : i.kind === "weak" ? 0.5 : 0.55;
@@ -272,7 +316,11 @@ function drawInteraction(
       width = 1.8;
     } else alpha = DIM_LINE;
   }
-  width += 0.9 * Math.min(3, i.weight - 1);
+  width += (crowd ? 0.4 : 0.9) * Math.min(3, i.weight - 1);
+  if (crowd && !picked) {
+    alpha *= 0.7 * restStrength(crowd);
+    width = Math.min(width, 1.2);
+  }
   ctx.globalAlpha = alpha;
   ctx.strokeStyle = colour;
   ctx.lineWidth = width;
@@ -282,7 +330,7 @@ function drawInteraction(
   pts.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.stroke();
   ctx.setLineDash([]);
-  if (i.weight > 1) {
+  if (i.weight > 1 && (!crowd || picked)) {
     const L = Math.hypot(b.sx - a.sx, b.sy - a.sy) || 1;
     const mx = (a.sx + b.sx) / 2 - ((b.sy - a.sy) / L) * 16;
     const my = (a.sy + b.sy) / 2 + ((b.sx - a.sx) / L) * 16;

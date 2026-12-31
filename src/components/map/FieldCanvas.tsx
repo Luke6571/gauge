@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
-import { fitCamera, hitLine, hitTest, ratioOf, toScreen, toWorld, wheelFactor, zoomAt, type Camera } from "@/lib/map/camera";
+import { fitCamera, hitLine, hitTest, linesToPoint, ratioOf, toScreen, toWorld, wheelFactor, zoomAt, type Camera } from "@/lib/map/camera";
 import { arrowDirection, isArrow } from "@/lib/map/pan";
 import type { MapLines } from "@/lib/map/lines";
 import { Motion } from "@/lib/map/motion";
@@ -28,6 +28,10 @@ type Props = {
   lines: MapLines;
   /** Every page's position: the whole-map view fits these. */
   bounds: { x: number; y: number }[];
+  /** 1, or less on a wide map, which zooms in that much further. */
+  room: number;
+  /** The selected particle: on a busy map, only its lines can be pointed at. */
+  selected: string | null;
   theme: Theme;
   /** Hold everything still. */
   paused: boolean;
@@ -50,6 +54,7 @@ type Props = {
 const FRAME_MS = 33;
 const DRAG_SLOP = 3;
 const MAX_ZOOM = 60;
+const CONTROLS = 120; // px the zoom ruler covers at the bottom
 const ARROW_STEP = 40; // px for a tap
 const ARROW_SPEED = 700; // px/s while held
 const ZOOM_STEP = 1.2; // for a tap of S or A
@@ -76,6 +81,8 @@ export function FieldCanvas({ ref, ...props }: Props) {
   const cam = useRef<Camera | null>(null);
   const fit = useRef<Camera>({ cx: 0, cy: 0, k: 1 });
   const size = useRef({ w: 0, h: 0, dpr: 1 });
+  /** Where to open, asked for before the map knew its size. */
+  const openAt = useRef<{ x: number; y: number; ratio: number } | null>(null);
   const fonts = useRef<Look["fonts"]>({ serif: "serif", sans: "sans-serif", mono: "monospace" });
   const kickRef = useRef<() => void>(() => {});
   const motion = useRef(new Motion());
@@ -133,8 +140,11 @@ export function FieldCanvas({ ref, ...props }: Props) {
       size.current = { w: width, h: height, dpr };
       el.width = Math.round(width * dpr);
       el.height = Math.round(height * dpr);
-      fit.current = fitCamera(latest.current.bounds, width, height);
-      if (!cam.current) cam.current = fit.current;
+      fit.current = fitCamera(latest.current.bounds, width, height, CONTROLS);
+      if (!cam.current) {
+        const o = openAt.current;
+        cam.current = o ? { cx: o.x, cy: o.y, k: fit.current.k / o.ratio } : fit.current;
+      }
       latest.current.onCamera(ratioOf(cam.current, fit.current));
       kick();
     });
@@ -165,7 +175,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
   }, [props.scene, props.lines, props.theme, props.focus, props.neighbours, props.line, props.paused]);
   useEffect(() => {
     const { w, h } = size.current;
-    if (w) fit.current = fitCamera(props.bounds, w, h);
+    if (w) fit.current = fitCamera(props.bounds, w, h, CONTROLS);
   }, [props.bounds]);
 
   const setCam = (c: Camera) => {
@@ -194,10 +204,13 @@ export function FieldCanvas({ ref, ...props }: Props) {
   };
 
   useImperativeHandle(ref, () => ({
-    animateTo: (x, y, ratio) => glide({ cx: x, cy: y, k: fit.current.k / ratio }),
+    animateTo: (x, y, ratio) => {
+      if (cam.current) glide({ cx: x, cy: y, k: fit.current.k / ratio });
+      else openAt.current = { x, y, ratio };
+    },
     zoomTo: (ratio) => {
       const c = cam.current ?? fit.current;
-      glide({ cx: c.cx, cy: c.cy, k: fit.current.k / Math.min(2, Math.max(1 / MAX_ZOOM, ratio)) });
+      glide({ cx: c.cx, cy: c.cy, k: fit.current.k / Math.min(2, Math.max(props.room / MAX_ZOOM, ratio)) });
     },
     centre: () => {
       const c = cam.current ?? fit.current;
@@ -244,7 +257,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
     const id = hitTest(scene, c, sx, sy, w, h);
     // Once a hadron's quarks show, the lines inside it come before the hadron itself.
     const openHadron = scene.depth >= 2 && scene.nodes.find((n) => n.id === id)?.particle === "hadron";
-    const line = !id || openHadron ? (hitLine(scene, c, sx, sy, w, h)?.key ?? null) : null;
+    const line = !id || openHadron ? (hitLine(linesToPoint(scene, latest.current.selected), c, sx, sy, w, h)?.key ?? null) : null;
     canvas.current!.style.cursor = id && !line ? "pointer" : "";
     setHover(line ? null : id, line);
   };
@@ -258,7 +271,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
       if (!c) return;
       const r = el.getBoundingClientRect();
       const { w, h } = size.current;
-      setCam(zoomAt(c, e.clientX - r.left, e.clientY - r.top, wheelFactor(e.deltaY), w, h, fit.current.k / 2, fit.current.k * MAX_ZOOM));
+      setCam(zoomAt(c, e.clientX - r.left, e.clientY - r.top, wheelFactor(e.deltaY), w, h, fit.current.k / 2, (fit.current.k * MAX_ZOOM) / latest.current.room));
       updateHover();
     };
     el.addEventListener("wheel", onWheel, { passive: false });
@@ -284,7 +297,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
       const way = Number(held.has("s")) - Number(held.has("a"));
       if (!c || !way) return;
       const { w, h } = size.current;
-      setCam(zoomAt(c, w / 2, h / 2, by ** way, w, h, fit.current.k / 2, fit.current.k * MAX_ZOOM));
+      setCam(zoomAt(c, w / 2, h / 2, by ** way, w, h, fit.current.k / 2, (fit.current.k * MAX_ZOOM) / latest.current.room));
       updateHover();
     };
     const step = (now: number) => {

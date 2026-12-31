@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MapNode } from "./collapse";
-import { hadronRadii, layoutGraph, mergePositions, RADIUS, seedPositions } from "./layout";
+import { hadronRadii, layoutGraph, mergePositions, RADIUS, roomScale, seedPositions } from "./layout";
 
 const n = (id: string, level: MapNode["level"], parent_id: string | null, x: number | null = null, y: number | null = null, pinned = false): MapNode => ({
   id,
@@ -127,5 +127,13 @@ describe("mergePositions", () => {
     expect(next.get("new")).toEqual({ x: 300, y: 400 });
     expect(next.has("free")).toBe(true);
     expect(next.has("gone")).toBe(false);
+  });
+});
+
+describe("roomScale", () => {
+  it("is 1 on a small map and shrinks as the map widens", () => {
+    expect(roomScale([])).toBe(1);
+    expect(roomScale([{ x: 0, y: 0 }, { x: 2500, y: 100 }])).toBe(1);
+    expect(roomScale([{ x: 0, y: 0 }, { x: 100, y: 12000 }])).toBeCloseTo(0.25);
   });
 });

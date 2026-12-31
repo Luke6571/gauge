@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { savePositionsAction } from "@/app/actions";
 import { depthForRatio, type Depth, type MapLink, type MapNode } from "@/lib/map/collapse";
-import { hadronRadii, layoutGraph, mergePositions } from "@/lib/map/layout";
+import { hadronRadii, layoutGraph, mergePositions, roomScale } from "@/lib/map/layout";
 import { buildScene, neighboursOf, particleOf, type InteractionKind, type Particle } from "@/lib/map/physics";
 import { INTERACTION_LABEL, KIND_LABEL, kindsUnder } from "@/lib/particles";
 import { mapLines } from "@/lib/map/lines";
@@ -25,6 +25,7 @@ import { SymbolTex } from "../SymbolTex";
 
 type Props = { nodes: MapNode[]; links: MapLink[]; types: { name: string; colour: string }[] };
 
+/** For a map of a few fields; a wide one has to be zoomed in further for the same room (`scalesFor`). */
 const SCALES: { label: string; ratio: number }[] = [
   { label: "Fields", ratio: 1 },
   { label: "Hadrons", ratio: 0.45 },
@@ -46,16 +47,17 @@ const KIND_OF: Record<Particle, string> = {
 };
 const panel = "rounded-2xl bg-[var(--menu)] p-4 text-[var(--ink)] shadow-[0_6px_24px_var(--shadow)]";
 const LINKS_SHOWN = 6;
+const scalesFor = (room: number) => SCALES.map((s, i) => (i ? { ...s, ratio: s.ratio * room } : s));
 /** The ruler reads 0 to 300, a hundred for each scale; between scales it is even in how much bigger things get. */
-const rulerOf = (ratio: number) => {
-  const i = SCALES.findIndex((s, k) => k + 1 < SCALES.length && ratio >= SCALES[k + 1].ratio);
+const rulerOf = (ratio: number, scales: typeof SCALES) => {
+  const i = scales.findIndex((s, k) => k + 1 < scales.length && ratio >= scales[k + 1].ratio);
   if (i < 0) return 300;
-  const u = Math.log(ratio / SCALES[i].ratio) / Math.log(SCALES[i + 1].ratio / SCALES[i].ratio);
+  const u = Math.log(ratio / scales[i].ratio) / Math.log(scales[i + 1].ratio / scales[i].ratio);
   return Math.max(0, (i + u) * 100);
 };
-const ratioAt = (ruler: number) => {
-  const i = Math.min(SCALES.length - 2, Math.floor(ruler / 100));
-  return SCALES[i].ratio * (SCALES[i + 1].ratio / SCALES[i].ratio) ** (ruler / 100 - i);
+const ratioAt = (ruler: number, scales: typeof SCALES) => {
+  const i = Math.min(scales.length - 2, Math.floor(ruler / 100));
+  return scales[i].ratio * (scales[i + 1].ratio / scales[i].ratio) ** (ruler / 100 - i);
 };
 
 export function MapView({ nodes, links }: Props) {
@@ -102,6 +104,8 @@ export function MapView({ nodes, links }: Props) {
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
   const radii = useMemo(() => hadronRadii(nodes, positions), [nodes, positions]);
   const bounds = useMemo(() => [...positions.values()], [positions]);
+  const room = useMemo(() => roomScale(positions.values()), [positions]);
+  const scales = useMemo(() => scalesFor(room), [room]);
   const scene = useMemo(
     () => buildScene({ nodes, links, positions, radii, depth, expanded, fields: shownFields, kinds: shownKinds }),
     [nodes, links, positions, radii, depth, expanded, shownFields, shownKinds],
@@ -182,7 +186,7 @@ export function MapView({ nodes, links }: Props) {
     if (!focusId) return;
     const p = positionsRef.current.get(focusId);
     const isField = nodes.find((n) => n.id === focusId)?.level === "field";
-    if (p) canvas.current?.animateTo(p.x, p.y, isField ? SCALES[1].ratio : SCALES[2].ratio);
+    if (p) canvas.current?.animateTo(p.x, p.y, isField ? scales[1].ratio : scales[2].ratio);
     // Only on arrival with a focus; later moves are the user's.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusId]);
@@ -223,7 +227,7 @@ export function MapView({ nodes, links }: Props) {
     setSelected(id);
     setQuery("");
     const p = positions.get(id);
-    if (p) canvas.current?.animateTo(p.x, p.y, Math.min(ratio.current, SCALES[2].ratio));
+    if (p) canvas.current?.animateTo(p.x, p.y, Math.min(ratio.current, scales[2].ratio));
   };
 
   /** Scale buttons glide towards the selected page, else the nearest field (or hadron, when zooming past Hadrons). */
@@ -232,7 +236,7 @@ export function MapView({ nodes, links }: Props) {
     if (!c) return;
     const at = selected ? positions.get(selected) : undefined;
     if (at) return c.animateTo(at.x, at.y, target);
-    const level = target < SCALES[1].ratio ? "topic" : "field";
+    const level = target < scales[1].ratio ? "topic" : "field";
     const { x, y } = c.centre();
     let best: { x: number; y: number } | undefined;
     let bestD = Infinity;
@@ -299,14 +303,16 @@ export function MapView({ nodes, links }: Props) {
           scene={scene}
           lines={lines}
           bounds={bounds}
+          room={room}
+          selected={selected}
           theme={theme}
           paused={paused}
           focus={focus}
           neighbours={neighbours}
           onCamera={(r) => {
             ratio.current = r;
-            if (ruler.current && !turning.current) ruler.current.value = String(rulerOf(r));
-            setDepth(depthForRatio(r));
+            if (ruler.current && !turning.current) ruler.current.value = String(rulerOf(r, scales));
+            setDepth(depthForRatio(r / room));
           }}
           line={line?.key ?? null}
           onHover={(id, key) => {
@@ -349,7 +355,7 @@ export function MapView({ nodes, links }: Props) {
         </div>
       </div>
 
-      <fieldset className="absolute left-4 min-w-0 max-md:right-4 max-md:top-12 md:bottom-6 md:left-6 md:w-56 md:bg-[color-mix(in_srgb,var(--bg)_75%,transparent)] md:shadow-[0_0_22px_22px_color-mix(in_srgb,var(--bg)_75%,transparent)]">
+      <fieldset className="absolute left-4 min-w-0 max-md:right-4 max-md:top-12 md:bottom-6 md:left-6 md:w-56 md:bg-[color-mix(in_srgb,var(--bg)_93%,transparent)] md:shadow-[0_0_22px_22px_color-mix(in_srgb,var(--bg)_93%,transparent)]">
         <legend className="sr-only">Fields</legend>
         <div className="max-md:hidden">
           <PanelHeading title="Fields" collapsed={fieldsCollapsed} onToggle={toggleFields} />
@@ -396,10 +402,10 @@ export function MapView({ nodes, links }: Props) {
           onPointerDown={() => (turning.current = true)}
           onPointerUp={() => (turning.current = false)}
           onPointerCancel={() => (turning.current = false)}
-          onChange={(e) => canvas.current?.zoomTo(ratioAt(Number(e.currentTarget.value)))}
+          onChange={(e) => canvas.current?.zoomTo(ratioAt(Number(e.currentTarget.value), scales))}
         />
         <div className="-mx-3 flex justify-between">
-          {SCALES.map((s, i) => (
+          {scales.map((s, i) => (
             <button
               key={s.label}
               type="button"

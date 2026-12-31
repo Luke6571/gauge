@@ -5,14 +5,15 @@ export type Camera = { cx: number; cy: number; k: number };
 
 const MIN_SPAN = 200;
 
-/** A camera that fits every point into 90% of the smaller side of a w×h view. */
-export function fitCamera(points: { x: number; y: number }[], w: number, h: number): Camera {
+/** A camera that fits every point into 90% of the smaller side of a w×h view, above the `below` px that controls cover. */
+export function fitCamera(points: { x: number; y: number }[], w: number, h: number, below = 0): Camera {
   if (!points.length) return { cx: 0, cy: 0, k: 1 };
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const span = Math.max(MIN_SPAN, x1 - x0, y1 - y0);
-  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, k: (0.9 * Math.min(w, h)) / span };
+  const k = (0.9 * Math.min(w, h - below)) / span;
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 + below / 2 / k, k };
 }
 
 export const toScreen = (c: Camera, x: number, y: number, w: number, h: number): [number, number] => [
@@ -58,6 +59,16 @@ export function hitTest(scene: Scene, c: Camera, sx: number, sy: number, w: numb
 /** How far (px) a line stops short of its particle's centre. */
 export const lineTrim = (n: Pick<SceneNode, "particle" | "radius">, k: number) =>
   n.particle === "hadron" ? n.radius * k + 3 : n.particle === "field" ? 26 : n.particle === "lepton" ? 9 : n.particle === "quark" ? 6 : 4;
+
+/** Beyond this many lines the map is busy: they rest faintly, and only those of what is pointed at stand out. */
+const BUSY = 40;
+export const isBusy = (scene: Scene) => scene.interactions.length > BUSY;
+/** How strongly lines show at rest: 1 on a small map, less the more there are. */
+export const restStrength = (count: number) => Math.min(1, Math.sqrt(BUSY / Math.max(1, count)));
+
+/** The lines the pointer can pick out: all of them, or on a busy map only the selected particle's. */
+export const linesToPoint = (scene: Scene, selected: string | null): Scene =>
+  isBusy(scene) ? { ...scene, interactions: scene.interactions.filter((i) => i.source === selected || i.target === selected) } : scene;
 
 const LINE_HIT = 8;
 
