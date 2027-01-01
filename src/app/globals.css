@@ -65,15 +65,19 @@ body {
 
 /* In-text links to other pages */
 .gauge-link {
-  background: var(--link-bg);
   color: var(--link);
-  border-radius: 3px;
-  padding: 0 2px;
+  border-radius: 5px;
+  padding: 1px 3px;
+  margin: 0 -3px;
   text-decoration: none;
   cursor: pointer;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  background: linear-gradient(color-mix(in srgb, var(--link) 55%, transparent) 0 0) 3px calc(100% - 1px) / calc(100% - 6px) 1px no-repeat;
+  transition: background-color 0.18s;
 }
 .gauge-link:hover {
-  background: color-mix(in srgb, var(--link) 26%, transparent);
+  background-color: color-mix(in srgb, var(--link) 20%, transparent);
 }
 /* Section reached from a link */
 .gauge-flash {
@@ -208,8 +212,8 @@ html .bn-editor .bn-block-content[data-content-type="codeBlock"] > div > select 
   background: var(--menu);
   color: var(--ink);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 6px 24px var(--shadow);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px var(--shadow), 0 16px 44px -8px var(--shadow);
 }
 
 /* Something small that appears by itself (a note, a hint). */
@@ -593,7 +597,7 @@ html[data-wide] .gauge-page {
   width: 284px;
   flex: none;
   position: sticky;
-  top: 0;
+  top: 64px;
   height: calc(100vh - 64px);
   overflow-y: auto;
   padding: 6px 12px 40px 22px;
@@ -603,7 +607,7 @@ html[data-wide] .gauge-page {
 /* Beside a page it is a card floating over the ground. */
 @media (width >= 48rem) {
   .gauge-side {
-    top: 14px;
+    top: 64px;
     height: calc(100vh - 78px);
     margin: 0 8px 14px 14px;
     padding: 14px 12px 24px 14px;
@@ -687,4 +691,567 @@ html [data-font="original"] .bn-editor [data-content-type="heading"][data-level=
 }
 html [data-font="original"] .bn-editor [data-content-type="heading"][data-level="3"] {
   --level: 1.15em;
+}
+
+/* The header stays; once a note scrolls under it, it gets a ground of its own. */
+.gauge-top {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+.gauge-top::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--bg) 96%, transparent);
+  backdrop-filter: blur(20px) saturate(1.3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+  box-shadow: 0 10px 24px -14px var(--shadow);
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.gauge-top[data-scrolled]::before {
+  opacity: 1;
+}
+/* The note's name rises into the header as its title leaves the screen. */
+.gauge-whereami {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  height: 40px;
+  max-width: min(32vw, 30rem);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 14px;
+  border-radius: 20px;
+  font-family: var(--face-head);
+  font-size: 18px;
+  translate: -50% 10px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, translate 0.3s cubic-bezier(0.2, 0.9, 0.25, 1), background-color 0.15s;
+}
+.gauge-top[data-scrolled] .gauge-whereami {
+  translate: -50% 0;
+  opacity: 1;
+  pointer-events: auto;
+}
+.gauge-whereami:hover {
+  background: var(--chip);
+}
+@media (width < 64rem) {
+  .gauge-whereami {
+    display: none;
+  }
+}
+/* What is jumped to lands below the header. */
+html .bn-editor [data-id] {
+  scroll-margin-top: 84px;
+}
+
+/* Focus: the sidebar slides away, and a small button brings it back. */
+.gauge-bring-back {
+  display: none;
+}
+@media (width >= 48rem) {
+  .gauge-side {
+    transition: margin-left 0.38s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.25s, visibility 0s;
+  }
+  [data-focus] .gauge-side {
+    margin-left: -306px;
+    opacity: 0;
+    visibility: hidden;
+    transition: margin-left 0.38s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.25s, visibility 0s 0.38s;
+  }
+  [data-focus] .gauge-bring-back {
+    display: grid;
+    position: fixed;
+    left: 20px;
+    top: 72px;
+    z-index: 30;
+  }
+}
+
+/* Where a note sits: each step set apart by a fine angle. */
+.gauge-crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  font-size: 15px;
+  color: var(--muted);
+}
+.gauge-crumbs a {
+  padding: 2px 7px;
+  margin-left: -7px;
+  border-radius: 8px;
+}
+.gauge-crumbs a:hover {
+  color: var(--ink);
+  background: var(--chip);
+}
+.gauge-crumbs a + a {
+  margin-left: 0;
+}
+.gauge-crumbs a + a::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin: 0 12px 2px -2px;
+  border: solid currentColor;
+  border-width: 1.2px 1.2px 0 0;
+  rotate: 45deg;
+  opacity: 0.6;
+}
+
+/* Saved: said when it happens, then it leaves. Anything that needs attention stays. */
+.gauge-saved {
+  position: absolute;
+  top: -1.1rem;
+  right: 1rem;
+  font-size: 13px;
+  color: var(--muted);
+}
+.gauge-saved[data-state="saved"] {
+  animation: gauge-said 2.6s forwards;
+}
+@keyframes gauge-said {
+  0%, 70% { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* On to the next note. */
+.gauge-onward {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.gauge-note > .gauge-onward {
+  margin-top: 3.5rem;
+}
+.gauge-onward a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px;
+  margin-inline: -16px;
+  border-radius: 16px;
+  transition: background-color 0.15s;
+}
+.gauge-onward a[data-way="Next"] {
+  align-items: flex-end;
+  text-align: right;
+}
+.gauge-onward a:hover {
+  background: color-mix(in srgb, var(--row) 13%, transparent);
+}
+.gauge-going {
+  flex: none;
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: var(--row, var(--accent));
+  animation: gauge-going 0.9s 0.12s ease-in-out infinite alternate both;
+}
+@keyframes gauge-going {
+  from { opacity: 0; scale: 0.6; }
+}
+
+/* Home: the last notes read, in one line under its title. */
+.gauge-pickup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 4px;
+  font-size: 15px;
+}
+.gauge-pickup > span {
+  margin-right: 4px;
+}
+.gauge-pickup a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 17rem;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--row) 15%, var(--bg));
+  transition: background-color 0.15s;
+}
+.gauge-pickup a:hover {
+  background: color-mix(in srgb, var(--row) 30%, var(--bg));
+}
+
+/* Finding anything: names on the left, the start of the chosen note on the right. */
+.gauge-palette {
+  display: flex;
+  flex-direction: column;
+  width: min(58rem, 100%);
+  max-height: min(34rem, 74vh);
+  overflow: hidden;
+}
+.gauge-palette-body {
+  display: grid;
+  min-height: 0;
+  height: 29rem;
+}
+.gauge-palette-look {
+  display: none;
+}
+@media (width >= 52rem) {
+  .gauge-palette-body:has(.gauge-palette-look) {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  .gauge-palette-look {
+    display: block;
+    overflow: hidden;
+    padding: 20px 24px;
+    border-left: 1px solid var(--border);
+  }
+}
+.gauge-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 5px 12px;
+  border-radius: 11px;
+  font-size: 15px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.gauge-choice[aria-selected="true"] {
+  background: color-mix(in srgb, var(--row, var(--ink)) 15%, transparent);
+}
+.gauge-mark {
+  background: none;
+  color: var(--accent);
+}
+.gauge-formula {
+  margin-top: 14px;
+  padding: 14px 4px;
+  overflow: hidden;
+  text-align: center;
+  font-size: 1.05em;
+  border-top: 1px solid var(--border);
+}
+.gauge-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--chip);
+  font-family: var(--face-ui);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* The shape of what is coming. */
+.gauge-bones > :is(i, b) {
+  display: block;
+  height: 13px;
+  margin-top: 13px;
+  border-radius: 7px;
+  background: var(--chip);
+  animation: gauge-bones 1.1s ease-in-out infinite alternate;
+}
+.gauge-bones > b {
+  width: 46%;
+  height: 46px;
+  margin: 26px 0 30px;
+  border-radius: 14px;
+}
+@keyframes gauge-bones {
+  to { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gauge-side,
+  .gauge-top *,
+  .gauge-top::before {
+    transition: none !important;
+  }
+  .gauge-going,
+  .gauge-bones > * {
+    animation: none;
+  }
+}
+
+/* Settings: a part's name beside its controls, and switches. */
+.gauge-part {
+  display: grid;
+  gap: 14px 48px;
+  padding: 30px 0;
+  border-top: 1px solid var(--border);
+}
+h1 + .gauge-part {
+  margin-top: 22px;
+}
+@media (width >= 48rem) {
+  .gauge-part {
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+}
+.gauge-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  font-size: 16px;
+  cursor: pointer;
+}
+.gauge-switch input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--ink) 22%, transparent);
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.gauge-switch input::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--ink);
+  transition: translate 0.24s cubic-bezier(0.2, 0.9, 0.25, 1), background-color 0.2s;
+}
+.gauge-switch input:checked {
+  background: var(--accent);
+}
+.gauge-switch input:checked::after {
+  translate: 18px 0;
+  background: var(--bg);
+}
+.gauge-switch input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.gauge-switch input:disabled {
+  opacity: 0.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gauge-switch input,
+  .gauge-switch input::after {
+    transition: none;
+  }
+}
+
+/* A PDF's own buttons keep their look inside a note. */
+html .bn-editor a.gauge-plain {
+  color: var(--muted);
+  text-decoration: none;
+}
+html .bn-editor a.gauge-plain:hover {
+  color: var(--ink);
+}
+
+/* The sidebar's search and its hide button stay put; the list fades out beneath them and at its foot. */
+.gauge-side-head {
+  position: sticky;
+  top: -14px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  margin: -14px -4px 0;
+  padding: 14px 4px 8px;
+  background: linear-gradient(var(--menu) 82%, transparent);
+}
+.gauge-side-head > .gauge-search {
+  flex: 1;
+  min-width: 0;
+}
+@media (width >= 48rem) {
+  .gauge-side::after {
+    content: "";
+    position: sticky;
+    bottom: -24px;
+    display: block;
+    height: 44px;
+    margin: 0 -12px -24px -14px;
+    border-radius: 0 0 20px 20px;
+    background: linear-gradient(transparent, var(--menu) 80%);
+    pointer-events: none;
+  }
+}
+.gauge-row {
+  scroll-margin-block: 70px;
+}
+.gauge-row > svg {
+  transition: scale 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.6);
+}
+.gauge-row:hover > svg {
+  scale: 1.18;
+}
+
+/* A note is lit by its field: a breath of its colour over the title, and it arrives rather than appears. */
+.gauge-note {
+  --lit: var(--field-dark, transparent);
+}
+[data-theme="light"] .gauge-note {
+  --lit: var(--field-light, transparent);
+}
+main.gauge-note::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -64px 0 auto;
+  height: 520px;
+  background: radial-gradient(ellipse 46% 100% at 46% 0%, color-mix(in srgb, var(--lit) 16%, transparent), color-mix(in srgb, var(--lit) 5%, transparent) 55%, transparent);
+  pointer-events: none;
+  animation: gauge-lit 0.9s ease-out;
+}
+@keyframes gauge-lit {
+  from { opacity: 0; }
+}
+main.gauge-note > :not(.absolute) {
+  animation: gauge-arrive 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+main.gauge-note > :nth-child(3) { animation-delay: 0.04s; }
+main.gauge-note > :nth-child(n + 4) { animation-delay: 0.09s; }
+@keyframes gauge-arrive {
+  from { opacity: 0; translate: 0 10px; }
+}
+
+/* Words picked out with the mouse, in the field's own light. */
+::selection {
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+/* Formulas get room, and a quiet ground when the mouse is over them. */
+html .bn-editor [data-content-type="equation"] {
+  border-radius: 14px;
+  transition: background-color 0.2s;
+}
+html .bn-editor [data-content-type="equation"]:hover {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+html .bn-editor [data-content-type="equation"] .katex-display {
+  font-size: 1.12em;
+}
+
+/* Bullets in the field's colour. */
+html .gauge-note .bn-editor [data-content-type="bulletListItem"]::before {
+  color: color-mix(in srgb, var(--lit) 80%, var(--ink));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  main.gauge-note::before,
+  main.gauge-note > * {
+    animation: none !important;
+  }
+}
+
+/* The map on its way: a charge going round. */
+.gauge-orbit {
+  display: grid;
+  place-items: center;
+  height: calc(100vh - 64px);
+  color: var(--muted);
+}
+.gauge-orbit svg {
+  animation: gauge-orbit 2.4s linear infinite;
+}
+@keyframes gauge-orbit {
+  to { rotate: 360deg; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gauge-orbit svg {
+    animation: none;
+  }
+}
+
+/* A field, set like the contents of a book. */
+.gauge-field {
+  max-width: 66rem;
+}
+.gauge-contents {
+  columns: 21rem 3;
+  column-gap: 3.5rem;
+  padding-top: 1rem;
+  font-family: var(--face-head);
+}
+.gauge-chapter {
+  break-inside: avoid;
+  padding-bottom: 2.1rem;
+}
+.gauge-chapter-name {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0 -10px 6px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  font-size: 22px;
+  line-height: 1.25;
+  transition: background-color 0.15s;
+}
+.gauge-chapter ul {
+  margin-left: 8px;
+  border-left: 1px solid color-mix(in srgb, var(--row) 32%, transparent);
+}
+.gauge-chapter ul ul {
+  margin-left: 22px;
+}
+.gauge-entry {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 10px 5px 14px;
+  border-radius: 0 10px 10px 0;
+  font-size: 17px;
+  line-height: 1.35;
+  color: color-mix(in srgb, var(--ink) 88%, transparent);
+  transition: background-color 0.15s, color 0.15s;
+}
+.gauge-entry > svg {
+  translate: 0 1px;
+}
+:is(.gauge-entry, .gauge-chapter-name):hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--row) 15%, transparent);
+}
+.gauge-pill {
+  --row: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--row) 9%, transparent);
+  transition: background-color 0.15s;
+}
+.gauge-pill:hover {
+  background: color-mix(in srgb, var(--row) 20%, transparent);
+}
+
+/* Home's picture. */
+.gauge-universe {
+  position: relative;
+  overflow: hidden;
+  height: max(100vh - 64px, 520px, var(--rows) * 320px);
+}
+@media (width < 40rem) {
+  .gauge-universe {
+    height: max(100vh - 64px, 520px, var(--all) * 300px);
+  }
 }

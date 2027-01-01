@@ -1,4 +1,5 @@
 import { everyRow } from "@/lib/every-row";
+import { NoteBones } from "@/components/Bones";
 import { Suspense } from "react";
 import { ReviewQueue, type ReviewItem } from "@/components/review/ReviewQueue";
 import { listPending } from "@/lib/ai/suggest";
@@ -66,7 +67,7 @@ export default function ReviewPage() {
       <h1 data-text className="relative self-start font-serif text-[32px] tracking-[-0.01em] md:text-[40px]">
         Review
       </h1>
-      <Suspense fallback={<p className="pt-6 text-[var(--muted)]">Loading…</p>}>
+      <Suspense fallback={<div className="max-w-xl pt-[14vh]"><NoteBones title={false} /></div>}>
         <ReviewList />
       </Suspense>
     </main>

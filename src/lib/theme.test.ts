@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { colourForField, fieldColour, FIELD_COLOURS, FONTS, MAP_TOKENS, readFont, readTheme } from "./theme";
+import { colourForField, contrast, fieldColour, FIELD_COLOURS, FONTS, MAP_TOKENS, readFont, readTheme } from "./theme";
 
 const hue = (hex: string) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -39,6 +39,14 @@ describe("fieldColour", () => {
   it("shows a chosen palette colour in the current theme's tone", () =>
     expect(fieldColour(FIELD_COLOURS.dark[3], 0, "light")).toBe(FIELD_COLOURS.light[3]));
   it("gives a field saved with an old palette colour the new one in its place", () => expect(fieldColour("#4FC3E0", 5, "dark")).toBe(FIELD_COLOURS.dark[0]));
+  it("makes a chosen colour readable on either ground, and no more than that", () => {
+    for (const c of ["#4DB6AC", "#F2C14E", "#B794F6", "#202020"])
+      for (const theme of ["dark", "light"] as const) {
+        const seen = fieldColour(c, 0, theme);
+        expect(contrast(seen, MAP_TOKENS[theme].bg)).toBeGreaterThanOrEqual(4.5);
+      }
+    expect(fieldColour("#4DB6AC", 0, "dark")).toBe("#4DB6AC");
+  });
   it("keeps any other chosen colour as it is", () => expect(fieldColour("#123456", 0, "light")).toBe("#123456"));
 });
 

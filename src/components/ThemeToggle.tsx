@@ -4,6 +4,13 @@ import { THEME_COOKIE } from "@/lib/theme";
 import { inkFrom } from "./motion";
 import { useTheme } from "./use-theme";
 
+/** Dark ↔ light, remembered for a year. The new colours spread from `from` like ink. */
+export function switchTheme(from: HTMLElement) {
+  const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  inkFrom(from, () => (document.documentElement.dataset.theme = next));
+  document.cookie = `${THEME_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
+}
+
 /** Daylight/Night (a sun or moon on a phone): switches dark ↔ light and remembers it for a year. The new colours spread from here like ink. */
 export function ThemeToggle() {
   const theme = useTheme();
@@ -13,10 +20,7 @@ export function ThemeToggle() {
     <button
       type="button"
       aria-label={`${word}: Switch to ${next} theme`}
-      onClick={(e) => {
-        inkFrom(e.currentTarget, () => (document.documentElement.dataset.theme = next));
-        document.cookie = `${THEME_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
-      }}
+      onClick={(e) => switchTheme(e.currentTarget)}
       className="grid min-h-11 place-items-center px-1 text-[var(--muted)] hover:text-[var(--ink)]"
     >
       <span className="max-md:hidden">{word}</span>

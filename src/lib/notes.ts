@@ -3,6 +3,7 @@ import { toPlainText } from "@/components/editor/plain-text";
 import { releaseFiles } from "@/lib/files";
 import { extractLinks, syncTextLinks } from "@/lib/links";
 import { PAGE_CHANGED } from "@/lib/page-changed";
+import { glimpseOf, lineWith, wordsOf, type Glimpse, type Piece } from "@/lib/glimpse";
 import type { GraphNode, NodeLevel, Note, StoredFile } from "@/lib/types";
 
 export type LinkTarget = { nodeId: string; nodeTitle: string; level: NodeLevel; blockId: string; heading: string };
@@ -53,6 +54,31 @@ export async function searchLinkTargets(sb: SupabaseClient, query: string, exclu
     .filter((r) => byId.has(r.node_id) && byId.get(r.node_id)!.level !== "field")
     .map((r) => ({ nodeId: r.node_id, nodeTitle: byId.get(r.node_id)!.title, level: byId.get(r.node_id)!.level, blockId: r.block_id, heading: r.heading }));
   return [...pages, ...sections].slice(0, limit);
+}
+
+export type NoteHit = { nodeId: string; line: Piece[] };
+
+/** Notes that say every word of `query`, each with the line that says most of them. */
+export async function searchInNotes(sb: SupabaseClient, query: string, limit = 6): Promise<NoteHit[]> {
+  const words = wordsOf(query.replace(/[%_\\]/g, " "));
+  if (!words.length) return [];
+  let q = sb.from("notes").select("node_id, plain_text").limit(150);
+  for (const w of words) q = q.ilike("plain_text", `%${w}%`);
+  const { data, error } = await q;
+  if (error) throw error;
+  return ((data ?? []) as { node_id: string; plain_text: string }[])
+    .map((r) => ({ nodeId: r.node_id, found: lineWith(r.plain_text, words) }))
+    .filter((r) => r.found)
+    .sort((a, b) => b.found!.hits - a.found!.hits)
+    .slice(0, limit)
+    .map((r) => ({ nodeId: r.nodeId, line: r.found!.line }));
+}
+
+/** The start of a particle's note, for a preview; empty if it has none. */
+export async function glimpse(sb: SupabaseClient, nodeId: string): Promise<Glimpse> {
+  const { data, error } = await sb.from("notes").select("plain_text").eq("node_id", nodeId).maybeSingle();
+  if (error) throw error;
+  return glimpseOf((data as { plain_text?: string } | null)?.plain_text ?? "");
 }
 
 export async function getNotes(sb: SupabaseClient, nodeId: string): Promise<Note[]> {

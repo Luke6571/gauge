@@ -3,24 +3,26 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { KIND_LABEL, type ParticleKind } from "@/lib/particles";
+import { Glimpse } from "../Glimpse";
 import { popIn } from "../motion";
 import { ParticleGlyph } from "../ParticleGlyph";
 import { SymbolTex } from "../SymbolTex";
 
-export type CardInfo = { title: string; symbol: string | null; kind: ParticleKind; path: string[] };
+export type CardInfo = { id?: string; title: string; symbol: string | null; kind: ParticleKind; path: string[] };
 
 const SHOW_MS = 300;
 const HIDE_MS = 120;
 
-/** Where a particle lives: shown under highlighted words after a short hover. */
+/** Where a particle lives and how its note starts: shown under highlighted words after a short hover. */
 export function ParticleCard({ info, anchor, onEnter, onLeave }: { info: CardInfo; anchor: DOMRect; onEnter: () => void; onLeave: () => void }) {
-  const below = typeof window === "undefined" || anchor.bottom + 90 < window.innerHeight;
+  const below = typeof window === "undefined" || anchor.bottom + 230 < window.innerHeight;
+  const left = typeof window === "undefined" ? 0 : Math.max(8, Math.min(anchor.left, window.innerWidth - 366));
   return createPortal(
     <div
       ref={popIn}
       role="tooltip"
-      className="gauge-pop fixed z-50 max-w-sm px-3 py-2 text-sm"
-      style={below ? { top: anchor.bottom + 6, left: anchor.left } : { bottom: window.innerHeight - anchor.top + 6, left: anchor.left }}
+      className="gauge-pop fixed z-50 w-[22rem] max-w-[92vw] px-4 py-3 text-sm"
+      style={below ? { top: anchor.bottom + 6, left } : { bottom: window.innerHeight - anchor.top + 6, left }}
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
     >
@@ -31,6 +33,7 @@ export function ParticleCard({ info, anchor, onEnter, onLeave }: { info: CardInf
         <span className="ml-auto pl-3 font-mono text-[10px] uppercase tracking-wide text-[var(--muted)]">{KIND_LABEL[info.kind]}</span>
       </div>
       {info.path.length > 0 && <div className="mt-0.5 text-xs text-[var(--muted)]">{info.path.join(" › ")}</div>}
+      {info.id && info.kind !== "field" && <Glimpse id={info.id} wait={0} className="mt-2 font-serif text-[15px] leading-snug" />}
     </div>,
     document.body,
   );

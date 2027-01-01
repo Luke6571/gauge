@@ -88,7 +88,7 @@ function NodeLinkInEditor(props: { targetId: string; targetBlockId: string; labe
       targetBlockId={props.targetBlockId}
       missing={!!existing && !target}
       contentRef={props.contentRef}
-      card={target?.title ? { title: target.title, symbol: target.symbol ?? null, kind: target.kind ?? kindOfLevel(target.level), path: target.path ?? [] } : undefined}
+      card={target?.title ? { id: props.targetId, title: target.title, symbol: target.symbol ?? null, kind: target.kind ?? kindOfLevel(target.level), path: target.path ?? [] } : undefined}
       onNavigate={(href) => router.push(href)}
       onPeek={target?.level === "detail" && peek ? () => peek.open(props.targetId, props.label) : undefined}
     />

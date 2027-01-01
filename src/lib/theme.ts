@@ -1,5 +1,7 @@
 export type Theme = "dark" | "light";
 
+/** localStorage: the sidebar is hidden. */
+export const FOCUS_KEY = "gauge:focus";
 /** Wide pages (Settings), remembered per browser like the theme. */
 export const WIDE_COOKIE = "gauge-wide";
 
@@ -50,10 +52,33 @@ export const MAP_TOKENS: Record<Theme, MapTokens> = {
   },
 };
 
-/** A field's colour: its chosen one (a palette colour follows the theme), else the palette by position. */
+const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const light = (rgb: number[]) => {
+  const [r, g, b] = rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+/** How far apart two colours are in brightness: 4.5 is enough to read words by. */
+export const contrast = (a: string, b: string) => {
+  const [x, y] = [light(channels(a)), light(channels(b))];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+};
+
+/** The colour itself, moved towards the theme's ink only as far as it takes to read it. */
+function readable(hex: string, theme: Theme): string {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  const { bg, ink } = MAP_TOKENS[theme];
+  const from = channels(hex), to = channels(ink);
+  for (let k = 0; k <= 1; k += 0.05) {
+    const now = k ? `#${from.map((v, i) => Math.round(v + (to[i] - v) * k).toString(16).padStart(2, "0")).join("")}` : hex;
+    if (contrast(now, bg) >= 4.5) return now;
+  }
+  return ink;
+}
+
+/** A field's colour: its chosen one (a palette colour follows the theme; any other is deepened or lightened if it would be hard to read), else the palette by position. */
 export function fieldColour(chosen: string | null | undefined, index: number, theme: Theme): string {
   if (!chosen) return colourForField(index, theme);
   const c = chosen.toUpperCase();
   const at = Math.max(...[FIELD_COLOURS.dark, FIELD_COLOURS.light, ...OLD_COLOURS].map((p) => p.indexOf(c)));
-  return at >= 0 ? FIELD_COLOURS[theme][at] : chosen;
+  return at >= 0 ? FIELD_COLOURS[theme][at] : readable(chosen, theme);
 }

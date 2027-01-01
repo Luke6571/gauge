@@ -62,31 +62,43 @@ export function FieldView({
 
   return (
     <div data-font={font} className="space-y-6">
-      <Link href="/" className="text-[var(--muted)] hover:text-[var(--ink)]">
-        Your universe
-      </Link>
+      <nav className="gauge-crumbs" aria-label="Breadcrumb">
+        <Link href="/">Your universe</Link>
+      </nav>
       <NodeTitle key={`title-${field.id}`} id={field.id} title={field.title} symbol={field.symbol ?? null} />
 
-      <label className="block space-y-1">
+      <label className="group relative block">
         <span className="sr-only">Description</span>
         <textarea
           aria-label="Description"
           value={description}
           maxLength={MAX}
-          rows={3}
+          rows={1}
           placeholder="What this field covers (optional)"
           onChange={(e) => setDescription(e.target.value)}
           onBlur={saveDescription}
-          className="w-full resize-y border-0 bg-transparent font-serif text-xl leading-relaxed outline-none placeholder:text-[var(--muted)]"
+          className="block w-full max-w-[44rem] resize-none border-0 bg-transparent font-serif text-[21px] leading-relaxed outline-none [field-sizing:content] placeholder:text-[var(--muted)]"
         />
-        <span className="block text-right text-xs tabular-nums text-[var(--muted)]">
+        <span className="absolute right-0 top-full text-[13px] tabular-nums text-[var(--muted)] opacity-0 transition-opacity group-focus-within:opacity-100">
           {description.length}/{MAX}
         </span>
       </label>
-      <p aria-label="Overview" className="text-[var(--muted)]">
-        {count(counts.hadrons, "hadron")}, {count(counts.quarks, "quark")}, {count(counts.leptons, "lepton")}, {count(counts.neutrinos, "neutrino")}
-      </p>
-
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <p aria-label="Overview" className="mr-auto text-[var(--muted)]">
+          {count(counts.hadrons, "hadron")}, {count(counts.quarks, "quark")}, {count(counts.leptons, "lepton")}, {count(counts.neutrinos, "neutrino")}
+        </p>
+        <div className="flex flex-wrap gap-2 text-[15px]">
+          <button onClick={() => setCreating("hadron")} className="gauge-pill">
+            + Hadron
+          </button>
+          <button onClick={() => setCreating("lepton")} className="gauge-pill">
+            + Lepton
+          </button>
+          <Link href={`/map?focus=${field.id}`} className="gauge-pill">
+            Show on map
+          </Link>
+        </div>
+      </div>
 
       {error && (
         <p role="alert" className="text-sm text-[var(--bad)]">
@@ -123,40 +135,27 @@ export function FieldView({
         </section>
       )}
 
-      <div className="flex gap-4 text-sm">
-        <button onClick={() => setCreating("hadron")} className="text-[var(--muted)] hover:text-[var(--ink)]">
-          + Hadron
-        </button>
-        <button onClick={() => setCreating("lepton")} className="text-[var(--muted)] hover:text-[var(--ink)]">
-          + Lepton
-        </button>
-      </div>
-
       <FieldOutline items={contents.outline} colour={colour} />
 
-      <section aria-label="Most connected" className="space-y-2">
-        <h2 className="font-serif text-[22px] font-semibold">Most connected</h2>
-        {connected.length ? (
-          <ul className="space-y-1 text-sm">
-            {connected.map((c) => (
-              <li key={c.id} className="flex items-center gap-2">
-                <ParticleGlyph kind="field" colour={fieldColour(c.colour, Math.max(0, fieldOrder.indexOf(c.id)), theme)} />
-                <Link href={`/node/${c.id}`} className="hover:underline">
-                  {c.title}
-                </Link>
-                <span className="text-sm text-[var(--muted)]">{count(c.count, "interaction")}</span>
-              </li>
-            ))}
+      {connected.length > 0 && (
+        <section aria-label="Most connected" className="pt-6">
+          <h2 className="font-serif text-2xl">Most connected</h2>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {connected.map((c) => {
+              const col = fieldColour(c.colour, Math.max(0, fieldOrder.indexOf(c.id)), theme);
+              return (
+                <li key={c.id}>
+                  <Link href={`/node/${c.id}`} className="gauge-pill" style={{ "--row": col } as React.CSSProperties}>
+                    <ParticleGlyph kind="field" colour={col} />
+                    {c.title}
+                    <span className="text-[var(--muted)]">{count(c.count, "interaction")}</span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
-        ) : (
-          <p className="text-sm text-[var(--muted)]">No interactions with other fields yet.</p>
-        )}
-      </section>
-
-
-      <Link href={`/map?focus=${field.id}`} className="inline-block text-sm text-[var(--muted)] underline-offset-4 hover:underline">
-        Show on map
-      </Link>
+        </section>
+      )}
 
       {creating && (
         <CreateParticleBox

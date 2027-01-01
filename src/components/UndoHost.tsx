@@ -6,6 +6,7 @@ import { undoAction } from "@/app/actions";
 import { movesPending } from "@/lib/pending-moves";
 import type { UndoRecord } from "@/lib/undo";
 import { TREE_CHANGED } from "./Sidebar";
+import { typing } from "./typing";
 
 const UNDO_PUSH = "gauge:undo-push";
 const NOTE = "gauge:undo-note";
@@ -19,13 +20,6 @@ export function pushUndo(record: UndoRecord) {
 /** Show a short note at the bottom of the screen (e.g. why a drop was refused). */
 export function showNote(text: string) {
   window.dispatchEvent(new CustomEvent(NOTE, { detail: text }));
-}
-
-/** Typing somewhere: ⌘Z there belongs to that box or the note editor. */
-function typing(el: Element | null): boolean {
-  if (!el) return false;
-  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) return true;
-  return !!(el as HTMLElement).closest?.('[contenteditable="true"]');
 }
 
 /** Keeps this tab's last moves; ⌘Z (Ctrl+Z) outside text boxes puts the latest back. */

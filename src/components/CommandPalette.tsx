@@ -2,57 +2,68 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { listAllNodesAction } from "@/app/actions";
-import { KIND_LABEL, kindOf, kindsUnder, type ParticleKind } from "@/lib/particles";
-import type { GraphNode } from "@/lib/types";
+import { searchInNotesAction } from "@/app/actions";
+import type { Piece } from "@/lib/glimpse";
+import { KIND_LABEL, kindsUnder, type ParticleKind } from "@/lib/particles";
 import { CreateParticleBox, type CreateParent } from "./CreateParticleBox";
+import { findSeen } from "./find";
+import { toggleFocus } from "./focus-mode";
+import { Glimpse, Pieces } from "./Glimpse";
 import { popIn } from "./motion";
 import { ParticleGlyph } from "./ParticleGlyph";
+import { refreshParticles, seeParticles, useParticles, type Seen } from "./particles-store";
+import { useRecent } from "./recent";
 import { SearchIcon } from "./SearchField";
+import { Keys, OPEN_SHORTCUTS } from "./Shortcuts";
 import { TREE_CHANGED } from "./Sidebar";
+import { SymbolTex } from "./SymbolTex";
+import { switchTheme } from "./ThemeToggle";
+import { useTheme } from "./use-theme";
 
 export const OPEN_PALETTE = "gauge:open-palette";
 
-type Item = { id: string; title: string; kind: ParticleKind };
-type Row = { key: string; label: string; kind?: ParticleKind; run: () => void };
+type Row = { key: string; label: string; group: string; of?: Seen; line?: Piece[]; keys?: string[]; run: () => void };
+type Found = { q: string; hits: { nodeId: string; line: Piece[] }[] };
 
-/** ⌘K: find any particle, or make a new one and say where it goes. */
+const where = (s: Seen) => s.path.map((p) => p.title).join(" › ");
+
+/** ⌘K: what was read last; then names, words inside notes and commands, with a preview of the chosen one. Also makes a new particle and asks where it goes. */
 export function CommandPalette() {
   const router = useRouter();
+  const theme = useTheme();
+  const nodes = useParticles();
+  const recent = useRecent();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<"find" | "where">("find");
   const [query, setQuery] = useState("");
+  const [here, setHere] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [active, setActive] = useState(0);
-  const [items, setItems] = useState<Item[]>([]);
+  const [found, setFound] = useState<Found>({ q: "", hits: [] });
   const [creating, setCreating] = useState<{ parent: CreateParent | null; kinds: ParticleKind[]; title: string } | null>(null);
   const restore = useRef<HTMLElement | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
 
   function show() {
     restore.current = document.activeElement as HTMLElement | null;
     setStep("find");
     setQuery("");
     setActive(0);
+    setHere(/^\/node\/([^/]+)/.exec(window.location.pathname)?.[1] ?? null);
     setOpen(true);
-    void listAllNodesAction().then((res) => {
-      if (!res.ok) return;
-      const byId = new Map(res.data.map((n: GraphNode) => [n.id, n]));
-      setItems(
-        res.data.map((n: GraphNode) => ({
-          id: n.id,
-          title: n.title,
-          kind: kindOf(n.level, n.parent_id ? (byId.get(n.parent_id)?.level ?? null) : null),
-        })),
-      );
-    });
+    void refreshParticles();
   }
 
   function close() {
     setOpen(false);
     setCreating(null);
-    restore.current?.focus();
   }
+
+  // Closed: back to whatever had the focus.
+  useEffect(() => {
+    if (!open) restore.current?.focus({ preventScroll: true });
+  }, [open]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -75,42 +86,72 @@ export function CommandPalette() {
     if (open && !creating) input.current?.focus();
   }, [open, creating, step]);
 
+  // Words inside notes are asked for once the typing pauses.
+  const asked = step === "find" && open ? query.trim() : "";
+  useEffect(() => {
+    if (asked.length < 3) return;
+    let here = true;
+    const t = setTimeout(() => void searchInNotesAction(asked).then((r) => here && setFound({ q: asked, hits: r.ok ? r.data : [] })), 180);
+    return () => {
+      here = false;
+      clearTimeout(t);
+    };
+  }, [asked]);
+
+  const seen = useMemo(() => (open ? seeParticles(nodes, theme) : []), [open, nodes, theme]);
+
   const rows: Row[] = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const match = (i: Item) => !q || i.title.toLowerCase().includes(q);
-    if (step === "find") {
-      const found: Row[] = items
-        .filter(match)
-        .slice(0, 8)
-        .map((i) => ({ key: i.id, label: i.title, kind: i.kind, run: () => (close(), router.push(`/node/${i.id}`)) }));
-      if (q) {
-        found.push({
-          key: "new",
-          label: `New particle “${query.trim()}”…`,
-          run: () => {
-            setName(query.trim());
-            setQuery("");
-            setActive(0);
-            setStep("where");
-          },
-        });
-      }
-      return found;
+    const q = query.trim();
+    const byId = new Map(seen.map((s) => [s.id, s]));
+    const go = (s: Seen, group: string, line?: Piece[]): Row => ({ key: `${line ? "in-" : ""}${s.id}`, label: s.title, group, of: s, line, run: () => (close(), router.push(`/node/${s.id}`)) });
+    if (step === "where") {
+      const into = (q ? findSeen(seen, q, recent, 20) : seen).filter((s) => kindsUnder(s.kind).length > 0).slice(0, 8);
+      return [
+        { key: "none", label: "Nowhere — a new field", group: "", run: () => setCreating({ parent: null, kinds: ["field"], title: name }) },
+        ...into.map((s) => ({ ...go(s, ""), run: () => setCreating({ parent: { id: s.id, title: s.title, kind: s.kind }, kinds: kindsUnder(s.kind), title: name }) })),
+      ];
     }
-    const top: Row = { key: "none", label: "Nowhere — a new field", kind: "field", run: () => setCreating({ parent: null, kinds: ["field"], title: name }) };
-    const parents: Row[] = items
-      .filter((i) => kindsUnder(i.kind).length > 0 && match(i))
-      .slice(0, 8)
-      .map((i) => ({
-        key: i.id,
-        label: i.title,
-        kind: i.kind,
-        run: () => setCreating({ parent: { id: i.id, title: i.title, kind: i.kind }, kinds: kindsUnder(i.kind), title: name }),
-      }));
-    return [top, ...parents];
+    const to = (key: string, label: string, run: () => void, keys?: string[]): Row => ({ key, label, group: "Do", keys, run: () => (close(), run()) });
+    const commands = [
+      to("home", "Go to your universe", () => router.push("/")),
+      to("map", "Go to the map", () => router.push("/map")),
+      to("review", "Go to Review", () => router.push("/review")),
+      to("settings", "Open Settings", () => router.push("/settings")),
+      to("theme", theme === "dark" ? "Switch to daylight" : "Switch to night", () => switchTheme(document.body)),
+      to("focus", "Show or hide the sidebar", toggleFocus, ["⌘", "\\"]),
+      to("keys", "Shortcuts", () => window.dispatchEvent(new Event(OPEN_SHORTCUTS)), ["?"]),
+    ];
+    if (!q) {
+      const last = recent.filter((id) => id !== here).flatMap((id) => byId.get(id) ?? []).slice(0, 6);
+      return [...(last.length ? last.map((s) => go(s, "Read last")) : seen.filter((s) => s.kind === "field").slice(0, 6).map((s) => go(s, "Fields"))), ...commands];
+    }
+    const names = findSeen(seen, q, recent);
+    const inside = found.q && q.startsWith(found.q.slice(0, 3)) ? found.hits.flatMap((h) => (names.some((n) => n.id === h.nodeId) || !byId.has(h.nodeId) ? [] : [go(byId.get(h.nodeId)!, "In your notes", h.line)])) : [];
+    const low = q.toLowerCase();
+    return [
+      ...names.map((s) => go(s, "Particles")),
+      ...inside,
+      ...commands.filter((c) => c.label.toLowerCase().includes(low)),
+      {
+        key: "new",
+        label: `New particle “${q}”…`,
+        group: "Make",
+        run: () => {
+          setName(q);
+          setQuery("");
+          setActive(0);
+          setStep("where");
+        },
+      },
+    ];
     // close/router are stable enough for a list rebuilt on every keystroke
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items, query, step, name]);
+  }, [seen, query, step, name, recent, found, theme, here]);
+
+  const current = Math.min(active, Math.max(0, rows.length - 1));
+  useEffect(() => {
+    list.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" });
+  }, [current, rows]);
 
   if (!open) return null;
 
@@ -131,75 +172,107 @@ export function CommandPalette() {
     );
   }
 
-  const current = Math.min(active, Math.max(0, rows.length - 1));
+  const chosen = rows[current]?.of;
+  const words = query.trim().toLowerCase().split(/\s+/).filter((w) => w.length > 1);
   return (
-    <div ref={popIn} data-motion="fade" className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[14vh]" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div ref={popIn} data-motion="fade" className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 px-3 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div
         ref={popIn}
         data-motion="unroll"
         role="dialog"
         aria-modal="true"
         aria-label="Search and create"
-        className="gauge-pop w-[min(34rem,94vw)] overflow-hidden"
+        className="gauge-pop gauge-palette"
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.stopPropagation();
             close();
           } else if (e.key === "ArrowDown") {
             e.preventDefault();
-            setActive((a) => Math.min(a + 1, rows.length - 1));
+            setActive((current + 1) % Math.max(1, rows.length));
           } else if (e.key === "ArrowUp") {
             e.preventDefault();
-            setActive((a) => Math.max(a - 1, 0));
-          } else if (e.key === "Enter") {
+            setActive((current - 1 + rows.length) % Math.max(1, rows.length));
+          } else if (e.key === "Enter" && !e.nativeEvent.isComposing) {
             e.preventDefault();
             rows[current]?.run();
           }
         }}
       >
-        {step === "where" && (
-          <p className="border-b border-[var(--border)] px-4 pt-3 pb-2 text-xs text-[var(--muted)]">
-            Where does “{name}” go?
-          </p>
-        )}
-        <div className="relative">
-        <SearchIcon className="gauge-slide-aside absolute left-4 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
-        <input
-          ref={input}
-          role="combobox"
-          aria-expanded="true"
-          aria-controls="palette-list"
-          aria-activedescendant={rows[current] ? `palette-${rows[current].key}` : undefined}
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setActive(0);
-          }}
-          placeholder={step === "find" ? "Find a particle, or type a new name" : "Search for a particle to put it in"}
-          className="w-full border-b border-[var(--border)] bg-transparent py-3 pl-11 pr-4 text-[15px] outline-none"
-        />
+        {step === "where" && <p className="px-5 pt-4 text-sm text-[var(--muted)]">Where does “{name}” go?</p>}
+        <div className="relative border-b border-[var(--border)]">
+          <SearchIcon className="gauge-slide-aside absolute left-5 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
+          <input
+            ref={input}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="palette-list"
+            aria-activedescendant={rows[current] ? `palette-${rows[current].key}` : undefined}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
+            placeholder={step === "find" ? "Find anything you have written" : "Search for a particle to put it in"}
+            className="w-full bg-transparent py-4 pl-13 pr-5 text-lg outline-none placeholder:text-[var(--muted)]"
+          />
         </div>
-        <ul id="palette-list" role="listbox" className="max-h-80 overflow-y-auto py-1">
-          {rows.map((r, i) => (
-            <li
-              key={r.key}
-              id={`palette-${r.key}`}
-              role="option"
-              aria-selected={i === current}
-              onMouseEnter={() => setActive(i)}
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={r.run}
-              className={`flex cursor-pointer items-center gap-2.5 px-4 py-2 text-sm ${i === current ? "bg-[var(--chip)]" : ""}`}
-            >
-              {r.kind ? <ParticleGlyph kind={r.kind} size={13} /> : <span className="w-[13px] text-center text-[var(--muted)]">+</span>}
-              <span className="flex-1 truncate">{r.label}</span>
-              {r.kind && r.key !== "none" && <span className="font-mono text-xs text-[var(--muted)]">{KIND_LABEL[r.kind]}</span>}
-            </li>
-          ))}
-          {!rows.length && <li className="px-4 py-3 text-sm text-[var(--muted)]">No matching particles</li>}
-        </ul>
+        <div className="gauge-palette-body">
+          <ul ref={list} id="palette-list" role="listbox" className="min-h-0 overflow-y-auto p-2">
+            {rows.map((r, i) => (
+              <li key={r.key} role="presentation">
+                {r.group && r.group !== rows[i - 1]?.group && <p className="px-3 pb-1 pt-2.5 text-[13px] text-[var(--muted)]">{r.group}</p>}
+                <div
+                  id={`palette-${r.key}`}
+                  role="option"
+                  aria-selected={i === current}
+                  onMouseMove={() => i !== current && setActive(i)}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={r.run}
+                  className="gauge-choice"
+                  style={r.of && ({ "--row": r.of.colour } as React.CSSProperties)}
+                >
+                  {r.of ? <ParticleGlyph kind={r.of.kind} size={15} colour={r.of.colour} /> : <span aria-hidden="true" className="w-[15px] text-center text-[var(--muted)]">{r.key === "new" ? "+" : "›"}</span>}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{r.of && !r.line ? <Pieces of={[{ s: r.label }]} mark={words} /> : r.label}</span>
+                    {r.of && (r.line || r.of.path.length > 0) && (
+                      <span className="block truncate text-[13px] text-[var(--muted)]">{r.line ? <Pieces of={r.line} mark={words} /> : where(r.of)}</span>
+                    )}
+                  </span>
+                  {r.keys && <Keys keys={r.keys} />}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {chosen && step === "find" && (
+            <aside className="gauge-palette-look" aria-hidden="true">
+              <p className="text-[13px] text-[var(--muted)]">{chosen.path.length ? where(chosen) : KIND_LABEL[chosen.kind]}</p>
+              <div className="mt-1 flex items-baseline justify-between gap-3">
+                <h3 className="font-serif text-2xl leading-tight" style={{ color: chosen.colour }}>{chosen.title}</h3>
+                <SymbolTex tex={chosen.symbol} className="shrink-0 text-lg text-[var(--muted)]" />
+              </div>
+              {chosen.kind === "field" ? <Holds of={chosen} seen={seen} /> : <Glimpse id={chosen.id} className="mt-3 font-serif text-base leading-relaxed" />}
+            </aside>
+          )}
+        </div>
       </div>
     </div>
+  );
+}
+
+/** What a field holds, by name. */
+function Holds({ of, seen }: { of: Seen; seen: Seen[] }) {
+  const inside = seen.filter((s) => s.path.at(-1)?.id === of.id);
+  return (
+    <ul className="mt-3 space-y-1.5 text-[15px]">
+      {inside.slice(0, 9).map((s) => (
+        <li key={s.id} className="flex items-center gap-2">
+          <ParticleGlyph kind={s.kind} size={13} colour={s.colour} />
+          <span className="truncate">{s.title}</span>
+        </li>
+      ))}
+      {inside.length > 9 && <li className="text-[var(--muted)]">and {inside.length - 9} more</li>}
+    </ul>
   );
 }
 

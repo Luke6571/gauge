@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { ClaudeKey } from "@/components/ClaudeKey";
 import { DecayToggle } from "@/components/DecayToggle";
 import { PeopleList } from "@/components/PeopleList";
@@ -23,9 +23,9 @@ async function StorageMeter() {
               {formatBytes(r.used)} / {formatBytes(r.cap)} ({r.percent}%)
             </span>
           </div>
-          <div className="mt-1 h-2 rounded bg-[var(--chip)]">
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--chip)]">
             <div
-              className={`h-2 rounded ${r.percent >= 90 ? "bg-red-500" : "bg-[var(--accent)]"}`}
+              className={`h-2 rounded ${r.percent >= 90 ? "bg-[var(--bad)]" : "bg-[var(--accent)]"}`}
               style={{ width: `${r.percent}%` }}
             />
           </div>
@@ -40,10 +40,9 @@ async function People() {
   const { user, isAdmin } = await requireMember();
   if (!isAdmin) return null;
   return (
-    <section className="space-y-4">
-      <h1 className="font-serif text-3xl">People</h1>
+    <Part name="People" about="Everyone sees only their own notes.">
       <PeopleList people={await listPeople(createAdminSupabase(), user.id)} />
-    </section>
+    </Part>
   );
 }
 
@@ -56,26 +55,48 @@ async function Claude() {
   return <ClaudeKey madeAt={await keyMadeAt(createAdminSupabase(), user.id)} />;
 }
 
+/** One part of Settings: what it is on the left, its controls on the right. */
+function Part({ name, about, children }: { name: string; about?: string; children: ReactNode }) {
+  return (
+    <section className="gauge-part">
+      <div>
+        <h2 className="font-serif text-2xl">{name}</h2>
+        {about && <p className="mt-1 text-sm text-[var(--muted)]">{about}</p>}
+      </div>
+      <div className="min-w-0 space-y-5">{children}</div>
+    </section>
+  );
+}
+
+const Waiting = () => (
+  <div className="gauge-bones" role="status" aria-label="Opening">
+    <i style={{ marginTop: 6 }} /> <i style={{ width: "70%" }} />
+  </div>
+);
+
 export default function SettingsPage() {
   return (
-    <main className="mx-auto min-h-[calc(100vh-64px)] max-w-xl space-y-6 p-6">
-      <h1 className="font-serif text-3xl">Preferences</h1>
-      <WideToggle />
-      <Suspense fallback={null}>
-        <Decay />
-      </Suspense>
+    <main className="mx-auto min-h-[calc(100vh-64px)] max-w-4xl px-5 pb-20 pt-6 md:px-8">
+      <h1 className="font-serif text-[40px] tracking-[-0.01em]">Settings</h1>
+      <Part name="Reading and writing">
+        <WideToggle />
+        <Suspense fallback={null}>
+          <Decay />
+        </Suspense>
+      </Part>
       <Suspense fallback={null}>
         <People />
       </Suspense>
-      <h1 className="font-serif text-3xl">Claude</h1>
-      <Suspense fallback={<p className="text-[var(--muted)]">Loading…</p>}>
-        <Claude />
-      </Suspense>
-      <h1 className="font-serif text-3xl">Storage</h1>
-      <p className="text-sm text-[var(--muted)]">Shared by everyone. Everything lives in the cloud. New files fill R2 first, then Backblaze B2.</p>
-      <Suspense fallback={<p className="text-[var(--muted)]">Loading…</p>}>
-        <StorageMeter />
-      </Suspense>
+      <Part name="Claude">
+        <Suspense fallback={<Waiting />}>
+          <Claude />
+        </Suspense>
+      </Part>
+      <Part name="Storage" about="Shared by everyone. New files fill R2 first, then Backblaze B2.">
+        <Suspense fallback={<Waiting />}>
+          <StorageMeter />
+        </Suspense>
+      </Part>
     </main>
   );
 }

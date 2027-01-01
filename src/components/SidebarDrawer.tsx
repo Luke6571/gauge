@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { SidebarToggle } from "./SidebarToggle";
 
 /** The sidebar beside the content; on a phone there is no room, so a button opens it over the content. */
 export function SidebarDrawer({ sidebar, children }: { sidebar: ReactNode; children: ReactNode }) {
@@ -17,6 +18,7 @@ export function SidebarDrawer({ sidebar, children }: { sidebar: ReactNode; child
       </div>
       {open && <button type="button" aria-label="Close particles" onClick={() => setOpen(false)} className="fixed inset-x-0 bottom-0 top-16 z-20 bg-black/40 md:hidden" />}
       <div className="relative min-w-0 flex-1 gauge-screen">
+        <SidebarToggle className="gauge-bring-back" />
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="px-4 pt-3 text-sm text-[var(--muted)] md:hidden">
           <span aria-hidden="true">☰ </span>Particles
         </button>

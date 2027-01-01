@@ -78,10 +78,20 @@ export async function searchLinkTargetsAction(query: string, excludeId?: string)
 export async function listAllNodesAction() {
   return run(async () => {
     const { supabase } = await requireMember();
-    const { data, error } = await everyRow<import("@/lib/types").GraphNode>(() => supabase.from("nodes").select("*").order("title"));
+    const { data, error } = await everyRow<import("@/lib/types").GraphNode>(() => supabase.from("nodes").select("id, title, level, parent_id, symbol, colour, font, hidden, sort_order").order("title"));
     if (error) throw error;
     return data ?? [];
   });
+}
+
+/** ⌘K: notes that say these words. */
+export async function searchInNotesAction(query: string) {
+  return run(async () => notes.searchInNotes((await requireMember()).supabase, query));
+}
+
+/** The start of a note, for its preview. */
+export async function glimpseAction(id: string) {
+  return run(async () => notes.glimpse((await requireMember()).supabase, id));
 }
 
 export async function savePositionsAction(rows: import("@/lib/map/positions").PositionRow[]) {

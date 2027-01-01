@@ -8,7 +8,8 @@ import { HeaderBar } from "@/components/HeaderBar";
 import { HeaderNav, HeaderNavFallback } from "@/components/HeaderNav";
 import { CommandPalette, PaletteButton } from "@/components/CommandPalette";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { THEME_COOKIE, WIDE_COOKIE } from "@/lib/theme";
+import { Shortcuts } from "@/components/Shortcuts";
+import { FOCUS_KEY, THEME_COOKIE, WIDE_COOKIE } from "@/lib/theme";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 
@@ -39,11 +40,11 @@ function Vertex() {
 }
 
 /** Applies the remembered theme and page width before the first paint (reading the cookie on the server would stop pages being pre-built). */
-const THEME_SCRIPT = `(function(){var m=document.cookie.match(/(?:^|; )${THEME_COOKIE}=(light|dark)/);if(m)document.documentElement.dataset.theme=m[1];if(/(?:^|; )${WIDE_COOKIE}=1/.test(document.cookie))document.documentElement.dataset.wide=""})()`;
+const THEME_SCRIPT = `(function(){var m=document.cookie.match(/(?:^|; )${THEME_COOKIE}=(light|dark)/);if(m)document.documentElement.dataset.theme=m[1];if(/(?:^|; )${WIDE_COOKIE}=1/.test(document.cookie))document.documentElement.dataset.wide="";try{if(localStorage.getItem("${FOCUS_KEY}"))document.documentElement.dataset.focus=""}catch(e){}})()`;
 
 function Header({ nav }: { nav: ReactNode }) {
   return (
-    <header className="relative z-10 flex h-16 items-center gap-3 px-3 text-[15px] md:gap-8 md:px-7 md:text-base">
+    <header className="flex h-16 items-center gap-3 px-3 text-[15px] md:gap-8 md:px-7 md:text-base">
       <Link href="/" className="flex items-center gap-2.5 text-[var(--ink)]">
         <Vertex />
         <span className="max-md:sr-only font-serif text-[26px] font-semibold">{APP_NAME}</span>
@@ -79,6 +80,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <div className="flex-1">{children}</div>
         <CommandPalette />
+        <Shortcuts />
       </body>
     </html>
   );

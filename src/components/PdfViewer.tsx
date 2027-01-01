@@ -49,18 +49,18 @@ export default function PdfViewer({ fileId, name = "" }: { fileId: string; name?
         <button type="button" className={action} disabled={!doc} onClick={() => setLarge(true)}>
           Read larger
         </button>
-        <a href={url} target="_blank" rel="noreferrer" className={`${action} no-underline`}>
+        <a href={url} target="_blank" rel="noreferrer" className={`${action} gauge-plain`}>
           Open
         </a>
       </figcaption>
       {error ? (
-        <p role="alert" className="px-4 pb-4 text-sm text-[var(--bad)]">
+        <div role="alert" className="px-4 pb-4 text-sm text-[var(--bad)]">
           Could not open this PDF: {error}
-        </p>
+        </div>
       ) : doc ? (
         <Sheets doc={doc} onReading={setReading} label={title} className="max-h-[85vh] px-3 pb-3" />
       ) : (
-        <p className="animate-pulse px-4 pb-6 pt-2 text-sm text-[var(--muted)] motion-reduce:animate-none">Loading PDF…</p>
+        <div className="gauge-bones px-3 pb-3" role="status" aria-label="Opening"><i style={{ height: "50vh", marginTop: 0 }} /></div>
       )}
       {large && doc && <ReadingView doc={doc} title={title} onClose={close} />}
     </figure>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import type { FieldCard } from "@/lib/fields";
 import { trace, type Charge, type LinePoint } from "@/lib/fieldlines";
 import { fieldColour } from "@/lib/theme";
@@ -263,10 +263,20 @@ export function Universe({ fields, children }: { fields: FieldCard[]; children: 
       widths.clear();
       resize();
     });
+    // The words keep clear of the heading, so it counts too. Once things settle: hiding the sidebar changes the width many times.
+    const title = head.current!;
+    let room = title.offsetWidth * title.offsetHeight;
+    let settle: ReturnType<typeof setTimeout> | undefined;
     const watch = new ResizeObserver(() => {
-      if (el.clientWidth !== W) resize();
+      clearTimeout(settle);
+      settle = setTimeout(() => {
+        const now = title.offsetWidth * title.offsetHeight;
+        if (el.clientWidth !== W || now !== room) resize();
+        room = now;
+      }, 90);
     });
     watch.observe(el);
+    watch.observe(title);
     window.addEventListener("resize", resize);
 
     const at = (e: MouseEvent) => {
@@ -356,6 +366,7 @@ export function Universe({ fields, children }: { fields: FieldCard[]; children: 
       gone = true;
       cancelAnimationFrame(raf);
       watch.disconnect();
+      clearTimeout(settle);
       window.removeEventListener("resize", resize);
       cv.removeEventListener("pointermove", move);
       cv.removeEventListener("click", open);
@@ -365,7 +376,8 @@ export function Universe({ fields, children }: { fields: FieldCard[]; children: 
   }, [fields, theme, router]);
 
   return (
-    <div ref={box} className="relative h-[calc(100vh-64px)] min-h-[520px] overflow-hidden">
+    // As tall from the first paint as it will be once drawn, so nothing jumps.
+    <div ref={box} className="gauge-universe" style={{ "--rows": grid(fields.length, 1150).rows, "--all": fields.length } as CSSProperties}>
       <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 h-full w-full" />
       <div ref={head} className="pointer-events-none absolute left-5 top-2 max-w-[80%] md:left-6 [&_a]:pointer-events-auto">
         {children}

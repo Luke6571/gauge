@@ -2,31 +2,43 @@
 
 import Link from "next/link";
 import type { OutlineItem } from "@/lib/fields";
+import { Going } from "./Onward";
 import { ParticleGlyph } from "./ParticleGlyph";
 
-/** Everything in a field at a glance: an indented outline, always shown, with no heading. Every name opens its page. */
+/** Everything in a field at a glance, set like the contents of a book: each hadron heads its quarks, in as many columns as fit. Every name opens its note. */
 export function FieldOutline({ items, colour }: { items: OutlineItem[]; colour: string }) {
-  const list = (level: OutlineItem[], depth: number) => (
+  if (!items.length)
+    return (
+      <section aria-label="Contents">
+        <p className="text-[var(--muted)]">Nothing in this field yet.</p>
+      </section>
+    );
+  const inside = (list: OutlineItem[]) => (
     <ul>
-      {level.map((i) => (
+      {list.map((i) => (
         <li key={i.id}>
-          <Link href={`/node/${i.id}`} className="flex items-center gap-2 rounded-full py-1.5 pr-2 hover:bg-[var(--chip)]" style={{ paddingLeft: depth * 20 + 8 }}>
-            <ParticleGlyph kind={i.kind} size={i.kind === "neutrino" ? 12 : 14} colour={colour} />
-            <span className="truncate">{i.title}</span>
+          <Link href={`/node/${i.id}`} className="gauge-entry">
+            <ParticleGlyph kind={i.kind} size={i.kind === "neutrino" ? 11 : 12} colour={colour} />
+            <span>{i.title}</span>
+            <Going />
           </Link>
-          {i.children.length > 0 && list(i.children, depth + 1)}
+          {i.children.length > 0 && inside(i.children)}
         </li>
       ))}
     </ul>
   );
-
   return (
-    <section aria-label="Contents">
-      {items.length ? (
-        <div className="font-serif text-xl">{list(items, 0)}</div>
-      ) : (
-        <p className="text-sm text-[var(--muted)]">Nothing in this field yet.</p>
-      )}
+    <section aria-label="Contents" className="gauge-contents" style={{ "--row": colour } as React.CSSProperties}>
+      {items.map((i) => (
+        <div key={i.id} className="gauge-chapter">
+          <Link href={`/node/${i.id}`} className="gauge-chapter-name">
+            <ParticleGlyph kind={i.kind} size={18} colour={colour} />
+            <span>{i.title}</span>
+            <Going />
+          </Link>
+          {i.children.length > 0 && inside(i.children)}
+        </div>
+      ))}
     </section>
   );
 }

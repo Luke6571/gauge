@@ -18,10 +18,12 @@ export function WideToggle() {
     else delete document.documentElement.dataset.wide;
   };
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <label className="gauge-switch">
+      <span>
+        Wide pages
+        <span className="block text-sm text-[var(--muted)]">Use the full width of the window.</span>
+      </span>
       <input type="checkbox" checked={wide} onChange={(e) => set(e.target.checked)} />
-      Wide pages
-      <span className="text-[var(--muted)]">· use the full width of the window</span>
     </label>
   );
 }

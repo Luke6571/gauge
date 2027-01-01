@@ -311,7 +311,7 @@ export function NoteEditor({
   return (
     <div className="relative">
       {contents && <ContentsStrip doc={doc} />}
-      <span className="absolute -top-6 right-4 text-xs text-[var(--muted)]" aria-live="polite">
+      <span className="gauge-saved" data-state={state} aria-live="polite">
         {state === "conflict" ? (
           <span className="text-[var(--warn)]">
             {PAGE_CHANGED}{" "}

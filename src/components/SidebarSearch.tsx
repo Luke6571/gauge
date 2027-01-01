@@ -10,7 +10,7 @@ import { ParticleGlyph } from "./ParticleGlyph";
 import { SearchField } from "./SearchField";
 
 /** "Search particles", above the fields: while there are words in it, the matches take the tree's place. */
-export function SidebarSearch({ nodes, look, children }: { nodes: GraphNode[]; look: (id: string) => { kind: ParticleKind; colour: string }; children: React.ReactNode }) {
+export function SidebarSearch({ nodes, look, beside, children }: { beside?: React.ReactNode; nodes: GraphNode[]; look: (id: string) => { kind: ParticleKind; colour: string }; children: React.ReactNode }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -18,6 +18,7 @@ export function SidebarSearch({ nodes, look, children }: { nodes: GraphNode[]; l
   const at = Math.min(active, Math.max(0, (found?.length ?? 0) - 1));
   return (
     <>
+      <div className="gauge-side-head">
       <SearchField
         label="Search particles"
         placeholder="Search particles"
@@ -39,6 +40,8 @@ export function SidebarSearch({ nodes, look, children }: { nodes: GraphNode[]; l
           }
         }}
       />
+      {beside}
+      </div>
       {!found ? (
         children
       ) : found.length ? (

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { listAllNodesAction, moveAction, placeAction, renameNodeAction, updateNodeAction } from "@/app/actions";
+import { moveAction, placeAction, renameNodeAction, updateNodeAction } from "@/app/actions";
 import type { Move } from "@/lib/moves";
 import { kindOf, type ParticleKind } from "@/lib/particles";
 import { dropRefusal, kindAfterDrop } from "@/lib/placing";
@@ -16,13 +16,16 @@ import { CreateParticleBox, type CreateParent } from "./CreateParticleBox";
 import { DeleteDialog } from "./DeleteDialog";
 import { DragLift, hideDragImage, useBlankDragImage, type Lifted } from "./DragLift";
 import { ColourBox, FontBox } from "./FieldBox";
-import { foldAway, glideRows, rowTops } from "./motion";
+import { foldAway, glideRows, rowTops, still } from "./motion";
 import { MoveBox } from "./MoveBox";
 import { ParticleGlyph } from "./ParticleGlyph";
 import { RowMenu, type RowAction } from "./RowMenu";
 import { SidebarSearch } from "./SidebarSearch";
 import { SymbolBox } from "./SymbolBox";
 import { useTheme } from "./use-theme";
+import { Going } from "./Onward";
+import { readParticles, refreshParticles } from "./particles-store";
+import { SidebarToggle } from "./SidebarToggle";
 import { ancestorIds, buildTree, siblingsOf, type TreeItem } from "./sidebar-tree";
 import { pushUndo, showNote } from "./UndoHost";
 
@@ -92,9 +95,13 @@ export function Sidebar() {
 
   const load = () => setVersion((v) => v + 1);
 
+  // What this browser remembers is there before the first paint; the list itself follows.
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- the server has no list to draw, so this can only happen here
+  useLayoutEffect(() => setNodes(readParticles()), []);
+
   useEffect(() => {
     let cancelled = false;
-    listAllNodesAction().then((res) => {
+    refreshParticles().then((res) => {
       if (cancelled) return;
       if (res.ok) {
         before.current = rowTops(side.current);
@@ -129,6 +136,16 @@ export function Sidebar() {
     () => new Set([...(open ?? fieldIds(nodes)), ...(currentId ? [currentId, ...ancestorIds(nodes, currentId)] : [])]),
     [open, nodes, currentId],
   );
+
+  // The sidebar follows the reader: the note that opens is brought into sight, if it isn't already.
+  const here = !!currentId && nodes.some((n) => n.id === currentId);
+  useEffect(() => {
+    const box = side.current;
+    const row = here ? box?.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(currentId!)}"]`) : null;
+    if (!box || !row) return;
+    const b = box.getBoundingClientRect(), r = row.getBoundingClientRect();
+    if (r.top < b.top + 70 || r.bottom > b.bottom - 50) box.scrollTo({ top: box.scrollTop + r.top - b.top - box.clientHeight * 0.38, behavior: box.scrollTop && !still() ? "smooth" : "auto" });
+  }, [here, currentId]);
 
   const toggle = (id: string) =>
     setOpen((prev) => {
@@ -342,7 +359,7 @@ export function Sidebar() {
             <RenameInput title={item.title} onDone={(t) => void rename(item, t)} />
           ) : (
             <Link href={`/node/${item.id}`} draggable={false} className="min-w-0 flex-1 leading-snug [overflow-wrap:anywhere]">
-              {item.title}
+              {item.title} <Going />
             </Link>
           )}
           <button
@@ -414,7 +431,7 @@ export function Sidebar() {
       }}
       onDragLeave={(e) => over && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node) && setOver(null)}
     >
-      <SidebarSearch nodes={nodes} look={look}>
+      <SidebarSearch nodes={nodes} look={look} beside={<SidebarToggle className="max-md:hidden md:grid" />}>
         <ul>{tree.map((t) => renderItem(t, null, colours.get(t.id)!))}</ul>
       </SidebarSearch>
       <button
@@ -462,7 +479,7 @@ export function Sidebar() {
       )}
       {looksAt && looks?.what === "colour" && (
         <ColourBox
-          colour={toHex(fieldColour(looksAt.colour, tree.indexOf(looksAt), theme))}
+          colour={toHex(looksAt.colour ?? fieldColour(looksAt.colour, tree.indexOf(looksAt), theme))}
           chosen={!!looksAt.colour}
           anchor={looks.anchor}
           onPick={(c) => pickColour(looksAt.id, c)}

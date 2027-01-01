@@ -7,6 +7,7 @@ import { listDecaying } from "@/lib/halflife";
 import { tidyState } from "@/lib/tidy";
 import { Universe } from "@/components/home/Universe";
 import Link from "next/link";
+import { PickUp } from "@/components/PickUp";
 import { DecayingList } from "@/components/DecayingList";
 
 async function UniverseScreen() {
@@ -18,6 +19,7 @@ async function UniverseScreen() {
     <>
       <Universe fields={fields}>
         <Heading />
+        <PickUp />
         {!fields.length && <p className="mt-3 max-w-md text-lg">No fields yet. Make one below, or load the samples to look around.</p>}
         {untidy > 0 && (
           <p role="note" className="mt-1">

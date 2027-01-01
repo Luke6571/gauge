@@ -19,6 +19,8 @@ import { fieldColour as colourOf, readFont } from "@/lib/theme";
 import { getPage } from "@/lib/notes";
 import { exciteState, touchParticle } from "@/lib/halflife";
 import { Excite } from "@/components/Excite";
+import { NoteBones } from "@/components/Bones";
+import { Onward } from "@/components/Onward";
 import { PageMenu } from "@/components/PageMenu";
 
 /** The fields in their order, which gives each its colour. */
@@ -87,7 +89,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
         <Interactions key={node.id} nodeId={node.id} initial={interactions} />
         <PageMenu id={node.id} title={node.title} />
       </div>
-      <nav className="flex flex-wrap gap-x-5 text-[var(--muted)] md:pr-36" aria-label="Breadcrumb">
+      <nav className="gauge-crumbs md:pr-56" aria-label="Breadcrumb">
         <Link href="/" className="hover:text-[var(--ink)]">Your universe</Link>
         {ancestors.map((a) => (
           <Link key={a.id} href={`/node/${a.id}`} className="hover:text-[var(--ink)]">
@@ -100,6 +102,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
       <div className="-mx-4 pt-4 md:-mx-12">
         <NoteEditor key={page.id} here={here} noteId={page.id} nodeId={node.id} initialContent={page.content} existing={existing} neutrinos={needLines} quarks={quarks} suggestions={suggestions} updatedAt={page.updated_at} contents />
       </div>
+      <Onward id={node.id} />
     </main>
     </PeekHost>
   );
@@ -115,7 +118,7 @@ async function FieldScreen({ node }: { node: Awaited<ReturnType<typeof getNodeWi
   ]);
   const index = Math.max(0, order.findIndex((f) => f.id === node.id));
   return (
-    <main data-particle className="gauge-page gauge-note" style={fieldInk(node.colour ?? null, index)}>
+    <main data-particle className="gauge-page gauge-note gauge-field" style={fieldInk(node.colour ?? null, index)}>
       <PageMenu id={node.id} title={node.title} className="absolute right-3 top-3" />
       <FieldView field={node} colourIndex={index} contents={contents} legacy={legacy} connected={connected} fieldOrder={order.map((f) => f.id)} />
     </main>
@@ -125,7 +128,7 @@ async function FieldScreen({ node }: { node: Awaited<ReturnType<typeof getNodeWi
 export default function NodePage({ params }: { params: Promise<{ id: string }> }) {
   return (
     <>
-      <Suspense fallback={<p className="p-8 text-[var(--muted)]">Loading…</p>}>
+      <Suspense fallback={<div className="gauge-page gauge-note"><NoteBones /></div>}>
         <NodeView params={params} />
       </Suspense>
     </>
