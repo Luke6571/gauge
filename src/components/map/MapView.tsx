@@ -96,7 +96,7 @@ export function MapView({ nodes, links }: Props) {
   const [hovered, setHovered] = useState<string | null>(null);
   const [hoveredLine, setHoveredLine] = useState<string | null>(null);
   const [paused, togglePaused] = useCollapsed("map-motion");
-  const [fieldsCollapsed, toggleFields] = useCollapsed("map-fields");
+  const [fieldsCollapsed, toggleFields] = useCollapsed("map-fields", true);
   const [interactionsCollapsed, toggleInteractions] = useCollapsed("map-interactions");
   const [selected, setSelected] = useState<string | null>(focusId);
   const [query, setQuery] = useState("");
@@ -326,7 +326,7 @@ export function MapView({ nodes, links }: Props) {
         />
       </div>
 
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-b from-transparent to-[var(--bg)] to-60%" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-b from-transparent to-[var(--bg)] to-30%" />
 
       <div className="absolute left-4 top-1 z-10 w-60 md:left-6">
         <div className="relative">
@@ -346,7 +346,7 @@ export function MapView({ nodes, links }: Props) {
             <ul ref={popIn} role="listbox" className="absolute z-10 mt-1 w-full overflow-hidden rounded-2xl bg-[var(--menu)] text-[15px] shadow-lg">
               {results.map((r) => (
                 <li key={r.id} role="option" aria-selected={false} className="cursor-pointer px-3 py-2 hover:bg-[var(--chip)]" onMouseDown={() => focusOn(r.id)}>
-                  {r.title} <span className="text-sm text-[var(--muted)]">{KIND_OF[particleOf(r, byId)]}</span>
+                  {r.title} <span className="block text-sm text-[var(--muted)]">{KIND_OF[particleOf(r, byId)]}{r.parent_id && `, ${pathOf(r)}`}</span>
                 </li>
               ))}
               {!results.length && <li className="px-3 py-2 text-[var(--muted)]">No matches</li>}
@@ -357,7 +357,7 @@ export function MapView({ nodes, links }: Props) {
 
       <fieldset className="absolute left-4 min-w-0 max-md:right-4 max-md:top-12 md:bottom-6 md:left-6 md:w-56 md:bg-[color-mix(in_srgb,var(--bg)_93%,transparent)] md:shadow-[0_0_22px_22px_color-mix(in_srgb,var(--bg)_93%,transparent)]">
         <legend className="sr-only">Fields</legend>
-        <div className="max-md:hidden">
+        <div>
           <PanelHeading title="Fields" collapsed={fieldsCollapsed} onToggle={toggleFields} />
         </div>
         {!fieldsCollapsed && (
@@ -491,7 +491,6 @@ export function MapView({ nodes, links }: Props) {
             <p className="text-sm" style={{ color: fieldColour(hov) }}>{KIND_OF[particleOf(hov, byId)]}</p>
             <p className="mt-1 font-serif text-[19px] font-semibold leading-tight">{hov.title} <SymbolTex tex={hov.symbol} className="ml-1 text-[16px] font-normal" /></p>
             <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">{pathOf(hov)}</p>
-            <p className="mt-2 text-[11.5px] text-[var(--muted)]">Click to select · double-click to open</p>
           </div>
         )}
       </div>

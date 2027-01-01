@@ -25,7 +25,7 @@ type Ed = {
   getBlock: (id: string) => { id: string; children: TabChild[] } | undefined;
 };
 
-/** Whether a tab holds anything beyond empty paragraphs (deleting it then asks first). */
+/** Whether a tab holds anything beyond empty paragraphs (deleting it then takes a second press). */
 export function tabHasContent(children: unknown[]): boolean {
   return (children as { type?: string; content?: unknown; children?: unknown[] }[]).some(
     (c) => c.type !== "paragraph" || (Array.isArray(c.content) && c.content.length > 0) || tabHasContent(c.children ?? []),
@@ -49,7 +49,12 @@ function TabsBar({ block: given, editor }: { block: { id: string; children: TabC
   const [renaming, setRenaming] = useState<string | null>(null);
   // Right-clicking a tab offers to rename or delete it.
   const [menu, setMenu] = useState<{ id: string; anchor: DOMRect } | null>(null);
-  const closeMenu = useCallback(() => setMenu(null), []);
+  // A tab with something in it is deleted on the second press.
+  const [sure, setSure] = useState(false);
+  const closeMenu = useCallback(() => {
+    setMenu(null);
+    setSure(false);
+  }, []);
   const asked = tabs.findIndex((t) => t.id === menu?.id);
   const at = Math.min(open, Math.max(0, tabs.length - 1));
 
@@ -70,7 +75,6 @@ function TabsBar({ block: given, editor }: { block: { id: string; children: TabC
     setRenaming(id);
   };
   const remove = (t: TabChild, i: number) => {
-    if (tabHasContent(t.children ?? []) && !window.confirm(`Delete tab “${t.props.title ?? ""}” and its contents?`)) return;
     if (tabs.length === 1) editor.removeBlocks([block.id]);
     else {
       editor.removeBlocks([t.id]);
@@ -116,7 +120,7 @@ function TabsBar({ block: given, editor }: { block: { id: string; children: TabC
         </button>
       </div>
       {menu && asked >= 0 && (
-        <PopMenu anchor={menu.anchor} label="Tab" width={128} onClose={closeMenu}>
+        <PopMenu anchor={menu.anchor} label="Tab" width={152} onClose={closeMenu}>
           <PopItem
             label="Rename"
             onPick={() => {
@@ -125,9 +129,10 @@ function TabsBar({ block: given, editor }: { block: { id: string; children: TabC
             }}
           />
           <PopItem
-            label="Delete"
+            label={sure ? "Sure? Delete" : "Delete"}
             danger
             onPick={() => {
+              if (!sure && tabHasContent(tabs[asked].children ?? [])) return setSure(true);
               closeMenu();
               remove(tabs[asked], asked);
             }}

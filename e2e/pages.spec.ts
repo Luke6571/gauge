@@ -228,38 +228,6 @@ async function pageMenu(page: Page, item: string) {
   await page.getByRole("menuitem", { name: item, exact: true }).click();
 }
 
-test("the sidebar's search finds particles; the page's ⋯ renames in the title", async ({ page }) => {
-  const s = stamp + 60;
-  await signIn(page);
-  try {
-    const field = await makeNode(`E2E Search ${s}`, "field");
-    const hadron = await makeNode(`Optics ${s}`, "topic", field);
-    const q = await makeNode(`Snell ${s}`, "concept", hadron);
-    await page.goto(`/node/${field}`);
-    await page.waitForLoadState("networkidle");
-    const bar = page.getByRole("complementary", { name: "Particles" });
-    const search = bar.getByRole("searchbox", { name: "Search particles" });
-    await search.fill(`snell ${s}`);
-    const found = bar.getByRole("list", { name: "Found particles" });
-    await expect(found.getByRole("link")).toHaveCount(1);
-    await expect(found).toContainText(`E2E Search ${s} / Optics ${s}`);
-    await search.fill(`nothing like this ${s}`);
-    await expect(bar.getByText("No matching particles")).toBeVisible();
-    await search.press("Escape");
-    await expect(search).toHaveValue("");
-    await search.fill(`snell ${s}`);
-    await search.press("Enter");
-    await expect(page).toHaveURL(new RegExp(q), { timeout: 15_000 });
-    await expect(search).toHaveValue("");
-    await expect(bar.getByRole("link", { name: `Optics ${s}` })).toBeVisible(); // the tree is back
-
-    await pageMenu(page, "Rename");
-    await expect(page.getByRole("main").getByLabel("Title")).toBeFocused();
-  } finally {
-    await cleanup(page, s);
-  }
-});
-
 test("a symbol shows after the name", async ({ page }) => {
   const s = stamp + 6;
   await signIn(page);
@@ -328,6 +296,28 @@ test("moves: hadronize, deconfine, tunnel", async ({ page }) => {
   }
 });
 
+test("⌘K finds a particle and goes to it; its ⋯ renames in the title", async ({ page }) => {
+  const s = stamp + 60;
+  await signIn(page);
+  try {
+    const field = await makeNode(`E2E Search ${s}`, "field");
+    const hadron = await makeNode(`Optics ${s}`, "topic", field);
+    const q = await makeNode(`Snell ${s}`, "concept", hadron);
+    await page.goto(`/node/${field}`);
+    await page.waitForLoadState("networkidle");
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.getByRole("combobox").fill(`snell ${s}`);
+    await expect(page.getByRole("option").first()).toContainText(`E2E Search ${s} › Optics ${s}`);
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(new RegExp(q), { timeout: 15_000 });
+
+    await pageMenu(page, "Rename");
+    await expect(page.getByRole("main").getByLabel("Title")).toBeFocused();
+  } finally {
+    await cleanup(page, s);
+  }
+});
+
 test("field: colour, hide, overview", async ({ page }) => {
   const s = stamp + 8;
   await signIn(page);
@@ -341,7 +331,7 @@ test("field: colour, hide, overview", async ({ page }) => {
     await admin().from("links").insert({ source_id: q, target_id: l, type_id: type!.id, status: "approved", origin: "text", owner_id: process.env.ALLOWED_USER_ID });
 
     await page.goto(`/node/${field}`);
-    await expect(page.getByLabel("Overview")).toHaveText("1 hadron, 1 quark, 0 leptons, 0 neutrinos");
+    await expect(page.getByLabel("Overview")).toHaveText("1 hadron, 1 quark");
     await expect(page.getByRole("region", { name: "Most connected" })).toContainText(`E2E Other ${s}`);
     await expect(page.getByRole("region", { name: "Most connected" })).toContainText("1 interaction");
 
@@ -704,7 +694,7 @@ test("settings: wide pages, remembered", async ({ page }) => {
     expect(await width()).toBeLessThan(800);
 
     await page.goto("/settings");
-    const wide = page.getByRole("checkbox", { name: "Wide pages" });
+    const wide = page.getByRole("checkbox", { name: "Wide notes" });
     await expect(wide).not.toBeChecked();
     await page.waitForLoadState("networkidle");
     await wide.check();
@@ -713,8 +703,8 @@ test("settings: wide pages, remembered", async ({ page }) => {
     expect(await width()).toBeGreaterThan(1100);
 
     await page.goto("/settings");
-    await expect(page.getByRole("checkbox", { name: "Wide pages" })).toBeChecked();
-    await page.getByRole("checkbox", { name: "Wide pages" }).uncheck();
+    await expect(page.getByRole("checkbox", { name: "Wide notes" })).toBeChecked();
+    await page.getByRole("checkbox", { name: "Wide notes" }).uncheck();
   } finally {
     await cleanup(page, s);
   }

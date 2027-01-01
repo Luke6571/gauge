@@ -26,7 +26,7 @@ export function TexInput({ value, className = "", ...rest }: Omit<InputHTMLAttri
     };
   }, []);
   return (
-    <span className={`relative inline-block overflow-hidden font-mono text-sm ${className}`}>
+    <span className={`relative inline-block overflow-hidden font-mono text-sm pointer-coarse:text-base ${className}`}>
       <input
         ref={input}
         {...rest}

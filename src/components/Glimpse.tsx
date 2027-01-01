@@ -5,13 +5,15 @@ import { glimpseAction } from "@/app/actions";
 import type { Glimpse as Look, Piece } from "@/lib/glimpse";
 import { SymbolTex } from "./SymbolTex";
 
-const kept = new Map<string, { at: number; look: Promise<Look | null> }>();
+const kept = new Map<string, { at: number; look: Promise<Look | null | "missed"> }>();
 const FRESH = 60_000;
 
 function look(id: string) {
   const had = kept.get(id);
   if (had && Date.now() - had.at < FRESH) return had.look;
-  const asked = glimpseAction(id).then((r) => (r.ok ? r.data : null), () => null);
+  const asked = glimpseAction(id).then((r) => (r.ok ? r.data : ("missed" as const)), () => "missed" as const);
+  // One that failed isn't kept: the next look asks again.
+  void asked.then((l) => l === "missed" && kept.delete(id));
   kept.set(id, { at: Date.now(), look: asked });
   return asked;
 }
@@ -30,7 +32,7 @@ export function Pieces({ of, mark = [] }: { of: Piece[]; mark?: string[] }) {
 
 /** The start of a particle's note: its first sentence and first formula. Asked for after a short pause, and kept for a minute. */
 export function Glimpse({ id, wait = 90, className = "" }: { id: string; wait?: number; className?: string }) {
-  const [got, setGot] = useState<{ id: string; look: Look | null } | null>(null);
+  const [got, setGot] = useState<{ id: string; look: Look | null | "missed" } | null>(null);
   useEffect(() => {
     let here = true;
     const t = setTimeout(() => void look(id).then((l) => here && setGot({ id, look: l })), wait);
@@ -46,6 +48,7 @@ export function Glimpse({ id, wait = 90, className = "" }: { id: string; wait?: 
       </div>
     );
   const { look: l } = got;
+  if (l === "missed") return <p className={`text-[var(--muted)] ${className}`}>Couldn’t look inside just now.</p>;
   if (!l || (!l.words.length && !l.formula)) return <p className={`text-[var(--muted)] ${className}`}>Nothing written yet.</p>;
   return (
     <div className={className}>

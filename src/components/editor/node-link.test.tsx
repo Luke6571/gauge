@@ -17,6 +17,22 @@ describe("NodeLinkView", () => {
     expect(a.getAttribute("href")).toBe("/node/abc#h1");
     expect(a.className).toContain("gauge-link");
   });
+  it("a click goes there; ⌘-click opens it in a tab of its own", () => {
+    const onNavigate = vi.fn();
+    const onPeek = vi.fn();
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const { rerender } = render(<NodeLinkView targetId="abc" targetBlockId="" text="spin" missing={false} onNavigate={onNavigate} />);
+    fireEvent.click(screen.getByRole("link"), { metaKey: true });
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledWith("/node/abc", "_blank", "noopener");
+    fireEvent.click(screen.getByRole("link"));
+    expect(onNavigate).toHaveBeenCalledWith("/node/abc");
+    rerender(<NodeLinkView targetId="abc" targetBlockId="" text="spin" missing={false} onPeek={onPeek} />);
+    fireEvent.click(screen.getByRole("link"), { ctrlKey: true });
+    expect(onPeek).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledTimes(2);
+    open.mockRestore();
+  });
   it("shows a deleted target as a struck-through span, not a link", () => {
     render(<NodeLinkView targetId="gone" targetBlockId="" text="old idea" missing />);
     expect(screen.queryByRole("link")).toBeNull();

@@ -159,7 +159,7 @@ export function LoginForm({ initialError }: { initialError?: string }) {
             </form>
           ) : (
             <p className="text-[15px] leading-normal md:text-[17px]">
-              {APP_NAME} is an invite-only notebook for studying. Link any words to another page, and watch what you know join up. Click a line to read it.
+              {APP_NAME} is an invite-only notebook for studying. Link any words to another note, and watch what you know join up. Click a line to read it.
             </p>
           )}
           <p className="flex gap-6 text-[15px] text-[var(--muted)]">

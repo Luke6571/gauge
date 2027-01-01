@@ -30,7 +30,7 @@ export function ParticleCard({ info, anchor, onEnter, onLeave }: { info: CardInf
         <ParticleGlyph kind={info.kind} size={12} />
         <span>{info.title}</span>
         {info.symbol && <SymbolTex tex={info.symbol} className="text-[var(--muted)]" />}
-        <span className="ml-auto pl-3 font-mono text-[10px] uppercase tracking-wide text-[var(--muted)]">{KIND_LABEL[info.kind]}</span>
+        <span className="ml-auto pl-3 text-[13px] font-normal text-[var(--muted)]">{KIND_LABEL[info.kind]}</span>
       </div>
       {info.path.length > 0 && <div className="mt-0.5 text-xs text-[var(--muted)]">{info.path.join(" › ")}</div>}
       {info.id && info.kind !== "field" && <Glimpse id={info.id} wait={0} className="mt-2 font-serif text-[15px] leading-snug" />}

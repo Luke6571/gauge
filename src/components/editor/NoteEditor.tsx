@@ -31,7 +31,7 @@ import { findSuggestionRange, setSuggestions, suggestionsPlugin, type OpenSugges
 import { useAutosave } from "./use-autosave";
 import { useSaveQueue, type SaveResult } from "./use-save-queue";
 import { useUnsavedGuard } from "./use-unsaved-guard";
-import { popIn } from "../motion";
+import { popIn, showPlace } from "../motion";
 import { useTheme } from "../use-theme";
 import { ContentsStrip } from "./contents-strip";
 import { DollarMath } from "./dollar-math";
@@ -48,17 +48,14 @@ function linkSelection(editor: GaugeEditor, sel: SelectionForLink, t: LinkTarget
   ]);
 }
 
-/** Scroll to `#<blockId>` (from a section link) once the document is on screen, and flash it. */
+/** Scroll to `#<blockId>` (from a section link) once the document is on screen, and light it. */
 function useScrollToHash() {
   useEffect(() => {
     const id = decodeURIComponent(window.location.hash.slice(1));
     if (!id) return;
     const t = setTimeout(() => {
-      const el = document.querySelector(`[data-id="${CSS.escape(id)}"]`);
-      if (!el) return;
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-      el.classList.add("gauge-flash");
-      setTimeout(() => el.classList.remove("gauge-flash"), 2000);
+      const el = document.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`);
+      if (el) showPlace(el);
     }, 300);
     return () => clearTimeout(t);
   }, []);
@@ -68,10 +65,24 @@ function useScrollToHash() {
 function caretBox(editor: GaugeEditor) {
   const view = editor.prosemirrorView!;
   const c = view.coordsAtPos(view.state.selection.from);
-  return { top: c.bottom + 8, left: c.left };
+  return { top: c.bottom + 8, above: c.top - 8, left: c.left };
 }
 
-type Naming = { kind: "neutrino" | "quark"; top: number; left: number };
+/** A box beside words: under them, or above where there is more room, and always whole on the screen. */
+function beside(at: { top: number; above: number; left: number }, width: number, height: number): CSSProperties {
+  const under = window.innerHeight - at.top - 8;
+  const over = at.above - 8;
+  const below = under >= height || under >= over;
+  return {
+    position: "fixed",
+    left: Math.max(8, Math.min(at.left, window.innerWidth - width - 8)),
+    ...(below ? { top: at.top } : { bottom: window.innerHeight - at.above }),
+    maxHeight: Math.max(below ? under : over, 120),
+    overflowY: "auto",
+  };
+}
+
+type Naming = { kind: "neutrino" | "quark"; top: number; above: number; left: number };
 
 /** `/neutrino`: name it, and it is created here with its name as highlighted words. `/quark` (in a hadron): a new quark, as a block right here. */
 function particleItems(editor: GaugeEditor, inHadron: boolean, setNaming: (n: Naming) => void) {
@@ -89,7 +100,7 @@ function particleItems(editor: GaugeEditor, inHadron: boolean, setNaming: (n: Na
     items.push({
       title: "Quark",
       icon: <ParticleGlyph kind="quark" size={18} />,
-      subtext: "A new quark of this hadron, as a page right here",
+      subtext: "A new quark of this hadron, right here",
       aliases: ["quark", "page", "subpage"],
       group: "Particles",
       onItemClick: () => setNaming({ kind: "quark", ...caretBox(editor) }),
@@ -110,7 +121,7 @@ function mathItems(editor: GaugeEditor) {
     {
       title: "Tabs",
       icon: TabsIcon,
-      subtext: "Tabs inside the note, to keep several pages of text in one place",
+      subtext: "Several texts in one place, one behind another",
       aliases: ["tab", "tabs"],
       group: "Basic blocks",
       onItemClick: () => {
@@ -191,6 +202,12 @@ export function NoteEditor({
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, [linking]);
+  useEffect(() => {
+    if (!naming) return;
+    const close = () => setNaming(null);
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [naming]);
   const search = useCallback(
     async (q: string) => {
       const res = await searchLinkTargetsAction(q, nodeId);
@@ -213,6 +230,7 @@ export function NoteEditor({
   );
   useScrollToHash();
   const [doc, setDoc] = useState<unknown[]>(initialContent);
+  const [first] = useState(doc);
 
   const theme = useTheme();
   const editor = useCreateBlockNote({
@@ -289,7 +307,7 @@ export function NoteEditor({
     if (!range) return;
     const text = editor.prosemirrorView.state.doc.textBetween(range.from, range.to);
     setLinked((prev) => ({ ...prev, [s.targetId]: prev[s.targetId] ?? { level: "concept" } })); // its kind shows correctly after the next load
-    linkSelection(editor, { ...range, text, top: o.top, left: o.left }, {
+    linkSelection(editor, { ...range, text, top: o.top, above: o.above, left: o.left }, {
       nodeId: s.targetId,
       blockId: s.targetBlockId,
       nodeTitle: s.targetTitle,
@@ -311,7 +329,7 @@ export function NoteEditor({
   return (
     <div className="relative">
       {contents && <ContentsStrip doc={doc} />}
-      <span className="gauge-saved" data-state={state} aria-live="polite">
+      <span className="gauge-saved" data-state={doc === first ? "quiet" : state} aria-live="polite">
         {state === "conflict" ? (
           <span className="text-[var(--warn)]">
             {PAGE_CHANGED}{" "}
@@ -319,7 +337,7 @@ export function NoteEditor({
               Reload
             </button>
           </span>
-        ) : state === "saving" ? "Saving…" : state === "unsaved" ? "Unsaved changes" : state === "error" ? "Not saved — retrying on next edit" : "Saved"}
+        ) : state === "saving" ? "Saving…" : state === "unsaved" ? "Unsaved changes" : state === "error" ? "Not saved yet. Trying again…" : "Saved"}
       </span>
       <ExistingPagesContext.Provider value={existing}>
       <ParticlesContext.Provider value={particles}>
@@ -356,7 +374,7 @@ export function NoteEditor({
             search={search}
             searchHadrons={searchHadrons}
             create={createTarget}
-            style={{ position: "fixed", top: linking.top, left: linking.left }}
+            style={beside(linking, 320, 400)}
             onClose={() => setLinking(null)}
             onPick={(t) => {
               setLinked((prev) => ({ ...prev, [t.nodeId]: { level: t.level, title: t.nodeTitle } }));
@@ -371,7 +389,7 @@ export function NoteEditor({
           <NameBox
             label={`New ${naming.kind} name`}
             placeholder={`Name the ${naming.kind}…`}
-            style={{ position: "fixed", top: naming.top, left: naming.left }}
+            style={beside(naming, 288, 64)}
             onClose={() => {
               setNaming(null);
               editor.focus();
@@ -412,16 +430,16 @@ export function NoteEditor({
             role="dialog"
             aria-label="Suggested link"
             className="gauge-pop z-50 w-72 p-3 text-sm"
-            style={{ position: "fixed", top: open.top, left: open.left }}
+            style={beside(open, 288, 190)}
             onMouseDown={(e) => e.stopPropagation()}
           >
             <p className="font-medium">Link to {open.suggestion.targetTitle}</p>
             {open.suggestion.rationale && <p className="mt-1 text-[var(--muted)]">{open.suggestion.rationale}</p>}
             <div className="mt-3 flex gap-2">
-              <button className="rounded-full bg-[var(--ink)] px-3 py-1 text-[var(--bg)]" onClick={() => acceptSuggestion(open)}>
+              <button className="gauge-do" onClick={() => acceptSuggestion(open)}>
                 ✓ Accept
               </button>
-              <button className="rounded border border-[var(--border)] px-3 py-1" onClick={() => rejectSuggestion(open)}>
+              <button className="gauge-skip" onClick={() => rejectSuggestion(open)}>
                 ✕ Reject
               </button>
             </div>
@@ -458,7 +476,7 @@ function NameBox({ label, placeholder, style, onSubmit, onClose }: { label: stri
             setBusy(false);
           }
         }}
-        className="w-full rounded border border-[var(--border)] bg-transparent px-2 py-1 outline-none"
+        className="w-full gauge-box outline-none"
       />
       {error && <p role="alert" className="pt-1 text-[var(--bad)]">{error}</p>}
     </div>

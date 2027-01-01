@@ -5,11 +5,13 @@ import { createPortal } from "react-dom";
 import { popIn } from "./motion";
 import { renderTex } from "./editor/math";
 import { TexInput } from "./TexInput";
+import { useHold } from "./use-hold";
 
 /** A particle's symbol as LaTeX, with the rendered result beside it (like the inline maths box). Empty removes it. */
 export function SymbolBox({ tex, anchor, onSave, onCancel }: { tex: string; anchor: DOMRect; onSave: (tex: string) => void; onCancel: () => void }) {
   const [draft, setDraft] = useState(tex);
   const box = useRef<HTMLDivElement>(null);
+  useHold(box);
   const [top, setTop] = useState(anchor.bottom + 4);
   const preview = useMemo(() => renderTex(draft), [draft]);
   useLayoutEffect(() => popIn(box.current), []);
@@ -23,7 +25,7 @@ export function SymbolBox({ tex, anchor, onSave, onCancel }: { tex: string; anch
       ref={box}
       role="dialog"
       aria-label="Symbol"
-      className="gauge-pop fixed z-50 flex items-center gap-3 p-2"
+      className="gauge-pop fixed z-50 flex max-w-[calc(100vw-16px)] items-center gap-3 p-2"
       style={{ top, left: Math.max(8, Math.min(anchor.left, window.innerWidth - 380)) }}
       onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onCancel())}
     >
@@ -39,16 +41,16 @@ export function SymbolBox({ tex, anchor, onSave, onCancel }: { tex: string; anch
             onSave(draft.trim());
           }
         }}
-        className="w-36"
+        className="w-36 shrink-0"
       />
-      <div data-testid="symbol-preview" className="min-w-10 text-[var(--ink)]">
+      <div data-testid="symbol-preview" className="min-w-10 overflow-x-auto text-[var(--ink)]">
         {"html" in preview ? (
           draft.trim() ? <span dangerouslySetInnerHTML={{ __html: preview.html }} /> : <span className="text-sm text-[var(--muted)]">None</span>
         ) : (
           <span className="text-xs text-[var(--bad)]">{preview.error.replace(/^KaTeX parse error: /, "")}</span>
         )}
       </div>
-      <button type="button" onClick={() => onSave(draft.trim())} className="rounded bg-[var(--accent)] px-2 py-1 text-sm text-white">
+      <button type="button" onClick={() => onSave(draft.trim())} className="gauge-do text-sm">
         Done
       </button>
     </div>,

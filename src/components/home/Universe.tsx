@@ -26,6 +26,9 @@ function readPlaces(): Record<string, [number, number]> {
   }
 }
 
+/** How tall a row of fields is; the same as in .gauge-universe. */
+const ROW = 356;
+
 /** Rows and columns for n fields on a picture this wide. */
 function grid(n: number, width: number) {
   const cols = width < 620 || n < 2 ? 1 : n > 4 && width > 1000 ? 3 : 2;
@@ -103,7 +106,10 @@ export function Universe({ fields, children }: { fields: FieldCard[]; children: 
 
     function lay(points: LinePoint[], s: Spot, group: Item[]) {
       const from = points.findIndex(([x, y]) => clear(s, x, y));
-      return from < 0 ? null : setAlong(points, from + 3, group, size, STEP, measure);
+      if (from < 0) return null;
+      // The line ends at the edge, or where another field's name begins, with room for the letters themselves.
+      const met = points.findIndex(([x, y], i) => i > from && (x < 12 || x > W - 12 || y < 12 || y > H - 12 || spots.some((o) => o !== s && Math.abs(x - o.x) < o.w / 2 + size && Math.abs(y - o.y) < o.h / 2 + size * 0.7)));
+      return setAlong(met < 0 ? points : points.slice(0, met), from + 3, group, size, STEP, measure);
     }
 
     /** Pick, for each title, the way out of its field that keeps it on the page, level and clear of the others. */
@@ -111,26 +117,29 @@ export function Universe({ fields, children }: { fields: FieldCard[]; children: 
       chosen = new Map();
       const taken = new Cells(32);
       const headBox = head.current!.getBoundingClientRect();
-      const hw = headBox.width + 20, hh = headBox.height + 14;
+      const hw = head.current!.offsetLeft + headBox.width + 8, hh = headBox.height + 14;
       const lines = spots.map((s) => Array.from({ length: ANGLES }, (_, i) => line(s, (i * 2 * Math.PI) / ANGLES).points));
       const jobs = groups.flatMap((g, f) => g.map((group) => ({ f, group }))).sort((a, b) => b.group.length - a.group.length);
       for (const { f, group } of jobs) {
         let best: { glyphs: Glyph[] } | null = null;
-        let least = 900;
+        let least = 2400;
         let way = 0;
         for (let i = 0; i < ANGLES; i++) {
           const r = lay(lines[f][i], spots[f], group);
           if (!r) continue;
-          let cost = r.lost * 130;
+          let cost = r.lost * 30;
+          let last = r.glyphs[0].angle;
           for (const g of r.glyphs) {
             if (cost >= least) break;
-            if (g.x < 24 || g.x > W - 24) cost += 25;
-            if (g.y < 20 || g.y > H - 18) cost += 25;
-            if (g.x < hw && g.y < hh) cost += 40;
+            if (Math.cos(g.angle - last) < 0.93) cost += 1500; // a corner in the middle of a title
+            last = g.angle;
+            if (g.x < 24 || g.x > W - 24) cost += 170;
+            if (g.y < 20 || g.y > H - 18) cost += 170;
+            if (g.x < hw && g.y < hh) cost += 260; // never behind the heading
             const level = Math.cos(g.angle);
-            cost += level < -0.1 ? 14 : (1 - Math.abs(level)) * 1.1;
-            if (!free(g.x, g.y)) cost += 60;
-            for (const d of taken.near(g.x, g.y)) cost += d < 529 ? 30 : d < 1000 ? 2 : 0;
+            cost += level < -0.1 ? 14 : (1 - Math.abs(level)) * 4;
+            if (!free(g.x, g.y)) cost += 420; // nor through a field's name
+            for (const d of taken.near(g.x, g.y)) cost += d < 484 ? 200 : d < 900 ? 12 : 0;
           }
           if (cost < least) {
             least = cost;
@@ -158,7 +167,7 @@ export function Universe({ fields, children }: { fields: FieldCard[]; children: 
         }),
       );
       const h = head.current!;
-      const hw = h.offsetWidth + 16, hh = h.offsetHeight + 8;
+      const hw = h.offsetLeft + h.offsetWidth + 8, hh = h.offsetHeight + 8;
       dots = [];
       spots.forEach((s) => {
         for (let i = 0; i < 34; i++) {
@@ -239,7 +248,7 @@ export function Universe({ fields, children }: { fields: FieldCard[]; children: 
 
     function resize() {
       const { cols, rows } = grid(fields.length, el.clientWidth);
-      H = Math.max(window.innerHeight - 64, 520, rows * (cols === 1 ? 300 : 320));
+      H = Math.max(window.innerHeight - 64, 520, rows * (cols === 1 ? 300 : ROW));
       el.style.height = `${H}px`;
       W = el.clientWidth;
       if (!W) return;
@@ -304,7 +313,9 @@ export function Universe({ fields, children }: { fields: FieldCard[]; children: 
     };
     const open = (e: MouseEvent) => {
       const id = at(e);
-      if (id) router.push(`/node/${id}`);
+      if (!id) return;
+      if (e.metaKey || e.ctrlKey) window.open(`/node/${id}`, "_blank");
+      else router.push(`/node/${id}`);
     };
     const known = (id: string) => (parent.has(id) || fields.some((f) => f.id === id) ? id : "");
     // Pointing at a page in the sidebar, or at a field's name, picks it out here.
@@ -383,7 +394,7 @@ export function Universe({ fields, children }: { fields: FieldCard[]; children: 
         {children}
       </div>
       {fields.map((f, i) => {
-        const [x, y] = home(i, fields.length, 1150, 830);
+        const [x, y] = home(i, fields.length, 1150, Math.max(830, grid(fields.length, 1150).rows * ROW));
         return (
           <Link
             key={f.id}

@@ -5,19 +5,16 @@ import { useEffect, useRef, useState } from "react";
 import { listInteractionsAction } from "@/app/actions";
 import type { Interaction } from "@/lib/interactions";
 import { INTERACTION_COLOUR } from "@/lib/particles";
-import { popIn } from "./motion";
+import { popIn, showPlace } from "./motion";
 import { LineSample } from "./map/LineSample";
 
 /** Fired (with the particle's id) when its text was saved, so its summary re-reads what the text made. */
 export const INTERACTIONS_CHANGED = "gauge:interactions-changed";
 
-/** Scroll to the words in this note that make an interaction, and flash them. */
+/** Go to the words in this note that make an interaction, and light them. */
 function showWords(blockId: string) {
   const el = document.querySelector<HTMLElement>(`[data-id="${CSS.escape(blockId)}"]`);
-  if (!el) return;
-  el.scrollIntoView({ behavior: "smooth", block: "center" });
-  el.classList.add("gauge-flash");
-  setTimeout(() => el.classList.remove("gauge-flash"), 1400);
+  if (el) showPlace(el);
 }
 
 /** "2 interactions": a button that opens the list of a particle's interactions, both ways. They all come from highlighted words; the line's colour says the kind. */
@@ -67,33 +64,42 @@ export function Interactions({ nodeId, initial }: { nodeId: string; initial: Int
       {open && (
         <div ref={popIn} role="dialog" aria-label="Interactions" className="gauge-pop absolute right-0 top-full z-50 mt-1 max-h-[60vh] w-72 max-w-[calc(100vw-5rem)] overflow-y-auto px-3 py-2 font-sans text-[15px]">
           {list.length ? (
-            <ul className="space-y-0.5">
-              {list.map((i) => (
-                <li key={i.id} className="flex min-h-9 items-center gap-2">
-                  <span className="w-14 shrink-0" aria-hidden="true">
-                    <LineSample kind={i.kind} colour={INTERACTION_COLOUR[i.kind]} />
-                  </span>
-                  <span className={i.direction === "out" ? "sr-only" : "text-[var(--muted)]"}>{i.direction === "out" ? "→" : "←"}</span>
-                  {i.direction === "out" && i.blockId ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpen(false);
-                        showWords(i.blockId!);
-                      }}
-                      title={i.text ? `“${i.text}”` : undefined}
-                      className="min-w-0 text-left leading-snug hover:underline"
-                    >
-                      {i.other.title}
-                    </button>
-                  ) : (
-                    <Link href={`/node/${i.other.id}`} title={i.text ? `“${i.text}”` : undefined} className="min-w-0 leading-snug hover:underline">
-                      {i.other.title}
-                    </Link>
-                  )}
-                </li>
-              ))}
-            </ul>
+            (["out", "in"] as const).map((way) => {
+              const these = list.filter((i) => (i.direction === "out") === (way === "out"));
+              if (!these.length) return null;
+              return (
+                <section key={way} className="pb-1.5">
+                  <h3 className="px-2 pb-1 pt-2 text-[13px] text-[var(--muted)]">{way === "out" ? "Mentioned here" : "Mentions this"}</h3>
+                  <ul>
+                    {these.map((i) => (
+                      <li key={i.id} className="gauge-item">
+                        <span className="w-12 shrink-0" aria-hidden="true">
+                          <LineSample kind={i.kind} colour={INTERACTION_COLOUR[i.kind]} />
+                        </span>
+                        <span className="sr-only">{way === "out" ? "→" : "←"}</span>
+                        {way === "out" && i.blockId ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOpen(false);
+                              showWords(i.blockId!);
+                            }}
+                            title={i.text ? `“${i.text}”` : undefined}
+                            className="min-w-0 flex-1 text-left leading-snug after:absolute after:inset-0"
+                          >
+                            {i.other.title}
+                          </button>
+                        ) : (
+                          <Link href={`/node/${i.other.id}`} title={i.text ? `“${i.text}”` : undefined} className="min-w-0 flex-1 leading-snug after:absolute after:inset-0">
+                            {i.other.title}
+                          </Link>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })
           ) : (
             <p className="py-1 text-sm text-[var(--muted)]">No interactions yet. Highlight words and choose Interact.</p>
           )}

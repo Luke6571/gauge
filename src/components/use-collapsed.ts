@@ -5,11 +5,12 @@ import { useSyncExternalStore } from "react";
 const CHANGED = "gauge:collapsed";
 const key = (name: string) => `gauge:collapsed:${name}`;
 
-function read(name: string) {
+function read(name: string, start: boolean) {
   try {
-    return localStorage.getItem(key(name)) === "1";
+    const kept = localStorage.getItem(key(name));
+    return kept === null ? start : kept === "1";
   } catch {
-    return false;
+    return start;
   }
 }
 function subscribe(cb: () => void) {
@@ -17,9 +18,9 @@ function subscribe(cb: () => void) {
   return () => window.removeEventListener(CHANGED, cb);
 }
 
-/** Whether a panel is collapsed, remembered in this browser; open until the user collapses it. */
-export function useCollapsed(name: string): [boolean, () => void] {
-  const collapsed = useSyncExternalStore(subscribe, () => read(name), () => false);
+/** Whether a panel is collapsed, remembered in this browser; `start` is how it is before the user touches it. */
+export function useCollapsed(name: string, start = false): [boolean, () => void] {
+  const collapsed = useSyncExternalStore(subscribe, () => read(name, start), () => start);
   const toggle = () => {
     try {
       localStorage.setItem(key(name), collapsed ? "0" : "1");

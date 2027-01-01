@@ -38,7 +38,7 @@ describe("Review", () => {
     expect(screen.getByRole("heading").textContent).toBe("Target 2");
     fireEvent.click(button("Reject"));
     await act(async () => (finish(), await new Promise((r) => setTimeout(r, 5))));
-    expect(screen.getByText("Nothing waiting.")).toBeTruthy();
+    expect(screen.getByText("All clear")).toBeTruthy();
   });
 
   it("locks everything while one is being saved, so two saves of one page can't race", async () => {

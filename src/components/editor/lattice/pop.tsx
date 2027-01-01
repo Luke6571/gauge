@@ -71,6 +71,16 @@ export function Item({ children, danger, disabled, onPick }: { children: ReactNo
   );
 }
 
+/** Delete; with something to lose (`ask`), only on the second press. */
+export function DeleteItem({ ask, onPick }: { ask: boolean; onPick: () => void }) {
+  const [sure, setSure] = useState(false);
+  return (
+    <Item danger onPick={() => (ask && !sure ? setSure(true) : onPick())}>
+      {sure ? "Sure? Delete" : "Delete"}
+    </Item>
+  );
+}
+
 /** Something being typed: saved after a short pause, and whenever the box goes away, so leaving never loses it. */
 export function useDraft(initial: string, save: (v: string) => void, delayMs = 300) {
   const [value, setValue] = useState(initial);

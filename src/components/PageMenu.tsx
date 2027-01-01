@@ -17,6 +17,7 @@ export function PageMenu({ id, title, className = "" }: { id: string; title: str
           // On its own page a particle is renamed in its title.
           rename: () => home?.querySelector<HTMLTextAreaElement>("[aria-label=Title]")?.select(),
         };
+        e.currentTarget.focus(); // Safari doesn't on a click, and the menu gives the focus back here
         window.dispatchEvent(new CustomEvent(OPEN_MENU, { detail }));
       }}
       className={`flex h-8 w-8 items-center justify-center rounded text-lg leading-none text-[var(--muted)] hover:bg-[var(--chip)] hover:text-[var(--ink)] ${className}`}

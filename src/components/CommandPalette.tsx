@@ -27,6 +27,9 @@ type Found = { q: string; hits: { nodeId: string; line: Piece[] }[] };
 
 const where = (s: Seen) => s.path.map((p) => p.title).join(" › ");
 
+/** Other words people type for a command. */
+const ALSO: Record<string, string> = { home: "home start fields", theme: "theme dark light night day", focus: "focus sidebar", keys: "keyboard shortcuts help" };
+
 /** ⌘K: what was read last; then names, words inside notes and commands, with a preview of the chosen one. Also makes a new particle and asks where it goes. */
 export function CommandPalette() {
   const router = useRouter();
@@ -70,7 +73,8 @@ export function CommandPalette() {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         e.stopPropagation();
-        show();
+        if (document.getElementById("palette-list")) close();
+        else show();
       }
     };
     const onOpen = () => show();
@@ -131,7 +135,7 @@ export function CommandPalette() {
     return [
       ...names.map((s) => go(s, "Particles")),
       ...inside,
-      ...commands.filter((c) => c.label.toLowerCase().includes(low)),
+      ...commands.filter((c) => `${c.label} ${ALSO[c.key] ?? ""}`.toLowerCase().includes(low)),
       {
         key: "new",
         label: `New particle “${q}”…`,
@@ -172,6 +176,11 @@ export function CommandPalette() {
     );
   }
 
+  /** With ⌘ held, a note opens in a tab of its own. */
+  const choose = (r: Row | undefined, e: { metaKey: boolean; ctrlKey: boolean }) => {
+    if (r?.of && step === "find" && (e.metaKey || e.ctrlKey)) window.open(`/node/${r.of.id}`, "_blank");
+    else r?.run();
+  };
   const chosen = rows[current]?.of;
   const words = query.trim().toLowerCase().split(/\s+/).filter((w) => w.length > 1);
   return (
@@ -186,7 +195,11 @@ export function CommandPalette() {
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.stopPropagation();
-            close();
+            if (step === "where") {
+              setStep("find");
+              setQuery(name);
+              setActive(0);
+            } else close();
           } else if (e.key === "ArrowDown") {
             e.preventDefault();
             setActive((current + 1) % Math.max(1, rows.length));
@@ -195,7 +208,7 @@ export function CommandPalette() {
             setActive((current - 1 + rows.length) % Math.max(1, rows.length));
           } else if (e.key === "Enter" && !e.nativeEvent.isComposing) {
             e.preventDefault();
-            rows[current]?.run();
+            choose(rows[current], e);
           }
         }}
       >
@@ -228,7 +241,7 @@ export function CommandPalette() {
                   aria-selected={i === current}
                   onMouseMove={() => i !== current && setActive(i)}
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={r.run}
+                  onClick={(e) => choose(r, e)}
                   className="gauge-choice"
                   style={r.of && ({ "--row": r.of.colour } as React.CSSProperties)}
                 >
@@ -282,9 +295,11 @@ export function PaletteButton() {
     <button
       type="button"
       onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE))}
-      className="flex min-h-11 items-center gap-2 px-1 text-[var(--muted)] hover:text-[var(--ink)]"
+      className="gauge-find"
     >
-      <span className="max-md:sr-only">Find anything</span><SearchIcon className="md:hidden" /> <kbd className="font-mono text-xs max-md:hidden">⌘K</kbd>
+      <SearchIcon />
+      <span className="max-md:sr-only">Find anything</span>
+      <kbd className="gauge-key max-md:hidden">⌘K</kbd>
     </button>
   );
 }

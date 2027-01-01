@@ -45,10 +45,10 @@ export type MapTokens = { bg: string; ink: string; muted: string; border: string
 /** Colours the map canvas draws with (the page's CSS variables carry the same values). */
 export const MAP_TOKENS: Record<Theme, MapTokens> = {
   dark: {
-    bg: "#222A31", ink: "#F3F1EC", muted: "#B9BDBF", border: "rgba(243,241,236,.16)",
+    bg: "#1A1A1B", ink: "#F4F3F1", muted: "#B0B0B2", border: "rgba(255,255,255,.1)",
   },
   light: {
-    bg: "#F3D5D3", ink: "#1F2A44", muted: "#4F5670", border: "rgba(31,42,68,.2)",
+    bg: "#F4F6F9", ink: "#10151F", muted: "#566072", border: "rgba(16,28,54,.12)",
   },
 };
 

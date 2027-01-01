@@ -28,6 +28,7 @@ test("the map zooms from fields to concepts, merges links, filters, searches and
     await page.goto("/map");
     const map = page.getByTestId("map");
     await expect(map).toHaveAttribute("data-depth", "0");
+    await page.getByRole("button", { name: "Fields panel" }).press("Enter"); // closed until asked for
     await expect(page.getByRole("checkbox", { name: `Map Physics ${stamp}` })).toBeChecked();
     await expect(page.getByRole("checkbox", { name: `Map Astro ${stamp}` })).toBeChecked();
     // Zoomed out: only fields, and the concept→concept link shows as one field↔field line
@@ -341,13 +342,11 @@ test("hovering: no card for a hadron once quarks show; a line says what it joins
     await page.mouse.move(box.x + off.x, box.y + off.y, { steps: 3 });
     await expect(tip).toHaveCount(0);
     await expect(page.getByRole("img", { name: "Map of your particles as a field" })).toHaveCSS("cursor", "pointer"); // it is over the hadron
-    await expect(page.getByText("Click to select · double-click to open")).toHaveCount(0);
     // A quark still has its card
     await page.mouse.move(box.x + down.x, box.y + down.y, { steps: 3 });
-    await expect(page.getByText("Click to select · double-click to open")).toBeVisible();
+    await expect(page.locator(".gauge-rise").filter({ hasText: "quark" }).first()).toBeVisible();
 
     // Panels collapse, and stay collapsed after a reload
-    await page.getByRole("button", { name: "Fields panel" }).press("Enter");
     await page.getByRole("button", { name: "Interactions panel" }).click();
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     await page.reload();

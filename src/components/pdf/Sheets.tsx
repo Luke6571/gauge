@@ -10,7 +10,7 @@ export type PdfDoc = Awaited<ReturnType<typeof pdfjs.getDocument>["promise"]>;
 const A4 = 842 / 595;
 
 /** One sheet of a PDF, drawn when it comes near and let go when it is far, so long lecture decks stay light. */
-function Sheet({ doc, number, width, scroller, queue }: { doc: PdfDoc; number: number; width: number; scroller: RefObject<HTMLDivElement | null>; queue: DrawQueue }) {
+function Sheet({ doc, number, width, scroller, queue }: { doc: PdfDoc; number: number; width: number; /** What it scrolls in; the window when there is none. */ scroller: RefObject<HTMLDivElement | null> | null; queue: DrawQueue }) {
   const frame = useRef<HTMLDivElement>(null);
   const paper = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
@@ -19,7 +19,7 @@ function Sheet({ doc, number, width, scroller, queue }: { doc: PdfDoc; number: n
   const [shape, setShape] = useState(A4);
 
   useEffect(() => {
-    const seen = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { root: scroller.current, rootMargin: "100% 0px" });
+    const seen = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { root: scroller?.current ?? null, rootMargin: "100% 0px" });
     seen.observe(frame.current!);
     return () => seen.disconnect();
   }, [scroller]);
@@ -77,8 +77,9 @@ function Sheet({ doc, number, width, scroller, queue }: { doc: PdfDoc; number: n
   );
 }
 
-/** Every sheet, one under another, `zoom` times the room there is (at most `widest` px at 1). Says which one is being read. */
-export function Sheets({ doc, zoom = 1, widest = Infinity, onReading, className = "", label }: { doc: PdfDoc; zoom?: number; widest?: number; onReading(n: number): void; className?: string; label: string }) {
+/** Every sheet, one under another, `zoom` times the room there is (at most `widest` px at 1). Says which one is being read.
+ *  With `first`, only that many, as part of what is around them: nothing scrolls inside. */
+export function Sheets({ doc, zoom = 1, widest = Infinity, first, onReading, className = "", label }: { doc: PdfDoc; zoom?: number; widest?: number; first?: number; onReading?(n: number): void; className?: string; label: string }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [queue] = useState(drawQueue);
   const [room, setRoom] = useState(0);
@@ -118,11 +119,12 @@ export function Sheets({ doc, zoom = 1, widest = Infinity, onReading, className 
   return (
     <div
       ref={scroller}
-      tabIndex={0}
+      tabIndex={first ? undefined : 0}
       role="region"
       aria-label={label}
-      className={`overflow-auto outline-none focus-visible:outline-2 ${className}`}
+      className={`${first ? "" : "overflow-auto"} outline-none focus-visible:outline-2 ${className}`}
       onScroll={(e) => {
+        if (!onReading) return;
         const el = e.currentTarget;
         const middle = el.getBoundingClientRect().top + el.clientHeight / 2;
         const at = [...el.querySelectorAll<HTMLElement>("[data-sheet]")].findLast((s) => s.getBoundingClientRect().top <= middle);
@@ -130,7 +132,7 @@ export function Sheets({ doc, zoom = 1, widest = Infinity, onReading, className 
       }}
     >
       <div className="flex w-max min-w-full flex-col gap-4">
-        {width > 0 && Array.from({ length: doc.numPages }, (_, i) => <Sheet key={i} doc={doc} number={i + 1} width={width} scroller={scroller} queue={queue} />)}
+        {width > 0 && Array.from({ length: Math.min(first ?? Infinity, doc.numPages) }, (_, i) => <Sheet key={i} doc={doc} number={i + 1} width={width} scroller={first ? null : scroller} queue={queue} />)}
       </div>
     </div>
   );

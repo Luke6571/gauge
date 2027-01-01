@@ -10,6 +10,7 @@ export function PeopleList({ people }: { people: Person[] }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  const [sure, setSure] = useState<string | null>(null);
 
   async function run(action: () => Promise<{ ok: true } | { ok: false; error: string }>, done: string) {
     setBusy(true);
@@ -29,7 +30,7 @@ export function PeopleList({ people }: { people: Person[] }) {
   }
 
   function onRemove(p: Person) {
-    if (!window.confirm(`Remove ${p.email}? Their notes are kept in case you invite them again.`)) return;
+    setSure(null);
     void run(() => removeAction(p.id), `${p.email} was removed. If they have Gauge open, it can take up to an hour to stop.`);
   }
 
@@ -37,13 +38,24 @@ export function PeopleList({ people }: { people: Person[] }) {
     <div className="space-y-3 text-sm">
       <ul className="space-y-2">
         {people.map((p) => (
-          <li key={p.id} className="flex items-center gap-3">
+          <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="min-w-0 flex-1 truncate">{p.email}</span>
             <span className="text-[var(--muted)]">{p.isAdmin ? "You" : p.joined ? "Joined" : "Not signed in yet"}</span>
             {!p.isAdmin && (
-              <button type="button" disabled={busy} aria-label={`Remove ${p.email}`} onClick={() => onRemove(p)} className="rounded px-2 py-1 text-[var(--bad)] hover:bg-[var(--chip)] disabled:opacity-40">
+              <button type="button" id={`remove-${p.id}`} disabled={busy} aria-label={`Remove ${p.email}`} aria-expanded={sure === p.id} onClick={() => setSure(sure === p.id ? null : p.id)} className="gauge-skip text-[var(--bad)]! disabled:opacity-40">
                 Remove
               </button>
+            )}
+            {sure === p.id && (
+              <div role="alertdialog" aria-label={`Remove ${p.email}?`} className="flex w-full flex-wrap items-center justify-end gap-2 pb-2">
+                <p className="mr-auto text-[var(--muted)]">Their notes are kept in case you invite them again.</p>
+                <button type="button" autoFocus onClick={() => (setSure(null), document.getElementById(`remove-${p.id}`)?.focus())} className="gauge-skip">
+                  Keep them
+                </button>
+                <button type="button" disabled={busy} onClick={() => onRemove(p)} className="gauge-do gauge-danger disabled:opacity-40">
+                  Remove person
+                </button>
+              </div>
             )}
           </li>
         ))}
@@ -56,9 +68,9 @@ export function PeopleList({ people }: { people: Person[] }) {
           placeholder="Their Google email address"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="min-w-0 flex-1 rounded border border-[var(--border)] bg-transparent px-3 py-1.5"
+          className="gauge-box min-w-0 flex-1"
         />
-        <button disabled={busy} className="rounded bg-[var(--chip)] px-3 py-1.5 disabled:opacity-40">
+        <button disabled={busy} className="gauge-do disabled:opacity-40">
           Invite
         </button>
       </form>

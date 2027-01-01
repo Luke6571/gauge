@@ -164,9 +164,9 @@ test("every kind of observable", async ({ page }) => {
     await expect(cell(page, "URL").getByRole("link")).toHaveCount(0);
 
     // Changing a type that would lose something asks first.
-    page.once("dialog", (d) => d.dismiss());
     await grid(page).getByRole("button", { name: "Select", exact: true }).click();
     await page.getByRole("dialog", { name: "Column Select" }).getByLabel("Type").selectOption({ label: "Number" });
+    await page.getByRole("button", { name: "Keep as it is" }).click();
     await page.keyboard.press("Escape");
     await expect(cell(page, "Select")).toHaveText("red");
   });
@@ -187,9 +187,9 @@ test("tables are tabs, each its own", async ({ page }) => {
     await page.reload();
     await page.getByRole("tab", { name: "Experiments" }).click();
     await expect.poll(() => names(page)).toEqual(["CERN"]);
-    page.once("dialog", (d) => d.accept());
     await page.getByRole("tab", { name: "Experiments" }).click({ button: "right" });
     await page.getByRole("dialog", { name: "Table" }).getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("dialog", { name: "Table" }).getByRole("button", { name: "Sure? Delete" }).click();
     await expect.poll(() => names(page)).toEqual(["One"]);
     await expect(page.getByRole("tab")).toHaveCount(1);
   });

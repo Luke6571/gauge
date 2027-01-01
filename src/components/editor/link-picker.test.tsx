@@ -22,6 +22,36 @@ describe("LinkPicker", () => {
     expect(search).toHaveBeenCalledWith("quantum tunneling");
   });
 
+  it("the arrows move the lit result round the list, and Enter takes it", async () => {
+    const onPick = vi.fn();
+    render(<LinkPicker initialQuery="tunnel" search={async () => [page, section]} onPick={onPick} onClose={vi.fn()} />);
+    const box = screen.getByRole("searchbox");
+    await screen.findByRole("option", { name: "Quantum Tunneling" });
+    const lit = () => screen.getAllByRole("option").map((o) => o.getAttribute("aria-selected"));
+    expect(lit()).toEqual(["true", "false"]);
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    expect(lit()).toEqual(["false", "true"]);
+    expect(box.getAttribute("aria-activedescendant")).toBe(screen.getByRole("option", { selected: true }).id);
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    expect(lit()).toEqual(["true", "false"]);
+    fireEvent.keyDown(box, { key: "ArrowUp" });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onPick).toHaveBeenCalledWith(section);
+  });
+
+  it("new results start from the first again", async () => {
+    const onPick = vi.fn();
+    const other = { ...page, nodeId: "U", nodeTitle: "Tunnel diode" };
+    render(<LinkPicker initialQuery="tunnel" search={async (q) => (q === "diode" ? [other, page] : [page, section])} onPick={onPick} onClose={vi.fn()} />);
+    const box = screen.getByRole("searchbox");
+    await screen.findByRole("option", { name: "Quantum Tunneling" });
+    fireEvent.keyDown(box, { key: "ArrowDown" });
+    fireEvent.change(box, { target: { value: "diode" } });
+    await screen.findByRole("option", { name: "Tunnel diode" });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(onPick).toHaveBeenCalledWith(other);
+  });
+
   it("links to the clicked result", async () => {
     const onPick = vi.fn();
     render(<LinkPicker initialQuery="tunnel" search={async () => [page, section]} onPick={onPick} onClose={vi.fn()} />);
@@ -81,6 +111,21 @@ describe("LinkPicker", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Which hadron?" }), { target: { value: "Traces" } });
     fireEvent.click(await screen.findByRole("button", { name: "New hadron “Traces”" }));
     await waitFor(() => expect(create).toHaveBeenCalledWith({ kind: "quark", name: "Trace", hadron: { newTitle: "Traces" } }));
+  });
+
+  it("chooses the hadron with the keys too; Escape goes back", async () => {
+    const create = vi.fn(async () => page);
+    const onClose = vi.fn();
+    render(<LinkPicker initialQuery="Trace" search={async () => []} create={create} onPick={vi.fn()} onClose={onClose} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Quark…" }));
+    await screen.findByRole("option", { name: "Spin" });
+    fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Quark…" }));
+    await screen.findByRole("option", { name: "Spin" });
+    fireEvent.keyDown(screen.getByRole("searchbox"), { key: "ArrowDown" });
+    fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Enter" });
+    await waitFor(() => expect(create).toHaveBeenCalledWith({ kind: "quark", name: "Trace", hadron: { id: "H2" } }));
   });
 
   it("puts a quark in a chosen hadron", async () => {

@@ -47,7 +47,7 @@ export function AddNodeForm({ parentId, levelLabel }: { parentId: string | null;
         aria-label={`New ${levelLabel}`}
         className="flex-1 rounded border px-2 py-1"
       />
-      <button disabled={pending || !title.trim()} className="rounded bg-[var(--ink)] px-3 py-1 text-[var(--bg)] disabled:opacity-40">
+      <button disabled={pending || !title.trim()} className="gauge-do disabled:opacity-40">
         Add {levelLabel}
       </button>
       {error && <span role="alert" className="text-sm text-[var(--bad)]">{error}</span>}

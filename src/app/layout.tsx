@@ -1,12 +1,13 @@
 import { APP_NAME } from "@/config/app";
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans, STIX_Two_Text } from "next/font/google";
+import { Hanken_Grotesk, IBM_Plex_Mono, STIX_Two_Text } from "next/font/google";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { HeaderLogOut } from "@/components/HeaderLogOut";
 import { HeaderBar } from "@/components/HeaderBar";
 import { HeaderNav, HeaderNavFallback } from "@/components/HeaderNav";
 import { CommandPalette, PaletteButton } from "@/components/CommandPalette";
+import { Lamp } from "@/components/Lamp";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Shortcuts } from "@/components/Shortcuts";
 import { FOCUS_KEY, THEME_COOKIE, WIDE_COOKIE } from "@/lib/theme";
@@ -14,7 +15,7 @@ import "katex/dist/katex.min.css";
 import "./globals.css";
 
 const serif = STIX_Two_Text({ variable: "--font-stix", subsets: ["latin"], style: ["normal", "italic"] });
-const sans = IBM_Plex_Sans({ variable: "--font-plex", subsets: ["latin"], weight: ["400", "500", "600"] });
+const sans = Hanken_Grotesk({ variable: "--font-ui", subsets: ["latin"] });
 const mono = IBM_Plex_Mono({ variable: "--font-plexmono", subsets: ["latin"], weight: ["400", "500"] });
 
 export const viewport: Viewport = {
@@ -81,6 +82,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <div className="flex-1">{children}</div>
         <CommandPalette />
         <Shortcuts />
+        <Lamp />
       </body>
     </html>
   );

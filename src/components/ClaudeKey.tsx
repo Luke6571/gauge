@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { deleteKeyAction, makeKeyAction } from "@/app/settings/actions";
 
 /** Settings: the key that lets this person's own Claude read their notes and suggest links. */
@@ -9,6 +9,10 @@ export function ClaudeKey({ madeAt }: { madeAt: string | null }) {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
+  const [sure, setSure] = useState(false);
+  const replace = useRef<HTMLButtonElement>(null);
+  // A key just made counts before the date it was made on arrives.
+  const has = !!madeAt || !!shown;
 
   async function act<T>(action: () => Promise<{ ok: true; data: T } | { ok: false; error: string }>, then: (data: T) => void) {
     setBusy(true);
@@ -21,11 +25,11 @@ export function ClaudeKey({ madeAt }: { madeAt: string | null }) {
   }
 
   function make() {
-    if (madeAt && !window.confirm("Replace your key? Claude stops working with the old one.")) return;
+    setSure(false);
     void act(makeKeyAction, (key) => setShown({ key, url: `${window.location.origin}/api/mcp` }));
   }
 
-  const button = "rounded bg-[var(--chip)] px-3 py-1.5 disabled:opacity-40";
+  const button = "gauge-pill disabled:opacity-40";
   return (
     <div className="space-y-3 text-sm">
       <p className="text-[var(--muted)]">
@@ -34,7 +38,7 @@ export function ClaudeKey({ madeAt }: { madeAt: string | null }) {
           : "Connect your own Claude, and it can read your notes and suggest links for you to approve."}
       </p>
       {shown && (
-        <div className="space-y-2 rounded border border-[var(--border)] p-3">
+        <div className="space-y-3 rounded-2xl border border-[var(--border)] p-4">
           <p>Copy this key now. It won’t be shown again.</p>
           <code className="block break-all font-mono text-xs" data-testid="claude-key">{shown.key}</code>
           <p>
@@ -50,15 +54,26 @@ export function ClaudeKey({ madeAt }: { madeAt: string | null }) {
         </div>
       )}
       <div className="flex gap-2">
-        <button type="button" disabled={busy} className={button} onClick={make}>
-          {madeAt ? "Replace" : "Make a key"}
+        <button ref={replace} type="button" disabled={busy} aria-expanded={has ? sure : undefined} className={button} onClick={() => (has ? setSure(!sure) : make())}>
+          {has ? "Replace" : "Make a key"}
         </button>
-        {madeAt && (
-          <button type="button" disabled={busy} className={button} onClick={() => void act(deleteKeyAction, () => setShown(null))}>
+        {has && (
+          <button type="button" disabled={busy} className={button} onClick={() => (setSure(false), void act(deleteKeyAction, () => setShown(null)))}>
             Turn off
           </button>
         )}
       </div>
+      {sure && (
+        <div role="alertdialog" aria-label="Replace your key?" className="flex flex-wrap items-center gap-2">
+          <p className="mr-2">Claude stops working with the old key.</p>
+          <button type="button" autoFocus className="gauge-skip" onClick={() => (setSure(false), replace.current?.focus())}>
+            Keep it
+          </button>
+          <button type="button" disabled={busy} className="gauge-do gauge-danger disabled:opacity-40" onClick={make}>
+            Replace key
+          </button>
+        </div>
+      )}
       {error && <p role="alert" className="text-[var(--bad)]">{error}</p>}
     </div>
   );

@@ -8,7 +8,7 @@ import { visibleRows } from "@/lib/lattice/query";
 import { newTabTitle, openTabOf } from "../tabs";
 import { Cell, type Act } from "./cells";
 import { ColumnMenu, TYPE_ICON, TypeList } from "./column-menu";
-import { Item, Pop } from "./pop";
+import { DeleteItem, Item, Pop } from "./pop";
 import { FilterPanel, newRule, ruleCount, SortPanel } from "./rules";
 
 type Ed = {
@@ -119,7 +119,6 @@ function TabBar({ lattice, open, choose, change, removeAll }: { lattice: Lattice
   };
   const remove = (id: string) => {
     const t = lattice.tables.find((x) => x.id === id)!;
-    if (tableHasContent(t) && !window.confirm(`Delete table “${t.name}” and its contents?`)) return;
     if (lattice.tables.length === 1) return removeAll();
     if (open >= lattice.tables.indexOf(t) && open > 0) choose(open - 1);
     change((l) => ({ ...l, tables: l.tables.filter((x) => x.id !== id) }));
@@ -167,15 +166,15 @@ function TabBar({ lattice, open, choose, change, removeAll }: { lattice: Lattice
         +
       </button>
       {menu && (
-        <Pop anchor={menu.el} label="Table" width={128} onClose={() => setMenu(null)}>
+        <Pop anchor={menu.el} label="Table" width={152} onClose={() => setMenu(null)}>
           <Item onPick={() => {
             setMenu(null);
             setRenaming(menu.id);
           }}>Rename</Item>
-          <Item danger onPick={() => {
+          <DeleteItem ask={lattice.tables.some((t) => t.id === menu.id && tableHasContent(t))} onPick={() => {
             setMenu(null);
             remove(menu.id);
-          }}>Delete</Item>
+          }} />
         </Pop>
       )}
     </div>

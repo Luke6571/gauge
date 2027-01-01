@@ -3,7 +3,7 @@
 import { BasicTextStyleButton, FormattingToolbar, getFormattingToolbarItems, useBlockNoteEditor, useComponentsContext, useEditorState } from "@blocknote/react";
 import type { ReactElement } from "react";
 
-export type SelectionForLink = { from: number; to: number; text: string; top: number; left: number };
+export type SelectionForLink = { from: number; to: number; text: string; top: number; above: number; left: number };
 
 /** Toolbar button: link the selected words to another page. */
 function LinkToPageButton({ onLink }: { onLink: (sel: SelectionForLink) => void }) {
@@ -18,7 +18,8 @@ function LinkToPageButton({ onLink }: { onLink: (sel: SelectionForLink) => void 
         const text = editor.getSelectedText();
         if (from === to || !text.trim()) return;
         const coords = editor.prosemirrorView!.coordsAtPos(to);
-        onLink({ from, to, text, top: coords.bottom + 8, left: coords.left });
+        const top = editor.prosemirrorView!.coordsAtPos(from).top;
+        onLink({ from, to, text, top: coords.bottom + 8, above: top - 8, left: coords.left });
       }}
     >
       ↗ Interact

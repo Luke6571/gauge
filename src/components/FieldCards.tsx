@@ -60,21 +60,21 @@ export function SampleControls({ loaded, old = false, starter = false }: { loade
         </p>
       )}
       {!loaded ? (
-        <button disabled={busy} onClick={() => go(loadSamplesAction)} className="rounded-full bg-[var(--ink)] px-5 py-2 text-[var(--bg)] disabled:opacity-50">
+        <button disabled={busy} onClick={() => go(loadSamplesAction)} className="gauge-do disabled:opacity-50">
           {busy ? "Loading…" : "Load samples"}
         </button>
       ) : confirming ? (
         <div role="alertdialog" aria-label="Remove samples?" className="flex flex-wrap items-center gap-2">
           <span>Remove every sample particle, with its notes?</span>
-          <button disabled={busy} onClick={() => go(removeSamplesAction)} className="rounded bg-red-600 px-3 py-1.5 text-white disabled:opacity-50">
+          <button disabled={busy} onClick={() => go(removeSamplesAction)} className="gauge-do gauge-danger disabled:opacity-50">
             Remove samples
           </button>
-          <button onClick={() => setConfirming(false)} className="rounded px-3 py-1.5 text-[var(--muted)]">
+          <button onClick={() => setConfirming(false)} className="gauge-skip">
             Keep them
           </button>
         </div>
       ) : (
-        <button onClick={() => setConfirming(true)} className="rounded-full border border-[var(--ink)] px-5 py-2">
+        <button onClick={() => setConfirming(true)} className="gauge-pill">
           Remove samples
         </button>
       )}

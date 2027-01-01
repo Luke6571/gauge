@@ -10,16 +10,21 @@ import { useTheme } from "./use-theme";
 /** The header, except on the front page, which is one whole picture. It stays while a note scrolls under it, and then names the note. */
 export function HeaderBar({ children }: { children: ReactNode }) {
   const path = usePathname();
+  // First a ground, before anything reaches it; then the name, once the title is gone.
+  const [ground, setGround] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 90);
+    const on = () => {
+      setGround(window.scrollY > 8);
+      setScrolled(window.scrollY > 130);
+    };
     on();
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
   }, [path]);
   if (path === "/login") return null;
   return (
-    <div className="gauge-top" data-scrolled={scrolled || undefined}>
+    <div className="gauge-top" data-ground={ground || undefined} data-scrolled={scrolled || undefined}>
       {children}
       {path.startsWith("/node/") && <WhereAmI id={path.split("/")[2]} shown={scrolled} />}
     </div>

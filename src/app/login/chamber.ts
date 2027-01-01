@@ -47,8 +47,8 @@ export const NOTES = [
 ] as { t: string; title: string; dir: number; ang: number; pa: number; pd: number; next: number; k: number }[];
 
 const PALETTE: Record<Theme, { ink: string; c: string[] }> = {
-  dark: { ink: "#F3F1EC", c: ["#F3F1EC", "#E9C97F", "#F6E6BC", "#D0AA60"] },
-  light: { ink: "#1F2A44", c: ["#1F2A44", "#22508A", "#A0233A", "#31598C"] },
+  dark: { ink: "#F2F4F7", c: ["#F2F4F7", "#F3CD7C", "#F6E6BC", "#D0AA60"] },
+  light: { ink: "#10151F", c: ["#10151F", "#1D55C4", "#A0233A", "#31598C"] },
 };
 
 type Letter = { x: number; y: number; a: number; s: number };

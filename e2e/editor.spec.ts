@@ -184,10 +184,10 @@ test("tabs: switch, rename, add, delete; links inside count", async ({ page }) =
     await page.getByLabel("Tab name").press("Enter");
     await expect(page.getByRole("tab")).toHaveText(["Tab 1", "Tab 2", "Lemma", "Tab 4"]);
 
-    // Deleting a tab with content asks first
-    page.once("dialog", (d) => d.accept());
+    // Deleting a tab with content takes a second press
     await page.getByRole("tab", { name: "Tab 2" }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("menuitem", { name: "Sure? Delete" }).click();
     await expect(page.getByRole("tab")).toHaveText(["Tab 1", "Lemma", "Tab 4"]);
     await expect(editor).not.toContainText("even integers in Z");
 

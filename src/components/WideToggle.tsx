@@ -9,7 +9,7 @@ const subscribe = (onChange: () => void) => {
   return () => obs.disconnect();
 };
 
-/** Settings: let pages use the full width of the window instead of a reading column. */
+/** Settings: let notes use the full width of the window instead of a reading column. */
 export function WideToggle() {
   const wide = useSyncExternalStore(subscribe, () => "wide" in document.documentElement.dataset, () => false);
   const set = (on: boolean) => {
@@ -20,7 +20,7 @@ export function WideToggle() {
   return (
     <label className="gauge-switch">
       <span>
-        Wide pages
+        Wide notes
         <span className="block text-sm text-[var(--muted)]">Use the full width of the window.</span>
       </span>
       <input type="checkbox" checked={wide} onChange={(e) => set(e.target.checked)} />

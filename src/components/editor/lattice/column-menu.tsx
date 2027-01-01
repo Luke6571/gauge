@@ -30,11 +30,14 @@ export function ColumnMenu({ table, col, act, onFilter, onClose }: { table: Tabl
   const at = table.columns.indexOf(col);
   const isName = at === 0;
   const hasId = table.columns.some((c) => c.type === "id" && c.id !== col.id);
-  const change = (type: ColumnType) => {
-    const { lost } = convertColumn(table, col.id, type);
-    if (lost && !window.confirm(`${lost} ${lost === 1 ? "cell in" : "cells in"} “${col.name}” can't become ${COLUMN_TYPES[type]} and will lose what ${lost === 1 ? "it holds" : "they hold"}. Change it anyway?`)) return;
+  // A type that some cells can't become waits for a second press.
+  const [wanted, setWanted] = useState<ColumnType | null>(null);
+  const lost = wanted ? convertColumn(table, col.id, wanted).lost : 0;
+  const turnInto = (type: ColumnType) => {
+    setWanted(null);
     act.update((t) => convertColumn(t, col.id, type).table);
   };
+  const change = (type: ColumnType) => (convertColumn(table, col.id, type).lost ? setWanted(type) : turnInto(type));
   const sort = (desc: boolean) => {
     act.update((t) => ({ ...t, sorts: [{ col: col.id, ...(desc ? { desc } : {}) }, ...t.sorts.filter((s) => s.col !== col.id)] }));
     onClose();
@@ -49,12 +52,23 @@ export function ColumnMenu({ table, col, act, onFilter, onClose }: { table: Tabl
       {!isName && (
         <label className="flex items-center justify-between gap-2 px-1">
           Type
-          <select aria-label="Type" value={col.type} onChange={(e) => change(e.target.value as ColumnType)} className={choice}>
+          <select aria-label="Type" value={wanted ?? col.type} onChange={(e) => change(e.target.value as ColumnType)} className={choice}>
             {ALL.map((t) => (
               <option key={t} value={t} disabled={t === "id" && hasId}>{COLUMN_TYPES[t]}</option>
             ))}
           </select>
         </label>
+      )}
+      {wanted && (
+        <div role="alert" className="space-y-2 rounded-xl bg-[var(--chip)] p-3">
+          <p>
+            {lost} {lost === 1 ? "cell" : "cells"} can’t become {COLUMN_TYPES[wanted]} and will be emptied.
+          </p>
+          <div className="flex gap-1">
+            <button type="button" className="gauge-do gauge-danger" onClick={() => turnInto(wanted)}>Sure? Change</button>
+            <button type="button" className="gauge-skip" onClick={() => setWanted(null)}>Keep as it is</button>
+          </div>
+        </div>
       )}
       <Settings key={col.type} table={table} col={col} act={act} />
       <div className="border-t border-[var(--border)] pt-1">

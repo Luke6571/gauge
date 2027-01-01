@@ -39,19 +39,19 @@ export function TidyView({ state }: { state: Tidy }) {
       {state.handMade.length > 0 && (
         <section aria-label="Interactions without words" className="space-y-3">
           <h2 className="font-serif text-lg">Interactions without words ({state.handMade.length})</h2>
-          <ul className="divide-y divide-[var(--border)] rounded border border-[var(--border)] text-sm">
+          <ul className="divide-y divide-[var(--border)] rounded-2xl border border-[var(--border)] text-sm">
             {state.handMade.map((h) => (
-              <li key={h.id} className="flex items-center gap-2 px-3 py-2">
+              <li key={h.id} className="flex flex-wrap items-center gap-2 px-4 py-2">
                 <Link href={`/node/${h.source.id}`} className="hover:underline">{h.source.title}</Link>
                 <span className="text-[var(--muted)]">→</span>
                 <Link href={`/node/${h.target.id}`} className="hover:underline">{h.target.title}</Link>
                 <span className="ml-auto flex gap-1.5">
                   {!h.fieldSource && (
-                    <button disabled={pending} aria-label={`Turn ${h.source.title} → ${h.target.title} into words`} onClick={() => act(() => turnIntoWordsAction([h.id]))} className="rounded border border-[var(--border)] px-2 py-0.5 text-xs hover:bg-[var(--chip)]">
+                    <button disabled={pending} aria-label={`Turn ${h.source.title} → ${h.target.title} into words`} onClick={() => act(() => turnIntoWordsAction([h.id]))} className="gauge-pill disabled:opacity-50">
                       Into words
                     </button>
                   )}
-                  <button disabled={pending} aria-label={`Delete ${h.source.title} → ${h.target.title}`} onClick={() => act(() => deleteHandMadeAction([h.id]))} className="rounded px-2 py-0.5 text-xs text-[var(--bad)] hover:bg-red-500/10">
+                  <button disabled={pending} aria-label={`Delete ${h.source.title} → ${h.target.title}`} onClick={() => act(() => deleteHandMadeAction([h.id]))} className="gauge-skip text-[var(--bad)]! disabled:opacity-50">
                     Delete
                   </button>
                 </span>
@@ -63,20 +63,20 @@ export function TidyView({ state }: { state: Tidy }) {
           </p>
           <div className="flex flex-wrap gap-2">
             {wordable.length > 0 && (
-              <button disabled={pending} onClick={() => act(() => turnIntoWordsAction(wordable.map((h) => h.id)))} className="rounded bg-[var(--ink)] px-3 py-1.5 text-sm text-[var(--bg)] disabled:opacity-50">
+              <button disabled={pending} onClick={() => act(() => turnIntoWordsAction(wordable.map((h) => h.id)))} className="gauge-do text-sm disabled:opacity-50">
                 Turn into words{fieldOnly.length ? ` (${wordable.length})` : ""}
               </button>
             )}
             {confirming ? (
               <span role="alertdialog" aria-label="Delete these interactions?" className="flex items-center gap-2 text-sm">
                 Delete {state.handMade.length} for good?
-                <button disabled={pending} onClick={() => act(() => deleteHandMadeAction(state.handMade.map((h) => h.id)))} className="rounded bg-red-600 px-3 py-1.5 text-white">
+                <button disabled={pending} onClick={() => act(() => deleteHandMadeAction(state.handMade.map((h) => h.id)))} className="gauge-do gauge-danger">
                   Delete
                 </button>
-                <button onClick={() => setConfirming(false)} className="px-2 text-[var(--muted)]">Keep</button>
+                <button onClick={() => setConfirming(false)} className="gauge-skip">Keep</button>
               </span>
             ) : (
-              <button disabled={pending} onClick={() => setConfirming(true)} className="rounded border border-red-500/60 px-3 py-1.5 text-sm text-[var(--bad)]">
+              <button disabled={pending} onClick={() => setConfirming(true)} className="gauge-pill text-sm text-[var(--bad)] disabled:opacity-50">
                 Delete all
               </button>
             )}
@@ -100,7 +100,7 @@ export function TidyView({ state }: { state: Tidy }) {
               </li>
             )}
           </ul>
-          <button disabled={pending} onClick={() => act(tidyTextAction)} className="rounded bg-[var(--ink)] px-3 py-1.5 text-sm text-[var(--bg)] disabled:opacity-50">
+          <button disabled={pending} onClick={() => act(tidyTextAction)} className="gauge-do text-sm disabled:opacity-50">
             Tidy the text
           </button>
         </section>

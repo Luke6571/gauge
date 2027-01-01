@@ -19,7 +19,7 @@ test("⌘Z undoes a move, not typing", async ({ page }) => {
     await page.waitForLoadState("networkidle");
     await page.getByRole("main").getByRole("button", { name: /^Options for/ }).click();
     await page.getByRole("menuitem", { name: "Deconfine" }).click();
-    await expect(page.getByRole("status").filter({ hasText: `Deconfined Pauli ${s} · ⌘Z to undo` })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("status").filter({ hasText: `Deconfined Pauli ${s}` })).toBeVisible({ timeout: 15_000 });
     await expect(kind).toHaveAttribute("data-kind", "lepton", { timeout: 15_000 });
 
     await page.locator("body").click({ position: { x: 5, y: 300 } }); // nothing editable focused
@@ -73,7 +73,7 @@ test("dragging a neutrino onto a field makes it a lepton, after confirming, and 
 
     await drag(page, `Nu ${s}`, `E2E DragF ${s}`, "inside");
     await dialog.getByRole("button", { name: "Confirm" }).click();
-    await expect(page.getByRole("status").filter({ hasText: `Moved Nu ${s} · ⌘Z to undo` })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("status").filter({ hasText: `Moved Nu ${s}` })).toBeVisible({ timeout: 15_000 });
     await expect.poll(() => parentOf(`Nu ${s}`), { timeout: 15_000 }).toEqual({ level: "concept", parent_id: field });
 
     await page.locator("main").click({ position: { x: 5, y: 5 } });

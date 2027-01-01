@@ -91,6 +91,13 @@ export function popIn(el: HTMLElement | null) {
   };
 }
 
+/** Bring a place in a note into view and light it for a moment. Animated, not a class: the editor redraws its blocks and would wipe a class at once. */
+export function showPlace(el: HTMLElement, block: ScrollLogicalPosition = "center") {
+  el.scrollIntoView({ behavior: still() ? "auto" : "smooth", block });
+  const lit = "color-mix(in srgb, var(--accent) 26%, transparent)";
+  el.animate?.([{ background: lit }, { background: lit, offset: 0.35 }, { background: "transparent" }], { duration: 1600, easing: "ease-out" });
+}
+
 /** A blot of ink around (x, y): a circle of radius r whose edge wavers by `rough`. */
 function blot(x: number, y: number, r: number, rough: number, turn: number) {
   const points: string[] = [];

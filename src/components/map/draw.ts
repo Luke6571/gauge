@@ -304,6 +304,8 @@ function drawInteraction(
   let colour = i.kind === "strong" ? col(a.n) : look.tokens.ink;
   let alpha = i.kind === "strong" ? 0.8 : i.kind === "weak" ? 0.5 : 0.55;
   let width = i.kind === "strong" ? 1.2 : 1.3;
+  // A busy map at rest only hints at its lines; pointing at something brings out its own.
+  if (crowd && !picked) alpha *= 0.3;
   if (state.line) {
     if (i.key === state.line) {
       alpha = 1;

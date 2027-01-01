@@ -29,8 +29,8 @@ describe("field colours", () => {
     }
   });
   it("has map tokens for both themes", () => {
-    expect(MAP_TOKENS.dark.bg).toBe("#222A31");
-    expect(MAP_TOKENS.light.bg).toBe("#F3D5D3");
+    expect(MAP_TOKENS.dark.bg).toBe("#1A1A1B");
+    expect(MAP_TOKENS.light.bg).toBe("#F4F6F9");
   });
 });
 

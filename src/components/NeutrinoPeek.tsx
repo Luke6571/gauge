@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { peekAction } from "@/app/actions";
 import type { FontId } from "@/lib/theme";
+import { NoteBones } from "./Bones";
 import { NoteEditor } from "./client-only";
 import { PeekContext } from "./editor/node-link";
 import { popIn } from "./motion";
@@ -50,7 +51,7 @@ export function NeutrinoPeek({ id, title, font, onClose }: { id: string; title?:
       aria-label={data?.node.title ?? title ?? "Neutrino"}
       className="fixed bottom-0 right-0 top-16 z-40 flex w-[min(560px,92vw)] flex-col border-l border-[var(--border)] bg-[var(--bg)] text-[var(--ink)] shadow-2xl"
     >
-      <div className="flex items-center justify-between border-b border-[var(--border)] px-6 py-2 text-sm text-[var(--muted)]">
+      <div className="flex items-center justify-between border-b border-[var(--border)] py-2 pl-4 pr-4 text-sm md:pl-12 md:pr-6 text-[var(--muted)]">
         <span>Neutrino{data?.node.parentTitle ? ` in ${data.node.parentTitle}` : ""}</span>
         <span className="flex items-center gap-1">
           {data && <Interactions key={`peek-int-${id}`} nodeId={id} initial={data.interactions} />}
@@ -60,18 +61,18 @@ export function NeutrinoPeek({ id, title, font, onClose }: { id: string; title?:
           </button>
         </span>
       </div>
-      <div className="flex-1 space-y-3 overflow-y-auto px-6 py-4">
+      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4 md:px-12">
         {error && <p role="alert" className="text-sm text-[var(--bad)]">{error}</p>}
         {!data && !error && (
           <>
             {title && <p className="gauge-title text-3xl font-semibold">{title}</p>}
-            <p className="text-sm text-[var(--muted)]">Loading…</p>
+            <NoteBones title={!title} />
           </>
         )}
         {data && (
           <>
             <NodeTitle key={`peek-title-${id}`} id={id} title={data.node.title} symbol={data.node.symbol} small />
-            <div className="-mx-6 pt-2">
+            <div className="-mx-4 pt-2 md:-mx-12">
               <NoteEditor key={data.page.id} here={data.here} noteId={data.page.id} nodeId={id} initialContent={data.page.content} existing={data.existing} updatedAt={data.page.updated_at} />
             </div>
           </>

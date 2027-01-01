@@ -20,7 +20,6 @@ import { foldAway, glideRows, rowTops, still } from "./motion";
 import { MoveBox } from "./MoveBox";
 import { ParticleGlyph } from "./ParticleGlyph";
 import { RowMenu, type RowAction } from "./RowMenu";
-import { SidebarSearch } from "./SidebarSearch";
 import { SymbolBox } from "./SymbolBox";
 import { useTheme } from "./use-theme";
 import { Going } from "./Onward";
@@ -55,7 +54,11 @@ function readOpen(): Set<string> | null {
   }
 }
 
-const fieldIds = (nodes: GraphNode[]) => nodes.filter((n) => n.level === "field").map((n) => n.id);
+/** What is open before the reader has opened anything: a few fields show what they hold; many show only their names. */
+const startOpen = (nodes: GraphNode[]) => {
+  const fields = nodes.filter((n) => n.level === "field").map((n) => n.id);
+  return fields.length > 6 ? [] : fields;
+};
 
 /** The particle tree: fields are folders of hadrons and leptons; hadrons hold quarks; neutrinos sit under quarks and leptons. */
 export function Sidebar() {
@@ -131,11 +134,12 @@ export function Sidebar() {
     };
   }, []);
 
-  // Always reveal the current particle and what it holds.
-  const shown = useMemo(
-    () => new Set([...(open ?? fieldIds(nodes)), ...(currentId ? [currentId, ...ancestorIds(nodes, currentId)] : [])]),
-    [open, nodes, currentId],
-  );
+  // The way to the current particle opens by itself; folding any of it holds until another note opens.
+  const [shut, setShut] = useState<{ at: string | null; ids: Set<string> }>({ at: null, ids: new Set() });
+  const shown = useMemo(() => {
+    const way = currentId ? [currentId, ...ancestorIds(nodes, currentId)] : [];
+    return new Set([...(open ?? startOpen(nodes)), ...way].filter((id) => shut.at !== (currentId ?? null) || !shut.ids.has(id)));
+  }, [open, nodes, currentId, shut]);
 
   // The sidebar follows the reader: the note that opens is brought into sight, if it isn't already.
   const here = !!currentId && nodes.some((n) => n.id === currentId);
@@ -147,19 +151,26 @@ export function Sidebar() {
     if (r.top < b.top + 70 || r.bottom > b.bottom - 50) box.scrollTo({ top: box.scrollTop + r.top - b.top - box.clientHeight * 0.38, behavior: box.scrollTop && !still() ? "smooth" : "auto" });
   }, [here, currentId]);
 
-  const toggle = (id: string) =>
-    setOpen((prev) => {
-      const next = new Set(prev ?? fieldIds(nodes));
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      localStorage.setItem(OPEN_KEY, JSON.stringify([...next]));
-      return next;
+  const toggle = (id: string) => {
+    const was = shown.has(id);
+    const at = currentId ?? null;
+    setShut((now) => {
+      const ids = new Set(now.at === at ? now.ids : []);
+      if (was) ids.add(id);
+      else ids.delete(id);
+      return { at, ids };
     });
+    const next = new Set(open ?? startOpen(nodes));
+    if (was) next.delete(id);
+    else next.add(id);
+    localStorage.setItem(OPEN_KEY, JSON.stringify([...next]));
+    setOpen(next);
+  };
 
   function created(node: GraphNode | null, parent: CreateParent | null) {
     setCreating(null);
     if (!node) return;
-    if (parent) setOpen((prev) => new Set([...(prev ?? fieldIds(nodes)), parent.id]));
+    if (parent) setOpen((prev) => new Set([...(prev ?? startOpen(nodes)), parent.id]));
     load();
     router.push(`/node/${node.id}`);
   }
@@ -369,7 +380,7 @@ export function Sidebar() {
             aria-expanded={menu?.id === item.id}
             onClick={(e) => setMenu({ id: item.id, anchor: e.currentTarget.getBoundingClientRect() })}
             style={{ right: hasToggle ? 28 : 6 }}
-            className={`absolute h-7 rounded-full bg-[var(--menu)] px-2 font-sans text-base text-[var(--muted)] hover:text-[var(--ink)] focus:visible group-hover:visible ${menu?.id === item.id ? "visible" : "invisible"}`}
+            className={`absolute h-7 rounded-full bg-[var(--menu)] px-2 font-sans text-base text-[var(--muted)] hover:text-[var(--ink)] focus-visible:opacity-100 group-hover:opacity-100 ${menu?.id === item.id ? "opacity-100" : "opacity-0"}`}
           >
             ⋯
           </button>
@@ -431,9 +442,11 @@ export function Sidebar() {
       }}
       onDragLeave={(e) => over && e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node) && setOver(null)}
     >
-      <SidebarSearch nodes={nodes} look={look} beside={<SidebarToggle className="max-md:hidden md:grid" />}>
-        <ul>{tree.map((t) => renderItem(t, null, colours.get(t.id)!))}</ul>
-      </SidebarSearch>
+      <div className="gauge-side-head">
+        <span className="flex-1 pl-2 text-[15px] text-[var(--muted)]">Particles</span>
+        <SidebarToggle className="max-md:hidden md:grid" />
+      </div>
+      <ul>{tree.map((t) => renderItem(t, null, colours.get(t.id)!))}</ul>
       <button
         onClick={() => setCreating({ parent: null, kinds: ["field"], fieldOptions: true })}
         className="mt-2.5 flex min-h-11 w-full items-center gap-2 rounded-full px-2 text-left hover:bg-[var(--chip)]"

@@ -85,7 +85,7 @@ export function FieldView({
       </label>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <p aria-label="Overview" className="mr-auto text-[var(--muted)]">
-          {count(counts.hadrons, "hadron")}, {count(counts.quarks, "quark")}, {count(counts.leptons, "lepton")}, {count(counts.neutrinos, "neutrino")}
+          {(["hadron", "quark", "lepton", "neutrino"] as const).filter((k) => counts[`${k}s`]).map((k) => count(counts[`${k}s`], k)).join(", ") || "Empty so far"}
         </p>
         <div className="flex flex-wrap gap-2 text-[15px]">
           <button onClick={() => setCreating("hadron")} className="gauge-pill">
@@ -119,16 +119,16 @@ export function FieldView({
                 undone.
               </p>
               <div className="flex gap-2">
-                <button onClick={deleteLegacy} className="rounded bg-red-600 px-3 py-1 text-white">
+                <button onClick={deleteLegacy} className="gauge-do gauge-danger">
                   Delete for good
                 </button>
-                <button onClick={() => setConfirming(false)} className="rounded px-3 py-1 text-[var(--muted)]">
+                <button onClick={() => setConfirming(false)} className="gauge-skip">
                   Keep for now
                 </button>
               </div>
             </div>
           ) : (
-            <button onClick={() => setConfirming(true)} className="mt-2 rounded border border-[var(--border)] px-3 py-1">
+            <button onClick={() => setConfirming(true)} className="gauge-pill mt-2">
               Delete old notes
             </button>
           )}

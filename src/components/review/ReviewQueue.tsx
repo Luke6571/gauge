@@ -100,10 +100,7 @@ export function ReviewQueue({ items }: { items: ReviewItem[] }) {
 
   if (!item) {
     return (
-      <div className="max-w-xl pt-[16vh]">
-        <p className="font-serif text-[40px] leading-tight">Nothing waiting.</p>
-        <p className="mt-4 text-lg leading-relaxed">Ask Claude to “go through my new notes in Gauge” and its suggestions will show up here and in your particles.</p>
-      </div>
+<Clear />
     );
   }
   const [c1, c2] = item.colours.map((c) => c[theme]);
@@ -187,6 +184,34 @@ export function ReviewQueue({ items }: { items: ReviewItem[] }) {
             {busy === "all" ? "Accepting…" : "Accept all"}
           </button>
         )}
+      </div>
+    </div>
+  );
+}
+
+const REQUEST = "Go through my new notes in Gauge and suggest links.";
+
+/** Nothing to look at: says so, and hands over the words that would change that. */
+function Clear() {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="grid flex-1 place-items-center pb-[12vh] text-center">
+      <div className="max-w-md">
+        <svg width="220" height="72" viewBox="0 0 220 72" fill="none" aria-hidden="true" className="gauge-pair mx-auto">
+          <path d="M44 36 q8 -16 16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0" stroke="var(--link)" strokeWidth="1.6" strokeLinecap="round" />
+          <circle cx="32" cy="36" r="9" fill="var(--accent)" />
+          <circle cx="188" cy="36" r="9" fill="var(--link)" />
+        </svg>
+        <p className="mt-6 font-serif text-4xl leading-tight">All clear</p>
+        <p className="mt-3 text-[17px] leading-relaxed text-[var(--muted)]">When Claude finds two notes of yours that belong together, it asks you here first. To set it looking, say:</p>
+        <button
+          type="button"
+          onClick={() => void navigator.clipboard.writeText(REQUEST).then(() => setCopied(true), () => undefined)}
+          className="gauge-lamp mt-6 w-full px-5 py-4 text-left"
+        >
+          <span className="block font-serif text-lg leading-snug">“{REQUEST}”</span>
+          <span className="mt-1.5 block text-sm text-[var(--muted)]" aria-live="polite">{copied ? "Copied" : "Click to copy"}</span>
+        </button>
       </div>
     </div>
   );

@@ -35,29 +35,29 @@ export function RowMenu({
   const moves = movesFor(kind);
   return (
     <PopMenu anchor={anchor} onClose={onClose}>
-      <p className="px-3 pb-1 pt-1.5 text-xs text-[var(--muted)] [overflow-wrap:anywhere]">
+      <p className="px-3 pb-1.5 pt-2 text-[13px] text-[var(--muted)] [overflow-wrap:anywhere]">
         {KIND_LABEL[kind]}
         {inTitle && ` in ${inTitle}`}
       </p>
       {adds.map((k) => (
-        <PopItem key={k} label={`Add ${kindWord(k)}`} onPick={() => onPick({ add: k })} />
+        <PopItem key={k} icon="add" label={`Add ${kindWord(k)}`} onPick={() => onPick({ add: k })} />
       ))}
       {adds.length > 0 && line}
-      <PopItem label="Rename" onPick={() => onPick("rename")} />
-      <PopItem label="Symbol" onPick={() => onPick("symbol")} />
+      <PopItem icon="rename" label="Rename" onPick={() => onPick("rename")} />
+      <PopItem icon="symbol" label="Symbol" onPick={() => onPick("symbol")} />
       {kind === "field" && (
         <>
-          <PopItem label="Colour" onPick={() => onPick("colour")} />
-          <PopItem label="Font" onPick={() => onPick("font")} />
-          <PopItem label={hidden ? "Show on the map" : "Hide from the map"} onPick={() => onPick("hide")} />
+          <PopItem icon="colour" label="Colour" onPick={() => onPick("colour")} />
+          <PopItem icon="font" label="Font" onPick={() => onPick("font")} />
+          <PopItem icon="hide" label={hidden ? "Show on the map" : "Hide from the map"} onPick={() => onPick("hide")} />
         </>
       )}
       {moves.length > 0 && line}
       {moves.map((m) => (
-        <PopItem key={m} label={MOVE_LABEL[m]} onPick={() => onPick({ move: m })} onHint={(on) => setHint((h) => (on ? m : h === m ? null : h))} />
+        <PopItem key={m} icon={m} label={MOVE_LABEL[m]} onPick={() => onPick({ move: m })} onHint={(on) => setHint((h) => (on ? m : h === m ? null : h))} />
       ))}
       {moves.length > 0 && line}
-      <PopItem label="Delete" danger onPick={() => onPick("delete")} />
+      <PopItem icon="delete" label="Delete" danger onPick={() => onPick("delete")} />
       {/* What the move under the pointer does: beside the menu, so nothing in it shifts. */}
       {hint && (
         <p role="note" className="gauge-pop gauge-rise absolute bottom-0 right-full mr-1 hidden w-44 px-3 py-2 text-xs text-[var(--muted)] data-[side=right]:left-full data-[side=right]:right-auto data-[side=right]:ml-1 sm:block" data-side={anchor.left < window.innerWidth / 2 ? "right" : "left"}>

@@ -1,14 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { popIn } from "./motion";
+import { useHold } from "./use-hold";
 import { deleteNodeAction, insideAction } from "@/app/actions";
 
 const SHOWN = 6;
 
 /** Asks before deleting a particle, naming everything inside that would go with it. */
 export function DeleteDialog({ id, onDeleted, onCancel }: { id: string; onDeleted: () => void; onCancel: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useHold(box);
+  useLayoutEffect(() => popIn(box.current), []);
   const [found, setFound] = useState<{ title: string; inside: { id: string; title: string }[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,7 +51,7 @@ export function DeleteDialog({ id, onDeleted, onCancel }: { id: string; onDelete
   const n = found?.inside.length ?? 0;
   return createPortal(
     <div ref={popIn} data-motion="fade" className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onMouseDown={() => !busy && onCancel()}>
-      <div ref={popIn} role="alertdialog" aria-modal="true" aria-label="Are you sure?" className="gauge-pop w-96 max-w-full space-y-3 p-4 text-sm" onMouseDown={(e) => e.stopPropagation()}>
+      <div ref={box} role="alertdialog" aria-modal="true" aria-label="Are you sure?" className="gauge-pop gauge-ask max-w-full space-y-3" onMouseDown={(e) => e.stopPropagation()}>
         <h2 className="font-serif text-lg">Are you sure?</h2>
         {found ? (
           <>
@@ -71,10 +75,10 @@ export function DeleteDialog({ id, onDeleted, onCancel }: { id: string; onDelete
         )}
         {error && <p role="alert" className="text-[var(--bad)]">{error}</p>}
         <div className="flex justify-end gap-2">
-          <button type="button" autoFocus disabled={busy} onClick={onCancel} className="rounded px-3 py-1 text-[var(--muted)] hover:bg-[var(--chip)] hover:text-[var(--ink)]">
+          <button type="button" autoFocus disabled={busy} onClick={onCancel} className="gauge-skip">
             Cancel
           </button>
-          <button type="button" disabled={!found || busy} onClick={() => void confirm()} className="rounded bg-red-600 px-3 py-1 text-white disabled:opacity-40">
+          <button type="button" disabled={!found || busy} onClick={() => void confirm()} className="gauge-do gauge-danger disabled:opacity-40">
             {busy ? "Deleting…" : n > 0 ? `Delete all ${n + 1}` : "Delete"}
           </button>
         </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createParticleAction } from "@/app/actions";
 import { KIND_LABEL, kindWord, type ParticleKind } from "@/lib/particles";
@@ -8,6 +8,7 @@ import { FIELD_COLOURS } from "@/lib/theme";
 import type { GraphNode } from "@/lib/types";
 import { popIn } from "./motion";
 import { ParticleGlyph } from "./ParticleGlyph";
+import { useHold } from "./use-hold";
 
 export type CreateParent = { id: string; title: string; kind: ParticleKind };
 
@@ -38,6 +39,9 @@ export function CreateParticleBox({
   const [colour, setColour] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useHold(box);
+  useLayoutEffect(() => popIn(box.current), []);
   const nameRef = useRef<HTMLInputElement>(null);
   const id = useId();
 
@@ -78,10 +82,10 @@ export function CreateParticleBox({
           onDone(null);
         }
       }}
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-4"
     >
       {!inline && (
-        <h2 id={`${id}-h`} className="font-serif text-lg">
+        <h2 id={`${id}-h`} className="font-serif">
           {label}
         </h2>
       )}
@@ -92,7 +96,7 @@ export function CreateParticleBox({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           maxLength={200}
-          className="rounded border border-[var(--border)] bg-transparent px-2 py-1.5"
+          className="gauge-box"
         />
       </label>
       {kinds.length > 1 && (
@@ -104,7 +108,7 @@ export function CreateParticleBox({
               role="radio"
               aria-checked={k === kind}
               onClick={() => setKind(k)}
-              className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${
+              className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm pointer-coarse:min-h-11 ${
                 k === kind ? "border-[var(--accent)] bg-[var(--chip)]" : "border-[var(--border)] text-[var(--muted)]"
               }`}
             >
@@ -123,7 +127,7 @@ export function CreateParticleBox({
               onChange={(e) => setDescription(e.target.value)}
               maxLength={500}
               rows={2}
-              className="rounded border border-[var(--border)] bg-transparent px-2 py-1.5"
+              className="gauge-box"
             />
           </label>
           <div role="radiogroup" aria-label="Colour" className="flex flex-wrap items-center gap-2">
@@ -132,7 +136,7 @@ export function CreateParticleBox({
               role="radio"
               aria-checked={colour === null}
               onClick={() => setColour(null)}
-              className={`rounded-full border px-2 py-0.5 text-xs ${colour === null ? "border-[var(--accent)]" : "border-[var(--border)] text-[var(--muted)]"}`}
+              className={`h-7 rounded-full border px-3 text-sm pointer-coarse:h-9 ${colour === null ? "border-[var(--accent)]" : "border-[var(--border)] text-[var(--muted)]"}`}
             >
               Auto
             </button>
@@ -144,7 +148,7 @@ export function CreateParticleBox({
                 aria-label={`Colour ${i + 1}`}
                 aria-checked={colour === c}
                 onClick={() => setColour(c)}
-                className={`swatch h-5 w-5 rounded-full ${colour === c ? "ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--bg)]" : ""}`}
+                className={`swatch h-7 w-7 rounded-full ${colour === c ? "ring-2 ring-[var(--ink)] ring-offset-2 ring-offset-[var(--bg)]" : ""}`}
                 style={{ "--swatch-dark": c, "--swatch-light": FIELD_COLOURS.light[i] } as React.CSSProperties}
               />
             ))}
@@ -158,11 +162,11 @@ export function CreateParticleBox({
       )}
       <div className="flex justify-end gap-2">
         {!inline && (
-          <button type="button" onClick={() => onDone(null)} className="rounded px-3 py-1.5 text-sm text-[var(--muted)]">
+          <button type="button" onClick={() => onDone(null)} className="gauge-skip">
             Cancel
           </button>
         )}
-        <button type="submit" disabled={busy} className="rounded bg-[var(--ink)] px-3 py-1.5 text-sm text-[var(--bg)] disabled:opacity-50">
+        <button type="submit" disabled={busy} className="gauge-do disabled:opacity-50">
           Add {kindWord(kind)}
         </button>
       </div>
@@ -172,8 +176,8 @@ export function CreateParticleBox({
   if (inline) return form;
   // On the body, so it is above the page wherever it was opened from.
   return createPortal(
-    <div ref={popIn} data-motion="fade" className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-[18vh]" onMouseDown={(e) => e.target === e.currentTarget && onDone(null)}>
-      <div ref={popIn} role="dialog" aria-modal="true" aria-labelledby={`${id}-h`} className="gauge-pop w-[min(26rem,92vw)] p-4">
+    <div ref={popIn} data-motion="fade" className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 pb-4 pt-4 md:pt-[18vh]" onMouseDown={(e) => e.target === e.currentTarget && onDone(null)}>
+      <div ref={box} role="dialog" aria-modal="true" aria-labelledby={`${id}-h`} className="gauge-pop gauge-ask">
         {form}
       </div>
     </div>,

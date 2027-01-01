@@ -51,7 +51,7 @@ export function MoveBox({ id, move, anchor, onGo, onClose }: { id: string; move:
             aria-label={confine ? "Hadron to confine into" : "Field to tunnel to"}
             value={target}
             onChange={(e) => setTarget(e.target.value)}
-            className="min-w-0 flex-1 rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1"
+            className="gauge-box min-w-0 flex-1"
           >
             {targets.map((t) => (
               <option key={t.id} value={t.id}>
@@ -59,7 +59,7 @@ export function MoveBox({ id, move, anchor, onGo, onClose }: { id: string; move:
               </option>
             ))}
           </select>
-          <button type="button" onClick={() => onGo(target)} className="rounded bg-[var(--ink)] px-3 py-1 text-[var(--bg)]">
+          <button type="button" onClick={() => onGo(target)} className="gauge-do">
             {confine ? "Confine" : "Tunnel"}
           </button>
         </div>

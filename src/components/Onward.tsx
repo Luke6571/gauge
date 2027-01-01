@@ -42,10 +42,12 @@ function Way({ to, word }: { to: Seen; word: "Previous" | "Next" }) {
   return (
     <Link href={`/node/${to.id}`} data-way={word} style={{ "--row": to.colour } as React.CSSProperties}>
       <span className="text-sm text-[var(--muted)]">{word}</span>
-      <span className="font-serif text-xl leading-snug">
-        <span className="mr-2 inline-block"><ParticleGlyph kind={to.kind} size={14} colour={to.colour} /></span>
-        {to.title}
-        <Going />
+      <span className="flex gap-2 font-serif text-xl leading-snug">
+        <span className="mt-[0.44em]"><ParticleGlyph kind={to.kind} size={14} colour={to.colour} /></span>
+        <span>
+          {to.title}
+          <Going />
+        </span>
       </span>
     </Link>
   );

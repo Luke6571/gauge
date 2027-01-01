@@ -6,7 +6,7 @@ import { NoteBones, Orbit } from "./Bones";
 /** Browser-only widgets (they touch window/canvas), loaded lazily. */
 export const NoteEditor = dynamic(() => import("./editor/NoteEditor").then((m) => m.NoteEditor), {
   ssr: false,
-  loading: () => <div className="px-4 md:px-[54px]"><NoteBones title={false} /></div>,
+  loading: () => <div className="px-4 md:px-12"><NoteBones title={false} /></div>,
 });
 
 export const PdfViewer = dynamic(() => import("./PdfViewer"), {

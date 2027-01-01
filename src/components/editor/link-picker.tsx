@@ -1,8 +1,9 @@
 "use client";
 
 import { popIn } from "../motion";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { LinkTarget } from "@/lib/notes";
+import { ParticleGlyph } from "../ParticleGlyph";
 import { kindOfLevel, kindWord, type ParticleKind } from "@/lib/particles";
 
 /** Where the highlighted words are: which particle's note, and where new particles made from it go. */
@@ -25,6 +26,43 @@ export type CreateRequest =
 
 const label = (t: LinkTarget) => (t.heading ? `${t.nodeTitle} › ${t.heading}` : t.nodeTitle);
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** A list chosen from while typing: ↑ and ↓ move, Enter takes the lit one, which is the first until moved. */
+function useChoice<T>(list: T[] | null, choose: (item: T) => void) {
+  const id = useId();
+  const box = useRef<HTMLUListElement>(null);
+  const [moved, setMoved] = useState<{ list: T[] | null; at: number }>({ list: null, at: 0 });
+  const at = moved.list === list ? moved.at : 0;
+  const count = list?.length ?? 0;
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!list || !count || e.nativeEvent.isComposing) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const next = (at + (e.key === "ArrowDown" ? 1 : -1) + count) % count;
+      setMoved({ list, at: next });
+      box.current?.children[next]?.scrollIntoView?.({ block: "nearest" });
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      choose(list[at]);
+    }
+  };
+  return {
+    onKeyDown,
+    input: { "aria-controls": id, "aria-activedescendant": count ? `${id}-${at}` : undefined },
+    list: { ref: box, id, role: "listbox" as const },
+    option: (i: number) => ({
+      id: `${id}-${i}`,
+      role: "option" as const,
+      "aria-selected": i === at,
+      onMouseMove: () => i !== at && setMoved({ list, at: i }),
+      onMouseDown: (e: { preventDefault(): void }) => {
+        e.preventDefault();
+        choose(list![i]);
+      },
+      className: "gauge-item cursor-pointer aria-selected:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] hover:bg-transparent",
+    }),
+  };
+}
 
 /** Shown next to highlighted words: choose the particle (or section) they interact with, or create it. */
 export function InteractPicker({
@@ -77,6 +115,7 @@ export function InteractPicker({
     }
   }
 
+  const pick = useChoice(results, onPick);
   const name = query.trim();
   const canCreate = !!name && results !== null && !results.some((r) => !r.heading && same(r.nodeTitle, name));
 
@@ -98,29 +137,22 @@ export function InteractPicker({
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape") onClose();
-              if (e.key === "Enter" && results?.length) {
-                e.preventDefault();
-                onPick(results[0]);
-              }
+              else pick.onKeyDown(e);
             }}
+            {...pick.input}
             placeholder="Interact with…"
-            className="mb-1 w-full rounded border border-[var(--border)] bg-transparent px-2 py-1 outline-none"
+            className="mb-1 w-full gauge-box outline-none"
           />
-          <ul role="listbox" className="max-h-64 overflow-y-auto">
-            {results?.map((t) => (
+          <ul {...pick.list} className="max-h-64 overflow-y-auto">
+            {results?.map((t, i) => (
               <li
                 key={`${t.nodeId}:${t.blockId}`}
-                role="option"
-                aria-selected={false}
                 aria-label={label(t)}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  onPick(t);
-                }}
-                className="cursor-pointer rounded px-2 py-1 hover:bg-[var(--chip)]"
+                {...pick.option(i)}
               >
-                <span>{t.heading ? <>{t.nodeTitle} <span className="text-[var(--muted)]">›</span> {t.heading}</> : t.nodeTitle}</span>
-                <span className="ml-2 text-xs text-[var(--muted)]">{t.heading ? "section" : kindWord(kindOfLevel(t.level))}</span>
+                <ParticleGlyph kind={kindOfLevel(t.level)} />
+                <span className="min-w-0 flex-1">{t.heading ? <>{t.nodeTitle} <span className="text-[var(--muted)]">›</span> {t.heading}</> : t.nodeTitle}</span>
+                <span className="shrink-0 text-[13px] text-[var(--muted)]">{t.heading ? "section" : kindWord(kindOfLevel(t.level))}</span>
               </li>
             ))}
             {results && !results.length && <li className="px-2 py-1 text-[var(--muted)]">No matching particles</li>}
@@ -130,11 +162,11 @@ export function InteractPicker({
               <p className="px-2 pb-1 text-xs text-[var(--muted)]">Create “{name}” as</p>
               <div className="flex gap-1.5 px-2">
                 {(["neutrino", "lepton"] as const).map((kind) => (
-                  <button key={kind} type="button" aria-label={kind === "neutrino" ? "Neutrino" : "Lepton"} disabled={busy} onClick={() => make({ kind, name })} className="rounded border border-[var(--border)] px-2 py-0.5 hover:bg-[var(--chip)] disabled:opacity-50">
+                  <button key={kind} type="button" aria-label={kind === "neutrino" ? "Neutrino" : "Lepton"} disabled={busy} onClick={() => make({ kind, name })} className="gauge-pill disabled:opacity-50">
                     {kind === "neutrino" ? "Neutrino" : "Lepton"}
                   </button>
                 ))}
-                <button type="button" aria-label="Quark…" disabled={busy} onClick={() => setQuark(name)} className="rounded border border-[var(--border)] px-2 py-0.5 hover:bg-[var(--chip)] disabled:opacity-50">
+                <button type="button" aria-label="Quark…" disabled={busy} onClick={() => setQuark(name)} className="gauge-pill disabled:opacity-50">
                   Quark…
                 </button>
               </div>
@@ -182,6 +214,7 @@ function HadronStep({
       clearTimeout(t);
     };
   }, [q, searchHadrons, here.hadronId]);
+  const pick = useChoice(list, (h) => !busy && onChoose({ id: h.id }));
   const typed = q.trim();
   return (
     <div>
@@ -195,30 +228,29 @@ function HadronStep({
         aria-label="Which hadron?"
         value={q}
         onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onBack();
+          else pick.onKeyDown(e);
+        }}
+        {...pick.input}
         placeholder="Find or name a hadron…"
-        className="mb-1 w-full rounded border border-[var(--border)] bg-transparent px-2 py-1 outline-none"
+        className="mb-1 w-full gauge-box outline-none"
       />
-      <ul role="listbox" className="max-h-52 overflow-y-auto">
-        {list?.map((h) => (
+      <ul {...pick.list} className="max-h-52 overflow-y-auto">
+        {list?.map((h, i) => (
           <li
             key={h.id}
-            role="option"
-            aria-selected={false}
             aria-label={h.title}
-            onMouseDown={(e) => {
-              e.preventDefault();
-              if (!busy) onChoose({ id: h.id });
-            }}
-            className="cursor-pointer rounded px-2 py-1 hover:bg-[var(--chip)]"
+            {...pick.option(i)}
           >
-            {h.title}
-            <span className="ml-2 text-xs text-[var(--muted)]">{h.id === here.hadronId ? "this one · " : ""}{h.field && `in ${h.field}`}</span>
+            <span className="min-w-0 flex-1">{h.title}</span>
+            <span className="shrink-0 text-[13px] text-[var(--muted)]">{h.id === here.hadronId ? "this one · " : ""}{h.field && `in ${h.field}`}</span>
           </li>
         ))}
       </ul>
       {/* Always offered, under any hadron of the same name: a second one is made only on purpose. */}
       {typed && list !== null && (
-        <button type="button" aria-label={`New hadron “${typed}”`} disabled={busy} onClick={() => onChoose({ newTitle: typed })} className="mt-1 w-full rounded px-2 py-1 text-left hover:bg-[var(--chip)] disabled:opacity-50">
+        <button type="button" aria-label={`New hadron “${typed}”`} disabled={busy} onClick={() => onChoose({ newTitle: typed })} className="gauge-item mt-1 disabled:opacity-50">
           New hadron “{typed}” <span className="text-xs text-[var(--muted)]">in this field</span>
         </button>
       )}

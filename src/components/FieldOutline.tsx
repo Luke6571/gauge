@@ -30,7 +30,7 @@ export function FieldOutline({ items, colour }: { items: OutlineItem[]; colour: 
   return (
     <section aria-label="Contents" className="gauge-contents" style={{ "--row": colour } as React.CSSProperties}>
       {items.map((i) => (
-        <div key={i.id} className="gauge-chapter">
+        <div key={i.id} className="gauge-chapter gauge-lamp">
           <Link href={`/node/${i.id}`} className="gauge-chapter-name">
             <ParticleGlyph kind={i.kind} size={18} colour={colour} />
             <span>{i.title}</span>

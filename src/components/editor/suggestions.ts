@@ -14,7 +14,7 @@ export type PendingSuggestion = {
   targetTitle: string;
   rationale: string;
 };
-export type OpenSuggestion = { suggestion: PendingSuggestion; from: number; to: number; top: number; left: number };
+export type OpenSuggestion = { suggestion: PendingSuggestion; from: number; to: number; top: number; above: number; left: number };
 
 type State = { list: PendingSuggestion[]; deco: DecorationSet };
 export const suggestionsKey = new PluginKey<State>("gauge-suggestions");
@@ -47,7 +47,7 @@ export function suggestionsPlugin(onOpen: (open: OpenSuggestion) => void) {
         const suggestion = hit && st!.list.find((s) => s.id === (hit.spec as { id: string }).id);
         if (!hit || !suggestion) return false;
         const at = view.coordsAtPos(hit.from);
-        onOpen({ suggestion, from: hit.from, to: hit.to, top: at.bottom + 6, left: at.left });
+        onOpen({ suggestion, from: hit.from, to: hit.to, top: at.bottom + 6, above: at.top - 6, left: at.left });
         return false;
       },
     },

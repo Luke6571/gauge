@@ -3,11 +3,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { popIn } from "./motion";
+import { useHold } from "./use-hold";
 import { FONTS, type FontId } from "@/lib/theme";
 
 /** A small box beside a ⋯ button; Escape or a click elsewhere closes it. */
 export function Box({ label, anchor, width, onClose, children }: { label: string; anchor: DOMRect; width: number; onClose: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
+  useHold(box);
   const [top, setTop] = useState(anchor.bottom + 4);
   useLayoutEffect(() => popIn(box.current), []);
   useLayoutEffect(() => {
@@ -43,12 +45,12 @@ export function Box({ label, anchor, width, onClose, children }: { label: string
 export function ColourBox({ colour, chosen, anchor, onPick, onClose }: { colour: string; chosen: boolean; anchor: DOMRect; onPick: (c: string | null) => void; onClose: () => void }) {
   return (
     <Box label="Colour" anchor={anchor} width={200} onClose={onClose}>
-      <label className="flex cursor-pointer items-center gap-2">
+      <label className="flex cursor-pointer items-center gap-2 pointer-coarse:min-h-11">
         <input type="color" aria-label="Field colour" value={colour} onChange={(e) => onPick(e.target.value)} className="h-7 w-9 cursor-pointer rounded border border-[var(--border)] bg-transparent" />
         Pick a colour
       </label>
       {chosen && (
-        <button type="button" onClick={() => onPick(null)} className="mt-2 text-[var(--muted)] underline-offset-4 hover:underline">
+        <button type="button" onClick={() => onPick(null)} className="gauge-skip mt-1 w-full">
           Use palette colour
         </button>
       )}
