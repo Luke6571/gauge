@@ -7,7 +7,7 @@ import type { FieldCard } from "@/lib/fields";
 import { trace, type Charge, type LinePoint } from "@/lib/fieldlines";
 import { fieldColour } from "@/lib/theme";
 import { useTheme } from "../use-theme";
-import { Cells, setAlong, type Glyph, type Item } from "./titles";
+import { Cells, letters, setAlong, type Glyph, type Item } from "./titles";
 
 const STEP = 4;
 const ANGLES = 40;
@@ -26,8 +26,8 @@ function readPlaces(): Record<string, [number, number]> {
   }
 }
 
-/** How tall a row of fields is; the same as in .gauge-universe. */
-const ROW = 356;
+/** How tall a row of 1, 2 or 3 fields is; the same as in .gauge-universe. Three side by side have less room across, so more down. */
+const ROW = [0, 300, 356, 470];
 
 /** Rows and columns for n fields on a picture this wide. */
 function grid(n: number, width: number) {
@@ -73,7 +73,7 @@ export function Universe({ fields, children }: { fields: FieldCard[]; children: 
     let spots: Spot[] = [];
     let glyphs: Placed[] = [];
     let dots: Dot[] = [];
-    let chosen = new Map<string, number>(); // which way each title leaves its field
+    let chosen = new Map<string, { th: number; keep: number }>(); // which way each title leaves its field, and how much of it is written
     let hover = "";
     const widths = new Map<string, number>();
     const measure = (ch: string, b: boolean) => {
@@ -104,12 +104,13 @@ export function Universe({ fields, children }: { fields: FieldCard[]; children: 
       });
     }
 
-    function lay(points: LinePoint[], s: Spot, group: Item[]) {
+    /** The part of a line that words can stand on. */
+    function stretch(points: LinePoint[], s: Spot): { points: LinePoint[]; from: number } | null {
       const from = points.findIndex(([x, y]) => clear(s, x, y));
       if (from < 0) return null;
       // The line ends at the edge, or where another field's name begins, with room for the letters themselves.
       const met = points.findIndex(([x, y], i) => i > from && (x < 12 || x > W - 12 || y < 12 || y > H - 12 || spots.some((o) => o !== s && Math.abs(x - o.x) < o.w / 2 + size && Math.abs(y - o.y) < o.h / 2 + size * 0.7)));
-      return setAlong(met < 0 ? points : points.slice(0, met), from + 3, group, size, STEP, measure);
+      return { points: met < 0 ? points : points.slice(0, met), from: from + 3 };
     }
 
     /** Pick, for each title, the way out of its field that keeps it on the page, level and clear of the others. */
@@ -117,39 +118,74 @@ export function Universe({ fields, children }: { fields: FieldCard[]; children: 
       chosen = new Map();
       const taken = new Cells(32);
       const headBox = head.current!.getBoundingClientRect();
-      const hw = head.current!.offsetLeft + headBox.width + 8, hh = headBox.height + 14;
-      const lines = spots.map((s) => Array.from({ length: ANGLES }, (_, i) => line(s, (i * 2 * Math.PI) / ANGLES).points));
+      const hw = head.current!.offsetLeft + headBox.width + 8, hh = headBox.height + 20;
+      const lines = spots.map((s) => Array.from({ length: ANGLES }, (_, i) => stretch(line(s, (i * 2 * Math.PI) / ANGLES).points, s)));
       const jobs = groups.flatMap((g, f) => g.map((group) => ({ f, group }))).sort((a, b) => b.group.length - a.group.length);
-      for (const { f, group } of jobs) {
-        let best: { glyphs: Glyph[] } | null = null;
+      const written = new Map<string, Glyph[]>();
+      let touching = new Set<string>();
+      const near: number[] = [];
+      const choose = (f: number, group: Item[]) => {
+        let best: Glyph[] | null = null;
         let least = 2400;
-        let way = 0;
+        let way = 0, kept = 0, met = false;
+        const runs = group.map((_, k) => letters(group.slice(0, k + 1), size, measure));
         for (let i = 0; i < ANGLES; i++) {
-          const r = lay(lines[f][i], spots[f], group);
-          if (!r) continue;
-          let cost = r.lost * 30;
-          let last = r.glyphs[0].angle;
-          for (const g of r.glyphs) {
-            if (cost >= least) break;
-            if (Math.cos(g.angle - last) < 0.93) cost += 1500; // a corner in the middle of a title
-            last = g.angle;
-            if (g.x < 24 || g.x > W - 24) cost += 170;
-            if (g.y < 20 || g.y > H - 18) cost += 170;
-            if (g.x < hw && g.y < hh) cost += 260; // never behind the heading
-            const level = Math.cos(g.angle);
-            cost += level < -0.1 ? 14 : (1 - Math.abs(level)) * 4;
-            if (!free(g.x, g.y)) cost += 420; // nor through a field's name
-            for (const d of taken.near(g.x, g.y)) cost += d < 484 ? 200 : d < 900 ? 12 : 0;
-          }
-          if (cost < least) {
-            least = cost;
-            best = r;
-            way = i;
+          const on = lines[f][i];
+          if (!on) continue;
+          const room = (on.points.length - 1 - on.from) * STEP;
+          // As many of the group as fit. Where that runs into another title, leaving out its last quarks may be enough.
+          for (let k = runs.findLastIndex((r) => r.width <= room); k >= 0; k--) {
+            let cost = (group.length - 1 - k) * 30;
+            let touch = false;
+            let last = NaN;
+            const set = setAlong(on.points, on.from, runs[k], STEP, (g) => {
+              if (Math.cos(g.angle - last) < 0.93) cost += 1500; // a corner in the middle of a title
+              last = g.angle;
+              if (g.x < 24 || g.x > W - 24) cost += 170;
+              if (g.y < 20 || g.y > H - 18) cost += 170;
+              if (g.x < hw && g.y < hh) cost += 900; // never behind the heading
+              const level = Math.cos(g.angle);
+              cost += level < -0.1 ? 14 : (1 - Math.abs(level)) * 4;
+              if (!free(g.x, g.y)) cost += 420; // nor through a field's name
+              for (const d of taken.near(g.x, g.y, near)) {
+                cost += d < 196 ? 900 : d < 625 ? 300 : d < 900 ? 12 : 0;
+                touch ||= d < 625;
+              }
+              return cost < least;
+            });
+            if (set) {
+              least = cost;
+              best = set;
+              way = i;
+              kept = k + 1;
+              met = touch;
+            }
+            if (!touch) break;
           }
         }
-        if (!best) continue;
-        chosen.set(group[0].id, (way * 2 * Math.PI) / ANGLES);
-        for (const g of best.glyphs) taken.add(g.x, g.y);
+        if (!best) return;
+        const { id } = group[0];
+        chosen.set(id, { th: (way * 2 * Math.PI) / ANGLES, keep: kept });
+        written.set(id, best);
+        if (met) touching.add(id);
+        for (const g of best) taken.add(g.x, g.y);
+      };
+      for (const { f, group } of jobs) choose(f, group);
+      // The first ones chose before the others were there: whatever still touches chooses again.
+      for (let round = 0; round < 3; round++) {
+        const again = touching;
+        touching = new Set();
+        for (const { f, group } of jobs) {
+          const { id } = group[0];
+          const old = written.get(id);
+          const meets = old?.some((g) => taken.near(g.x, g.y).filter((d) => d < 625).length > old.filter((o) => (o.x - g.x) ** 2 + (o.y - g.y) ** 2 < 625).length);
+          if (old && !meets && !again.has(id)) continue;
+          for (const g of old ?? []) taken.remove(g.x, g.y);
+          written.delete(id);
+          chosen.delete(id);
+          choose(f, group);
+        }
+        if (!touching.size) break;
       }
     }
 
@@ -158,9 +194,10 @@ export function Universe({ fields, children }: { fields: FieldCard[]; children: 
       glyphs = [];
       groups.forEach((gs, f) =>
         gs.forEach((group) => {
-          const th = chosen.get(group[0].id);
-          const r = th === undefined ? null : lay(line(spots[f], th).points, spots[f], group);
-          for (const g of r?.glyphs ?? []) {
+          const way = chosen.get(group[0].id);
+          const on = way && stretch(line(spots[f], way.th).points, spots[f]);
+          const set = on && setAlong(on.points, on.from, letters(group.slice(0, way!.keep), size, measure), STEP);
+          for (const g of set || []) {
             glyphs.push({ ...g, field: f });
             taken.add(g.x, g.y);
           }
@@ -248,7 +285,7 @@ export function Universe({ fields, children }: { fields: FieldCard[]; children: 
 
     function resize() {
       const { cols, rows } = grid(fields.length, el.clientWidth);
-      H = Math.max(window.innerHeight - 64, 520, rows * (cols === 1 ? 300 : ROW));
+      H = Math.max(window.innerHeight - 64, 520, rows * ROW[cols]);
       el.style.height = `${H}px`;
       W = el.clientWidth;
       if (!W) return;
@@ -388,13 +425,13 @@ export function Universe({ fields, children }: { fields: FieldCard[]; children: 
 
   return (
     // As tall from the first paint as it will be once drawn, so nothing jumps.
-    <div ref={box} className="gauge-universe" style={{ "--rows": grid(fields.length, 1150).rows, "--all": fields.length } as CSSProperties}>
+    <div ref={box} className="gauge-universe" style={{ "--tall": `${grid(fields.length, 1150).rows * ROW[grid(fields.length, 1150).cols]}px`, "--pairs": `${grid(fields.length, 900).rows * ROW[2]}px`, "--all": fields.length } as CSSProperties}>
       <canvas ref={canvas} aria-hidden="true" className="absolute inset-0 h-full w-full" />
       <div ref={head} className="pointer-events-none absolute left-5 top-2 max-w-[80%] md:left-6 [&_a]:pointer-events-auto">
         {children}
       </div>
       {fields.map((f, i) => {
-        const [x, y] = home(i, fields.length, 1150, Math.max(830, grid(fields.length, 1150).rows * ROW));
+        const [x, y] = home(i, fields.length, 1150, Math.max(830, grid(fields.length, 1150).rows * ROW[grid(fields.length, 1150).cols]));
         return (
           <Link
             key={f.id}

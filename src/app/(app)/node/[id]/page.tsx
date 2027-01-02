@@ -85,7 +85,7 @@ async function NodeView({ params }: { params: Promise<{ id: string }> }) {
   return (
     <PeekHost font={font}>
     <main data-particle data-kind={kind} data-font={font} className="gauge-page gauge-note" style={fieldInk(fieldColour, fieldIndex)}>
-      <div className="absolute right-3 top-3 z-20 flex items-center gap-1">
+      <div className="absolute right-3 top-3 z-20 flex items-center gap-1 max-md:top-1.5">
         <Interactions key={node.id} nodeId={node.id} initial={interactions} />
         <PageMenu id={node.id} title={node.title} />
       </div>

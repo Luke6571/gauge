@@ -878,6 +878,34 @@ html .bn-editor [data-id] {
 .gauge-pickup a:hover {
   background: color-mix(in srgb, var(--row) 30%, var(--bg));
 }
+@media (width < 40rem) {
+  /* The way home is one tap on the logo: on a phone a deep note's path starts at its field. */
+  .gauge-crumbs a:first-child:nth-last-child(n + 3) {
+    display: none;
+  }
+  .gauge-crumbs a:first-child:nth-last-child(n + 3) + a {
+    margin-left: -7px;
+  }
+  .gauge-crumbs a:first-child:nth-last-child(n + 3) + a::before {
+    display: none;
+  }
+}
+/* On a phone they stand in one row that slides, so the picture starts sooner. */
+@media (width < 40rem) {
+  .gauge-pickup {
+    flex-wrap: nowrap;
+    width: calc(100vw - 20px);
+    padding-right: 20px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .gauge-pickup > * {
+    flex-shrink: 0;
+  }
+  .gauge-universe > div:has(.gauge-pickup) {
+    max-width: none;
+  }
+}
 
 /* Finding anything: names on the left, the start of the chosen note on the right. */
 .gauge-palette {
@@ -1235,7 +1263,12 @@ html .gauge-note .bn-editor [data-content-type="bulletListItem"]::before {
 .gauge-universe {
   position: relative;
   overflow: hidden;
-  height: max(100vh - 64px, 520px, var(--rows) * 356px);
+  height: max(100vh - 64px, 520px, var(--tall));
+}
+@media (width < 82rem) {
+  .gauge-universe {
+    height: max(100vh - 64px, 520px, var(--pairs));
+  }
 }
 @media (width < 40rem) {
   .gauge-universe {
@@ -1676,6 +1709,16 @@ body::after {
   font-family: var(--font-ui), system-ui, sans-serif;
   font-size: 14px;
   color: var(--warn);
+}
+@media (width >= 48rem) {
+  /* In line with the writing; what went wrong stands in the bar's empty middle, over nothing. */
+  .gauge-saved {
+    right: 3rem;
+  }
+  .gauge-saved:is([data-state="error"], [data-state="conflict"]) {
+    top: 12px;
+    z-index: 60;
+  }
 }
 
 /* What follows a note waits until the note is there. */

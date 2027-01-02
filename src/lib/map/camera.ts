@@ -5,15 +5,15 @@ export type Camera = { cx: number; cy: number; k: number };
 
 const MIN_SPAN = 200;
 
-/** A camera that fits every point into 90% of the smaller side of a w×h view, above the `below` px that controls cover. */
-export function fitCamera(points: { x: number; y: number }[], w: number, h: number, below = 0): Camera {
+/** A camera that fits every point into 90% of the smaller side of a w×h view, between the `above` px kept for the top names and the `below` px that controls cover. */
+export function fitCamera(points: { x: number; y: number }[], w: number, h: number, below = 0, above = 0): Camera {
   if (!points.length) return { cx: 0, cy: 0, k: 1 };
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const span = Math.max(MIN_SPAN, x1 - x0, y1 - y0);
-  const k = (0.9 * Math.min(w, h - below)) / span;
-  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 + below / 2 / k, k };
+  const k = (0.9 * Math.min(w, h - below - above)) / span;
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 + (below - above) / 2 / k, k };
 }
 
 export const toScreen = (c: Camera, x: number, y: number, w: number, h: number): [number, number] => [

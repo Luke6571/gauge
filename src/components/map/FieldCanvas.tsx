@@ -55,6 +55,7 @@ const FRAME_MS = 33;
 const DRAG_SLOP = 3;
 const MAX_ZOOM = 60;
 const CONTROLS = 120; // px the zoom ruler covers at the bottom
+const NAMES = 34; // px for the names of the topmost fields
 const ARROW_STEP = 40; // px for a tap
 const ARROW_SPEED = 700; // px/s while held
 const ZOOM_STEP = 1.2; // for a tap of S or A
@@ -140,7 +141,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
       size.current = { w: width, h: height, dpr };
       el.width = Math.round(width * dpr);
       el.height = Math.round(height * dpr);
-      fit.current = fitCamera(latest.current.bounds, width, height, CONTROLS);
+      fit.current = fitCamera(latest.current.bounds, width, height, CONTROLS, NAMES);
       if (!cam.current) {
         const o = openAt.current;
         cam.current = o ? { cx: o.x, cy: o.y, k: fit.current.k / o.ratio } : fit.current;
@@ -175,7 +176,7 @@ export function FieldCanvas({ ref, ...props }: Props) {
   }, [props.scene, props.lines, props.theme, props.focus, props.neighbours, props.line, props.paused]);
   useEffect(() => {
     const { w, h } = size.current;
-    if (w) fit.current = fitCamera(props.bounds, w, h, CONTROLS);
+    if (w) fit.current = fitCamera(props.bounds, w, h, CONTROLS, NAMES);
   }, [props.bounds]);
 
   const setCam = (c: Camera) => {

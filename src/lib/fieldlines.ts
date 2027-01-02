@@ -34,9 +34,26 @@ export function trace(
   const points: LinePoint[] = [];
   let x = from.x + Math.cos(th) * o.start;
   let y = from.y + Math.sin(th) * o.start;
+  // The same sum as direction(), written out: home follows hundreds of lines at once, and a new pair for every step is slow.
+  let u = 0, v = 0;
+  const look = (px: number, py: number) => {
+    u = v = 0;
+    for (let k = 0; k < charges.length; k++) {
+      const c = charges[k];
+      const dx = px - c.x, dy = py - c.y;
+      const w = c.q / (dx * dx + dy * dy + 1e-6);
+      u += w * dx;
+      v += w * dy;
+    }
+    const m = Math.sqrt(u * u + v * v);
+    if (m > 1e-12) {
+      u /= m;
+      v /= m;
+    } else u = v = 0;
+  };
   for (let i = 0; i < o.max; i++) {
-    const [a, b] = direction(charges, x, y);
-    const [u, v] = direction(charges, x + (a * s * o.step) / 2, y + (b * s * o.step) / 2);
+    look(x, y);
+    look(x + (u * s * o.step) / 2, y + (v * s * o.step) / 2);
     if (!u && !v) break;
     x += u * s * o.step;
     y += v * s * o.step;
